@@ -2,6 +2,7 @@
 
 pub mod aero_material;
 pub mod error;
+pub mod gpu_renderer;
 pub mod i18n;
 pub mod loader;
 pub mod manifest;
@@ -17,6 +18,10 @@ pub use aero_material::{
     draw_cursor_tracking_glow, draw_multi_layer_shadow, draw_text_halo,
 };
 pub use error::ThemeError;
+pub use gpu_renderer::{
+    AtlasRegion, AtlasStats, GpuBackendKind, GpuFrameBatch, GpuQuadInstance, MaterialShadeMode,
+    TextureAtlas, UI_SDF_FRAG, UI_SDF_VERT,
+};
 pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
