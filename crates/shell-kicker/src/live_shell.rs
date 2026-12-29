@@ -653,26 +653,118 @@ impl KickerShellController {
                     Some(ShellActionEvent::PowerMenuNavigated)
                 }
             }
-            KEY_RETURN => match self.power_menu.activate_selected() {
-                None => Some(ShellActionEvent::PowerMenuNavigated),
-                Some(PowerMenuAction::SwitchTheme { theme_id }) => {
-                    match self.switch_theme(&theme_id) {
-                        Ok(report) => Some(ShellActionEvent::ThemeSwitched {
-                            theme_id: report.theme_id,
-                            synced_files: report.files.len(),
-                        }),
-                        Err(err) => {
-                            warn!(%theme_id, error = %err, "failed to switch theme from PowerUserMenu");
-                            Some(ShellActionEvent::PowerMenuAction(
-                                PowerMenuAction::SwitchTheme { theme_id },
-                            ))
-                        }
-                    }
-                }
-                Some(other) => Some(ShellActionEvent::PowerMenuAction(other)),
-            },
+            KEY_RETURN => self.activate_power_menu_selected(),
             _ => None,
         }
+    }
+
+    fn activate_power_menu_selected(&mut self) -> Option<ShellActionEvent> {
+        match self.power_menu.activate_selected() {
+            None => Some(ShellActionEvent::PowerMenuNavigated),
+            Some(PowerMenuAction::SwitchTheme { theme_id }) => {
+                match self.switch_theme(&theme_id) {
+                    Ok(report) => Some(ShellActionEvent::ThemeSwitched {
+                        theme_id: report.theme_id,
+                        synced_files: report.files.len(),
+                    }),
+                    Err(err) => {
+                        warn!(%theme_id, error = %err, "failed to switch theme from PowerUserMenu");
+                        Some(ShellActionEvent::PowerMenuAction(
+                            PowerMenuAction::SwitchTheme { theme_id },
+                        ))
+                    }
+                }
+            }
+            Some(other) => Some(ShellActionEvent::PowerMenuAction(other)),
+        }
+    }
+
+    /// Handles a left pointer click at logical coordinates inside the currently open popup overlay
+    /// (`PowerUserMenu` or `CascadeMenu`).
+    pub fn handle_popup_pointer_click(
+        &mut self,
+        logical_x: f64,
+        logical_y: f64,
+    ) -> Option<ShellActionEvent> {
+        if logical_x < 0.0 || logical_y < 0.0 {
+            return None;
+        }
+        let scale = self.panel.scale_factor();
+        let px = (logical_x * scale as f64).round() as i32;
+        let py = (logical_y * scale as f64).round() as i32;
+
+        if self.power_menu.is_open() {
+            let ctx = RenderContext::new(
+                scale,
+                (480.0 * scale).round().max(1.0) as u32,
+                (360.0 * scale).round().max(1.0) as u32,
+            );
+            let metrics = self.renderer.scaled_metrics(&ctx);
+            let pad = metrics.padding.round().max(4.0) as u32;
+            let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let sep_y = pad as i32 + header_h as i32 + (pad / 2) as i32;
+            let sep_h = metrics.border_width.round().max(2.0) as u32;
+            let list_y = sep_y + sep_h as i32 + pad as i32;
+            let row_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
+            let stride = (row_h + row_gap) as i32;
+
+            if px >= pad as i32 && px < ctx.physical_width as i32 - pad as i32 && py >= list_y {
+                let rel_y = py - list_y;
+                let idx = (rel_y / stride) as usize;
+                let in_row = (rel_y % stride) < row_h as i32;
+                let count = self.power_menu.visible_items().len();
+                if in_row && idx < count {
+                    self.power_menu.select_index(idx);
+                    return self.activate_power_menu_selected();
+                }
+            }
+            return None;
+        }
+
+        if self.cascade_menu.is_open() {
+            let ctx = RenderContext::new(
+                scale,
+                (420.0 * scale).round().max(1.0) as u32,
+                (460.0 * scale).round().max(1.0) as u32,
+            );
+            let metrics = self.renderer.scaled_metrics(&ctx);
+            let pad = metrics.padding.round().max(4.0) as u32;
+            let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let body_y = pad as i32 + header_h as i32 + pad as i32;
+            let col_w = (ctx.physical_width.saturating_sub(pad * 3) / 2).max(1) as i32;
+            let row_h = (metrics.base_font_px + metrics.padding * 1.5).round().max(20.0) as u32;
+            let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
+            let stride = (row_h + row_gap) as i32;
+
+            if py < body_y {
+                return None;
+            }
+            let rel_y = py - body_y;
+            let idx = (rel_y / stride) as usize;
+            let in_row = (rel_y % stride) < row_h as i32;
+            if !in_row {
+                return None;
+            }
+
+            let left_x = pad as i32;
+            let right_x = (pad * 2) as i32 + col_w;
+            if px >= left_x && px < left_x + col_w {
+                if let Some(cat) = MenuCategory::PRIMARY.get(idx).copied() {
+                    self.cascade_menu.set_active_category(Some(cat));
+                    return Some(ShellActionEvent::KMenuToggled(true));
+                }
+            } else if px >= right_x
+                && px < right_x + col_w
+                && idx < self.cascade_menu.filtered_entries().len()
+            {
+                self.cascade_menu.set_open(false);
+                self.panel.set_k_menu_open(false);
+                return Some(ShellActionEvent::KMenuToggled(false));
+            }
+        }
+
+        None
     }
 
     /// Loads `theme_id` from `themes_dir`, runs `ExternalSyncGenerator`, and updates `KickerPanelState`.

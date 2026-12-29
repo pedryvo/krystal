@@ -1,34 +1,46 @@
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+use shell_kicker::live_integrations::LiveTrayService;
+use shell_kicker::notifications::{
+    NotificationCenter, NotificationToastRenderer, serve_notifications_daemon,
+};
+use shell_kicker::tray::TrayRegistry;
 use shell_kicker::{
-    DEFAULT_LOGICAL_WIDTH, KickerShellConfig, KickerShellController, load_theme_manifest,
+    DEFAULT_LOGICAL_WIDTH, KeyModifiers, KickerShellConfig, KickerShellController,
+    ShellActionEvent, ShellKeyEvent, load_theme_manifest,
 };
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
-    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
-    delegate_seat, delegate_shm,
+    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
+    delegate_registry, delegate_seat, delegate_shm,
     output::{OutputHandler, OutputState},
     reexports::client::{
         Connection, QueueHandle,
         globals::registry_queue_init,
-        protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+        protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
     },
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
     seat::{
         Capability, SeatHandler, SeatState,
+        keyboard::{KeyEvent, KeyboardHandler, Keysym, Modifiers},
         pointer::{PointerEvent, PointerEventKind, PointerHandler},
     },
     shell::{
         WaylandSurface,
         wlr_layer::{
-            LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure,
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
         },
     },
     shm::{Shm, ShmHandler, slot::SlotPool},
 };
 use theme_engine::ThemeManifest;
+use tiny_skia::Pixmap;
+use tokio::sync::{RwLock, watch};
 use tracing::{debug, info, warn};
 
 const BTN_LEFT: u32 = 0x110;
@@ -119,6 +131,94 @@ fn resolve_manifest(theme_path: Option<&PathBuf>) -> Result<ThemeManifest> {
     Ok(ThemeManifest::plastik_2026())
 }
 
+struct BackgroundDaemonsHandle {
+    shutdown_tx: watch::Sender<bool>,
+    join_handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for BackgroundDaemonsHandle {
+    fn drop(&mut self) {
+        let _ = self.shutdown_tx.send(true);
+        if let Some(handle) = self.join_handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn start_background_daemons(
+    notification_center: Arc<RwLock<NotificationCenter>>,
+    tray_registry: Arc<RwLock<TrayRegistry>>,
+) -> Result<BackgroundDaemonsHandle> {
+    let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
+    let center_bg = Arc::clone(&notification_center);
+    let tray_bg = Arc::clone(&tray_registry);
+
+    let join_handle = std::thread::Builder::new()
+        .name("kicker-daemons".to_string())
+        .spawn(move || {
+            let rt = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(err) => {
+                    warn!(error = %err, "failed to create tokio runtime for kicker background daemons");
+                    return;
+                }
+            };
+
+            rt.block_on(async move {
+                let mut tray_service = LiveTrayService::new(Arc::clone(&tray_bg));
+                let mut _dbus_conn = None;
+
+                match zbus::Connection::session().await {
+                    Ok(conn) => {
+                        if let Err(err) = tray_service.start_on_connection(conn.clone()).await {
+                            warn!(error = %err, "failed to start LiveTrayService on D-Bus session bus");
+                        } else {
+                            info!("LiveTrayService registered org.kde.StatusNotifierWatcher on session bus");
+                        }
+
+                        if let Err(err) = serve_notifications_daemon(&conn, Arc::clone(&center_bg)).await {
+                            warn!(error = %err, "failed to start NotificationsDaemon on D-Bus session bus");
+                        } else {
+                            info!("NotificationsDaemon registered org.freedesktop.Notifications on session bus");
+                        }
+
+                        _dbus_conn = Some(conn);
+                    }
+                    Err(err) => {
+                        warn!(
+                            error = %err,
+                            "D-Bus session bus unavailable; tray and notification daemons running in offline mode"
+                        );
+                    }
+                }
+
+                let mut expiry_tick = tokio::time::interval(Duration::from_millis(500));
+                loop {
+                    tokio::select! {
+                        changed = shutdown_rx.changed() => {
+                            if changed.is_err() || *shutdown_rx.borrow() {
+                                break;
+                            }
+                        }
+                        _ = expiry_tick.tick() => {
+                            let mut center = center_bg.write().await;
+                            let _ = center.expire_due(Instant::now());
+                        }
+                    }
+                }
+            });
+        })
+        .context("failed to spawn kicker background daemons thread")?;
+
+    Ok(BackgroundDaemonsHandle {
+        shutdown_tx,
+        join_handle: Some(join_handle),
+    })
+}
+
 fn main() -> Result<()> {
     let _ = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
@@ -182,6 +282,13 @@ fn run_headless(controller: &mut KickerShellController) -> Result<()> {
 }
 
 fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
+    let notification_center = Arc::new(RwLock::new(NotificationCenter::new()));
+    let tray_registry = Arc::new(RwLock::new(TrayRegistry::new()));
+    let daemons = start_background_daemons(
+        Arc::clone(&notification_center),
+        Arc::clone(&tray_registry),
+    )?;
+
     let conn = Connection::connect_to_env().context("failed to connect to Wayland display")?;
     let (globals, mut event_queue) =
         registry_queue_init(&conn).context("failed to initialize Wayland registry")?;
@@ -212,16 +319,29 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     let initial_bytes =
         (controller.panel().logical_width() * cfg.physical_height * 4).max(4096) as usize;
     let pool = SlotPool::new(initial_bytes, &shm).context("failed to create wl_shm SlotPool")?;
+    let toast_renderer = NotificationToastRenderer::new(
+        controller.panel().manifest().clone(),
+        controller.panel().scale_factor(),
+    );
 
     let mut app = WaylandKickerApp {
         registry_state: RegistryState::new(&globals),
+        compositor,
+        layer_shell,
         seat_state: SeatState::new(&globals, &qh),
         output_state: OutputState::new(&globals, &qh),
         shm,
         pool,
         layer,
         pointer: None,
+        keyboard: None,
+        modifiers: KeyModifiers::default(),
         controller,
+        notification_center,
+        toast_renderer,
+        popup_overlay: None,
+        toast_overlay: None,
+        _daemons: daemons,
         first_configure: true,
         exit: false,
     };
@@ -233,10 +353,19 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     );
 
     loop {
-        if app.controller.poll_theme_reload().is_some() && !app.first_configure {
-            app.draw(&qh);
+        if let Some(event) = app.controller.poll_theme_reload() {
+            if let theme_engine::ThemeReloadEvent::Reloaded { ref manifest, .. } = event {
+                app.toast_renderer.set_theme((**manifest).clone());
+            }
+            if !app.first_configure {
+                app.draw(&qh);
+                app.sync_popup_overlay(&qh);
+            }
         }
         let _ = app.controller.poll_applet_outcomes();
+        if !app.first_configure {
+            app.sync_toast_overlay(&qh);
+        }
         event_queue
             .blocking_dispatch(&mut app)
             .context("Wayland event dispatch failed")?;
@@ -248,17 +377,116 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ActivePopupKind {
+    CascadeMenu,
+    PowerUserMenu,
+}
+
+struct OverlaySurface {
+    layer: LayerSurface,
+    configured: bool,
+    logical_width: u32,
+    logical_height: u32,
+}
+
 struct WaylandKickerApp {
     registry_state: RegistryState,
+    compositor: CompositorState,
+    layer_shell: LayerShell,
     seat_state: SeatState,
     output_state: OutputState,
     shm: Shm,
     pool: SlotPool,
     layer: LayerSurface,
     pointer: Option<wl_pointer::WlPointer>,
+    keyboard: Option<wl_keyboard::WlKeyboard>,
+    modifiers: KeyModifiers,
     controller: KickerShellController,
+    notification_center: Arc<RwLock<NotificationCenter>>,
+    toast_renderer: NotificationToastRenderer,
+    popup_overlay: Option<(ActivePopupKind, OverlaySurface)>,
+    toast_overlay: Option<OverlaySurface>,
+    _daemons: BackgroundDaemonsHandle,
     first_configure: bool,
     exit: bool,
+}
+
+fn desired_popup(controller: &KickerShellController) -> Option<ActivePopupKind> {
+    if controller.power_menu().is_open() {
+        Some(ActivePopupKind::PowerUserMenu)
+    } else if controller.cascade_menu().is_open() {
+        Some(ActivePopupKind::CascadeMenu)
+    } else {
+        None
+    }
+}
+
+fn render_popup_pixmap(
+    controller: &mut KickerShellController,
+    kind: ActivePopupKind,
+) -> Result<Option<Pixmap>> {
+    match kind {
+        ActivePopupKind::CascadeMenu => controller.render_cascade_menu_offscreen(),
+        ActivePopupKind::PowerUserMenu => controller.render_power_menu_offscreen(),
+    }
+}
+
+fn render_toast_overlay_pixmap(
+    renderer: &mut NotificationToastRenderer,
+    center: &Arc<RwLock<NotificationCenter>>,
+) -> Result<Option<Pixmap>> {
+    if let Ok(mut guard) = center.try_write() {
+        let _ = guard.expire_due(Instant::now());
+    }
+    let Ok(guard) = center.try_read() else {
+        return Ok(None);
+    };
+    let visible = guard.visible_toasts();
+    renderer.render_toast_stack(&visible)
+}
+
+fn attach_pixmap_to_surface(
+    pool: &mut SlotPool,
+    wl_surface: &wl_surface::WlSurface,
+    pixmap: &Pixmap,
+    qh: &QueueHandle<WaylandKickerApp>,
+    request_frame: bool,
+) {
+    let width = pixmap.width() as i32;
+    let height = pixmap.height() as i32;
+    let stride = width * 4;
+
+    let (buffer, canvas) = match pool.create_buffer(
+        width,
+        height,
+        stride,
+        wl_shm::Format::Argb8888,
+    ) {
+        Ok(res) => res,
+        Err(err) => {
+            warn!(error = %err, "failed to allocate shm buffer");
+            return;
+        }
+    };
+
+    // tiny-skia stores premultiplied RGBA8; wl_shm::Format::Argb8888 on little-endian is BGRA8.
+    for (dst, src) in canvas.as_chunks_mut::<4>().0.iter_mut().zip(pixmap.pixels().iter()) {
+        dst[0] = src.blue();
+        dst[1] = src.green();
+        dst[2] = src.red();
+        dst[3] = src.alpha();
+    }
+
+    wl_surface.damage_buffer(0, 0, width, height);
+    if request_frame {
+        wl_surface.frame(qh, wl_surface.clone());
+    }
+    if let Err(err) = buffer.attach_to(wl_surface) {
+        warn!(error = %err, "failed to attach shm buffer");
+        return;
+    }
+    wl_surface.commit();
 }
 
 impl WaylandKickerApp {
@@ -271,39 +499,158 @@ impl WaylandKickerApp {
             }
         };
 
-        let width = pixmap.width() as i32;
-        let height = pixmap.height() as i32;
-        let stride = width * 4;
+        attach_pixmap_to_surface(&mut self.pool, self.layer.wl_surface(), &pixmap, qh, true);
+    }
 
-        let (buffer, canvas) = match self.pool.create_buffer(
-            width,
-            height,
-            stride,
-            wl_shm::Format::Argb8888,
-        ) {
-            Ok(res) => res,
+    fn draw_popup_overlay(&mut self, qh: &QueueHandle<Self>) {
+        let Some((kind, ref overlay)) = self.popup_overlay else {
+            return;
+        };
+        if !overlay.configured {
+            return;
+        }
+        let pixmap = match render_popup_pixmap(&mut self.controller, kind) {
+            Ok(Some(p)) => p,
+            Ok(None) => return,
             Err(err) => {
-                warn!(error = %err, "failed to allocate shm buffer");
+                warn!(error = %err, ?kind, "failed to render popup overlay");
+                return;
+            }
+        };
+        attach_pixmap_to_surface(
+            &mut self.pool,
+            overlay.layer.wl_surface(),
+            &pixmap,
+            qh,
+            false,
+        );
+    }
+
+    fn sync_popup_overlay(&mut self, qh: &QueueHandle<Self>) {
+        let Some(kind) = desired_popup(&self.controller) else {
+            self.popup_overlay = None;
+            return;
+        };
+
+        let needs_create = !matches!(self.popup_overlay, Some((active, _)) if active == kind);
+        if needs_create {
+            let scale = self.controller.panel().scale_factor().max(0.1);
+            let pixmap = match render_popup_pixmap(&mut self.controller, kind) {
+                Ok(Some(p)) => p,
+                Ok(None) => {
+                    self.popup_overlay = None;
+                    return;
+                }
+                Err(err) => {
+                    warn!(error = %err, ?kind, "failed to render popup overlay");
+                    return;
+                }
+            };
+            let logical_w = ((pixmap.width() as f32) / scale).round().max(1.0) as u32;
+            let logical_h = ((pixmap.height() as f32) / scale).round().max(1.0) as u32;
+
+            let surface = self.compositor.create_surface(qh);
+            let (namespace, anchor, interactivity) = match kind {
+                ActivePopupKind::CascadeMenu => (
+                    "kde35-kicker-cascade-menu",
+                    Anchor::BOTTOM | Anchor::LEFT,
+                    KeyboardInteractivity::OnDemand,
+                ),
+                ActivePopupKind::PowerUserMenu => (
+                    "kde35-kicker-power-menu",
+                    Anchor::empty(),
+                    KeyboardInteractivity::Exclusive,
+                ),
+            };
+            let layer = self.layer_shell.create_layer_surface(
+                qh,
+                surface,
+                Layer::Overlay,
+                Some(namespace),
+                None,
+            );
+            layer.set_anchor(anchor);
+            layer.set_exclusive_zone(0);
+            layer.set_keyboard_interactivity(interactivity);
+            layer.set_size(logical_w, logical_h);
+            layer.commit();
+
+            self.popup_overlay = Some((
+                kind,
+                OverlaySurface {
+                    layer,
+                    configured: false,
+                    logical_width: logical_w,
+                    logical_height: logical_h,
+                },
+            ));
+        } else {
+            self.draw_popup_overlay(qh);
+        }
+    }
+
+    fn sync_toast_overlay(&mut self, qh: &QueueHandle<Self>) {
+        let pixmap = match render_toast_overlay_pixmap(
+            &mut self.toast_renderer,
+            &self.notification_center,
+        ) {
+            Ok(Some(p)) => p,
+            Ok(None) => {
+                self.toast_overlay = None;
+                return;
+            }
+            Err(err) => {
+                warn!(error = %err, "failed to render notification toast stack");
                 return;
             }
         };
 
-        // tiny-skia stores premultiplied RGBA8; wl_shm::Format::Argb8888 on little-endian is BGRA8.
-        for (dst, src) in canvas.as_chunks_mut::<4>().0.iter_mut().zip(pixmap.pixels().iter()) {
-            dst[0] = src.blue();
-            dst[1] = src.green();
-            dst[2] = src.red();
-            dst[3] = src.alpha();
-        }
+        let scale = self.controller.panel().scale_factor().max(0.1);
+        let logical_w = ((pixmap.width() as f32) / scale).round().max(1.0) as u32;
+        let logical_h = ((pixmap.height() as f32) / scale).round().max(1.0) as u32;
 
-        let wl_surface = self.layer.wl_surface();
-        wl_surface.damage_buffer(0, 0, width, height);
-        wl_surface.frame(qh, wl_surface.clone());
-        if let Err(err) = buffer.attach_to(wl_surface) {
-            warn!(error = %err, "failed to attach shm buffer");
+        if self.toast_overlay.is_none() {
+            let surface = self.compositor.create_surface(qh);
+            let layer = self.layer_shell.create_layer_surface(
+                qh,
+                surface,
+                Layer::Overlay,
+                Some("kde35-kicker-notifications"),
+                None,
+            );
+            layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
+            layer.set_exclusive_zone(0);
+            layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+            layer.set_margin(12, 12, 0, 0);
+            layer.set_size(logical_w, logical_h);
+            layer.commit();
+
+            self.toast_overlay = Some(OverlaySurface {
+                layer,
+                configured: false,
+                logical_width: logical_w,
+                logical_height: logical_h,
+            });
             return;
         }
-        wl_surface.commit();
+
+        if let Some(ref mut overlay) = self.toast_overlay {
+            if overlay.logical_width != logical_w || overlay.logical_height != logical_h {
+                overlay.logical_width = logical_w;
+                overlay.logical_height = logical_h;
+                overlay.layer.set_size(logical_w, logical_h);
+                overlay.layer.commit();
+            }
+            if overlay.configured {
+                attach_pixmap_to_surface(
+                    &mut self.pool,
+                    overlay.layer.wl_surface(),
+                    &pixmap,
+                    qh,
+                    false,
+                );
+            }
+        }
     }
 }
 
@@ -316,14 +663,19 @@ impl CompositorHandler for WaylandKickerApp {
         new_factor: i32,
     ) {
         if new_factor > 0 {
-            self.controller
-                .panel_mut()
-                .set_scale_factor(new_factor as f32);
             surface.set_buffer_scale(new_factor);
-            let cfg = self.controller.panel().layer_config();
-            self.layer.set_exclusive_zone(cfg.exclusive_zone);
-            if !self.first_configure {
-                self.draw(qh);
+            if surface == self.layer.wl_surface() {
+                self.controller
+                    .panel_mut()
+                    .set_scale_factor(new_factor as f32);
+                self.toast_renderer.set_scale_factor(new_factor as f32);
+                let cfg = self.controller.panel().layer_config();
+                self.layer.set_exclusive_zone(cfg.exclusive_zone);
+                if !self.first_configure {
+                    self.draw(qh);
+                    self.draw_popup_overlay(qh);
+                    self.sync_toast_overlay(qh);
+                }
             }
         }
     }
@@ -341,10 +693,12 @@ impl CompositorHandler for WaylandKickerApp {
         &mut self,
         _conn: &Connection,
         qh: &QueueHandle<Self>,
-        _surface: &wl_surface::WlSurface,
+        surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
-        self.draw(qh);
+        if surface == self.layer.wl_surface() {
+            self.draw(qh);
+        }
     }
 
     fn surface_enter(
@@ -397,27 +751,64 @@ impl OutputHandler for WaylandKickerApp {
 }
 
 impl LayerShellHandler for WaylandKickerApp {
-    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _layer: &LayerSurface) {
-        self.exit = true;
+    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        let wl = layer.wl_surface();
+        if wl == self.layer.wl_surface() {
+            self.exit = true;
+        } else if self
+            .popup_overlay
+            .as_ref()
+            .is_some_and(|(_, ov)| ov.layer.wl_surface() == wl)
+        {
+            self.controller.cascade_menu_mut().set_open(false);
+            self.controller.panel_mut().set_k_menu_open(false);
+            self.controller.power_menu_mut().close();
+            self.popup_overlay = None;
+        } else if self
+            .toast_overlay
+            .as_ref()
+            .is_some_and(|ov| ov.layer.wl_surface() == wl)
+        {
+            self.toast_overlay = None;
+        }
     }
 
     fn configure(
         &mut self,
         _conn: &Connection,
         qh: &QueueHandle<Self>,
-        _layer: &LayerSurface,
+        layer: &LayerSurface,
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
-        if configure.new_size.0 > 0 {
-            self.controller
-                .panel_mut()
-                .set_logical_width(configure.new_size.0);
+        let wl = layer.wl_surface();
+        if wl == self.layer.wl_surface() {
+            if configure.new_size.0 > 0 {
+                self.controller
+                    .panel_mut()
+                    .set_logical_width(configure.new_size.0);
+            }
+
+            if self.first_configure {
+                self.first_configure = false;
+                self.draw(qh);
+            }
+            return;
         }
 
-        if self.first_configure {
-            self.first_configure = false;
-            self.draw(qh);
+        if let Some((_, ref mut overlay)) = self.popup_overlay
+            && overlay.layer.wl_surface() == wl
+        {
+            overlay.configured = true;
+            self.draw_popup_overlay(qh);
+            return;
+        }
+
+        if let Some(ref mut overlay) = self.toast_overlay
+            && overlay.layer.wl_surface() == wl
+        {
+            overlay.configured = true;
+            self.sync_toast_overlay(qh);
         }
     }
 }
@@ -442,6 +833,12 @@ impl SeatHandler for WaylandKickerApp {
                 Err(err) => warn!(error = %err, "failed to create wl_pointer"),
             }
         }
+        if capability == Capability::Keyboard && self.keyboard.is_none() {
+            match self.seat_state.get_keyboard(qh, &seat, None) {
+                Ok(keyboard) => self.keyboard = Some(keyboard),
+                Err(err) => warn!(error = %err, "failed to create wl_keyboard"),
+            }
+        }
     }
 
     fn remove_capability(
@@ -455,6 +852,11 @@ impl SeatHandler for WaylandKickerApp {
             && let Some(pointer) = self.pointer.take()
         {
             pointer.release();
+        }
+        if capability == Capability::Keyboard
+            && let Some(keyboard) = self.keyboard.take()
+        {
+            keyboard.release();
         }
     }
 
@@ -470,7 +872,40 @@ impl PointerHandler for WaylandKickerApp {
         events: &[PointerEvent],
     ) {
         let mut needs_redraw = false;
+        let mut sync_popup = false;
+
         for event in events {
+            let is_popup_surface = self
+                .popup_overlay
+                .as_ref()
+                .is_some_and(|(_, ov)| *ov.layer.wl_surface() == event.surface);
+            let is_toast_surface = self
+                .toast_overlay
+                .as_ref()
+                .is_some_and(|ov| *ov.layer.wl_surface() == event.surface);
+
+            if is_popup_surface {
+                if let PointerEventKind::Press { button, .. } = event.kind
+                    && button == BTN_LEFT
+                    && let Some(action) = self
+                        .controller
+                        .handle_popup_pointer_click(event.position.0, event.position.1)
+                {
+                    debug!(?action, "popup overlay action");
+                    if matches!(action, ShellActionEvent::ThemeSwitched { .. }) {
+                        self.toast_renderer
+                            .set_theme(self.controller.panel().manifest().clone());
+                    }
+                    sync_popup = true;
+                    needs_redraw = true;
+                }
+                continue;
+            }
+
+            if is_toast_surface {
+                continue;
+            }
+
             match event.kind {
                 PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                     if self
@@ -494,6 +929,7 @@ impl PointerHandler for WaylandKickerApp {
                         let cfg = self.controller.panel().layer_config();
                         self.layer
                             .set_keyboard_interactivity(cfg.keyboard_interactivity);
+                        sync_popup = true;
                         needs_redraw = true;
                     }
                 }
@@ -501,9 +937,93 @@ impl PointerHandler for WaylandKickerApp {
             }
         }
 
+        if sync_popup {
+            self.sync_popup_overlay(qh);
+        }
+
         if needs_redraw && !self.first_configure {
             self.draw(qh);
         }
+    }
+}
+
+impl KeyboardHandler for WaylandKickerApp {
+    fn enter(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _keyboard: &wl_keyboard::WlKeyboard,
+        _surface: &wl_surface::WlSurface,
+        _serial: u32,
+        _raw: &[u32],
+        _keysyms: &[Keysym],
+    ) {
+    }
+
+    fn leave(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _keyboard: &wl_keyboard::WlKeyboard,
+        _surface: &wl_surface::WlSurface,
+        _serial: u32,
+    ) {
+    }
+
+    fn press_key(
+        &mut self,
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+        _keyboard: &wl_keyboard::WlKeyboard,
+        _serial: u32,
+        event: KeyEvent,
+    ) {
+        let shell_event = ShellKeyEvent {
+            keysym: event.keysym.raw(),
+            utf8: event.utf8,
+            modifiers: self.modifiers,
+        };
+        if let Some(action) = self.controller.handle_key_press(&shell_event) {
+            debug!(?action, "kicker key action");
+            if matches!(action, ShellActionEvent::ThemeSwitched { .. }) {
+                self.toast_renderer
+                    .set_theme(self.controller.panel().manifest().clone());
+            }
+            let cfg = self.controller.panel().layer_config();
+            self.layer
+                .set_keyboard_interactivity(cfg.keyboard_interactivity);
+            self.sync_popup_overlay(qh);
+            if !self.first_configure {
+                self.draw(qh);
+            }
+        }
+    }
+
+    fn release_key(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _keyboard: &wl_keyboard::WlKeyboard,
+        _serial: u32,
+        _event: KeyEvent,
+    ) {
+    }
+
+    fn update_modifiers(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _keyboard: &wl_keyboard::WlKeyboard,
+        _serial: u32,
+        modifiers: Modifiers,
+        _layout: u32,
+    ) {
+        self.modifiers = KeyModifiers {
+            ctrl: modifiers.ctrl,
+            alt: modifiers.alt,
+            shift: modifiers.shift,
+            super_key: modifiers.logo,
+        };
     }
 }
 
@@ -526,5 +1046,104 @@ delegate_output!(WaylandKickerApp);
 delegate_layer!(WaylandKickerApp);
 delegate_seat!(WaylandKickerApp);
 delegate_pointer!(WaylandKickerApp);
+delegate_keyboard!(WaylandKickerApp);
 delegate_shm!(WaylandKickerApp);
 delegate_registry!(WaylandKickerApp);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kde35_protocol::NotificationUrgency;
+    use shell_kicker::notifications::NotifyRequest;
+
+    #[test]
+    fn start_background_daemons_initializes_gracefully_and_shuts_down() {
+        let center = Arc::new(RwLock::new(NotificationCenter::new()));
+        let registry = Arc::new(RwLock::new(TrayRegistry::new()));
+
+        let handle = start_background_daemons(Arc::clone(&center), Arc::clone(&registry))
+            .expect("start_background_daemons should succeed even without a D-Bus session bus");
+
+        // Give the background runtime thread a moment to enter its event loop.
+        std::thread::sleep(Duration::from_millis(50));
+
+        assert!(center.blocking_read().is_empty());
+        assert_eq!(registry.blocking_read().len(), 0);
+
+        drop(handle);
+    }
+
+    #[test]
+    fn popup_overlay_renders_buffers_when_cascade_and_power_menus_open() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut ctrl = KickerShellController::new(
+            manifest,
+            1.5,
+            DEFAULT_LOGICAL_WIDTH,
+            KickerShellConfig::default(),
+        )
+        .expect("controller init");
+
+        assert!(desired_popup(&ctrl).is_none());
+
+        // Click K-button to open CascadeMenu.
+        let ctx = ctrl.panel().render_context();
+        let layout = ctrl.panel().compute_layout(&ctx);
+        let kx = (layout.k_button.x as f64 + 4.0) / 1.5;
+        let ky = (layout.k_button.y as f64 + 4.0) / 1.5;
+        ctrl.handle_pointer_click(kx, ky);
+
+        assert_eq!(desired_popup(&ctrl), Some(ActivePopupKind::CascadeMenu));
+        let cascade_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::CascadeMenu)
+            .expect("cascade render")
+            .expect("cascade pixmap should be Some when open");
+        assert!(cascade_pixmap.width() > 0 && cascade_pixmap.height() > 0);
+        assert!(cascade_pixmap.data().iter().any(|&b| b != 0));
+
+        // Super+Alt+Space opens PowerUserMenu and closes CascadeMenu.
+        ctrl.handle_key_press(&ShellKeyEvent::super_alt_space());
+        assert_eq!(desired_popup(&ctrl), Some(ActivePopupKind::PowerUserMenu));
+        let power_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::PowerUserMenu)
+            .expect("power render")
+            .expect("power pixmap should be Some when open");
+        assert!(power_pixmap.width() > 0 && power_pixmap.height() > 0);
+        assert!(power_pixmap.data().iter().any(|&b| b != 0));
+    }
+
+    #[test]
+    fn toast_overlay_renders_buffer_when_notification_center_has_visible_toasts() {
+        let manifest = ThemeManifest::plastik_2026();
+        let center = Arc::new(RwLock::new(NotificationCenter::new()));
+        let mut toast_renderer = NotificationToastRenderer::new(manifest, 1.5);
+
+        assert!(
+            render_toast_overlay_pixmap(&mut toast_renderer, &center)
+                .expect("empty toast render")
+                .is_none()
+        );
+
+        {
+            let mut guard = center.blocking_write();
+            guard.notify(NotifyRequest {
+                app_name: "kde35-test".to_string(),
+                replaces_id: 0,
+                app_icon: String::new(),
+                summary: "Build Complete".to_string(),
+                body: "All crates compiled cleanly.".to_string(),
+                actions: Vec::new(),
+                urgency: NotificationUrgency::Normal,
+                resident: false,
+                transient: false,
+                desktop_entry: None,
+                category: None,
+                expire_timeout: 5_000,
+            });
+        }
+
+        let pixmap = render_toast_overlay_pixmap(&mut toast_renderer, &center)
+            .expect("toast render")
+            .expect("toast pixmap should be Some when notification is visible");
+        assert!(pixmap.width() > 0 && pixmap.height() > 0);
+        assert!(pixmap.data().iter().any(|&b| b != 0));
+    }
+}
