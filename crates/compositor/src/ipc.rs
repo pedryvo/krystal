@@ -15,6 +15,7 @@ use anyhow::{Context, Result};
 use kde35_protocol::{
     TileDirection,
     ipc::{IpcError, IpcNotification, IpcRequest, IpcResponse, error_codes},
+    security::{current_uid, verify_peer_uid},
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -105,9 +106,15 @@ impl IpcServer {
     /// Polls for incoming IPC connections, processes JSON-RPC requests, and broadcasts queued [`DesktopEvent`]s.
     pub fn poll(&mut self, state: &mut CompositorState) {
         self.event_stream.accept_pending();
+        let expected_uid = current_uid();
         loop {
             match self.listener.accept() {
                 Ok((stream, _addr)) => {
+                    if let Err(err) = verify_ipc_peer(&stream, expected_uid) {
+                        warn!(%err, expected_uid, "rejecting unauthorized IPC connection");
+                        let _ = reject_unauthorized_connection(stream, &err.to_string());
+                        continue;
+                    }
                     if let Err(err) = handle_connection(stream, state) {
                         warn!(?err, "failed to handle IPC connection");
                     }
@@ -122,6 +129,27 @@ impl IpcServer {
         let events = state.take_events();
         self.event_stream.broadcast_all(&events);
     }
+}
+
+fn verify_ipc_peer(
+    stream: &UnixStream,
+    expected_uid: u32,
+) -> Result<u32, kde35_protocol::security::SecurityError> {
+    verify_peer_uid(stream, expected_uid)
+}
+
+fn reject_unauthorized_connection(mut stream: UnixStream, message: &str) -> Result<()> {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(50)));
+    let response = IpcResponse::err(
+        None,
+        IpcError::new(error_codes::PERMISSION_DENIED, message.to_string()),
+    );
+    let encoded = serde_json::to_string(&response)?;
+    stream.write_all(encoded.as_bytes())?;
+    stream.write_all(b"\n")?;
+    stream.flush()?;
+    Ok(())
 }
 
 impl Drop for IpcServer {
@@ -1044,5 +1072,24 @@ mod tests {
 
         drop(server);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ipc_so_peercred_accepts_owner_and_rejects_foreign_uid() {
+        let (server_stream, client_stream) = UnixStream::pair().expect("unix stream pair");
+        let uid = current_uid();
+        assert_eq!(verify_ipc_peer(&server_stream, uid).expect("owner uid accepted"), uid);
+
+        let foreign_uid = uid.saturating_add(1);
+        let err = verify_ipc_peer(&server_stream, foreign_uid).expect_err("foreign uid rejected");
+        reject_unauthorized_connection(server_stream, &err.to_string())
+            .expect("write permission denied response");
+
+        let mut reader = BufReader::new(client_stream);
+        let mut line = String::new();
+        reader.read_line(&mut line).expect("read rejection line");
+        let resp: IpcResponse = serde_json::from_str(line.trim()).expect("parse IpcResponse");
+        let ipc_err = resp.error.expect("error payload present");
+        assert_eq!(ipc_err.code, error_codes::PERMISSION_DENIED);
     }
 }

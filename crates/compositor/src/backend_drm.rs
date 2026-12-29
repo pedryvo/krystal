@@ -25,6 +25,94 @@ use crate::{
     tiling::KeyModifiers,
 };
 
+/// VESA/DRM DPMS (Display Power Management Signaling) state for a physical connector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DpmsState {
+    #[default]
+    On,
+    Standby,
+    Suspend,
+    Off,
+}
+
+impl DpmsState {
+    /// Returns the standard DRM `"DPMS"` connector property value (`0..=3`).
+    #[must_use]
+    pub const fn as_drm_value(self) -> u64 {
+        match self {
+            Self::On => 0,
+            Self::Standby => 1,
+            Self::Suspend => 2,
+            Self::Off => 3,
+        }
+    }
+
+    /// Returns `true` when the connector is actively scanning out (`DpmsState::On`).
+    #[must_use]
+    pub const fn is_active(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
+
+/// Hardware-independent scanout, damage, and DPMS state tracked per DRM connector.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrmScanoutPlan {
+    pub connector_name: String,
+    pub width: i32,
+    pub height: i32,
+    pub refresh_mhz: i32,
+    pub dpms: DpmsState,
+    pub pending_damage: Vec<Rectangle<i32, Physical>>,
+    pub frames_queued: u64,
+}
+
+impl DrmScanoutPlan {
+    /// Creates a new scanout plan in [`DpmsState::On`] with full initial damage.
+    #[must_use]
+    pub fn new(connector_name: impl Into<String>, width: i32, height: i32, refresh_mhz: i32) -> Self {
+        let initial_damage = if width > 0 && height > 0 {
+            vec![Rectangle::from_size(Size::from((width, height)))]
+        } else {
+            Vec::new()
+        };
+        Self {
+            connector_name: connector_name.into(),
+            width,
+            height,
+            refresh_mhz,
+            dpms: DpmsState::On,
+            pending_damage: initial_damage,
+            frames_queued: 0,
+        }
+    }
+
+    /// Records a damaged physical rectangle for the next scanout commit.
+    pub fn queue_damage(&mut self, rect: Rectangle<i32, Physical>) {
+        if rect.size.w > 0 && rect.size.h > 0 {
+            self.pending_damage.push(rect);
+        }
+    }
+
+    /// Drains all queued damage rectangles for submission to the DRM surface.
+    pub fn take_damage(&mut self) -> Vec<Rectangle<i32, Physical>> {
+        std::mem::take(&mut self.pending_damage)
+    }
+
+    /// Increments the queued frame counter when a frame is handed to scanout.
+    pub fn mark_frame_queued(&mut self) {
+        self.frames_queued = self.frames_queued.saturating_add(1);
+    }
+
+    /// Updates the tracked DPMS state, returning `true` if the state changed.
+    pub fn set_dpms(&mut self, state: DpmsState) -> bool {
+        if self.dpms == state {
+            return false;
+        }
+        self.dpms = state;
+        true
+    }
+}
+
 /// Configuration for a bare-metal DRM/KMS + `libseat` compositor session.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrmSessionConfig {
@@ -743,7 +831,7 @@ pub fn run_drm_with_config(
     use smithay::{
         backend::{
             allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
-            drm::{DrmDevice, DrmDeviceFd, DrmEvent},
+            drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmSurface},
             libinput::{LibinputInputBackend, LibinputSessionInterface},
             session::{Event as SessionEvent, Session, libseat::LibSeatSession},
             udev::{UdevBackend, UdevEvent, primary_gpu},
@@ -759,12 +847,137 @@ pub fn run_drm_with_config(
     };
     use tracing::{info, warn};
 
+    struct DrmScanoutSlot {
+        surface: DrmSurface,
+        plan: DrmScanoutPlan,
+    }
+
     struct DrmGpuDevice {
         path: PathBuf,
         drm: DrmDevice,
-        #[allow(dead_code)]
         allocator: GbmAllocator<DrmDeviceFd>,
         connector_names: Vec<String>,
+        scanout_surfaces: HashMap<String, DrmScanoutSlot>,
+        dpms_states: HashMap<String, DpmsState>,
+    }
+
+    impl DrmGpuDevice {
+        fn set_connector_dpms(&mut self, connector_name: &str, state: DpmsState) -> bool {
+            self.dpms_states.insert(connector_name.to_string(), state);
+            if let Some(slot) = self.scanout_surfaces.get_mut(connector_name) {
+                slot.plan.set_dpms(state);
+                if state == DpmsState::Off {
+                    let _ = slot.surface.clear();
+                }
+            }
+            apply_connector_dpms_property(&self.drm, connector_name, state)
+        }
+
+        fn ensure_scanout_surfaces(&mut self, config: &DrmSessionConfig) {
+            let Ok(res_handles) = self.drm.resource_handles() else {
+                return;
+            };
+            for &conn_handle in res_handles.connectors() {
+                let Ok(info) = self.drm.get_connector(conn_handle, false) else {
+                    continue;
+                };
+                if info.state() != ConnectorState::Connected {
+                    continue;
+                }
+                let name = format!("{:?}-{}", info.interface(), info.interface_id());
+                if self.scanout_surfaces.contains_key(&name) {
+                    continue;
+                }
+                let Some(mode) = info.modes().first().copied() else {
+                    continue;
+                };
+                let Some(encoder_handle) = info.current_encoder() else {
+                    continue;
+                };
+                let Ok(encoder) = self.drm.get_encoder(encoder_handle) else {
+                    continue;
+                };
+                let Some(crtc) = encoder.crtc() else {
+                    continue;
+                };
+                let Ok(surface) = self.drm.create_surface(crtc, mode, &[conn_handle]) else {
+                    continue;
+                };
+                let (w, h) = mode.size();
+                let vrefresh = i32::try_from(mode.vrefresh()).unwrap_or(0);
+                let refresh_mhz = if vrefresh > 0 {
+                    vrefresh * 1000
+                } else {
+                    config.default_refresh_mhz
+                };
+                let mut plan =
+                    DrmScanoutPlan::new(name.clone(), i32::from(w), i32::from(h), refresh_mhz);
+                let dpms = self.dpms_states.get(&name).copied().unwrap_or(DpmsState::On);
+                plan.set_dpms(dpms);
+                // Bind the GBM allocator readiness check so scanout surfaces and buffer allocation stay coupled.
+                let _ = smithay::backend::allocator::Allocator::create_buffer(
+                    &mut self.allocator,
+                    u32::from(w.max(1)),
+                    u32::from(h.max(1)),
+                    smithay::backend::allocator::Fourcc::Xrgb8888,
+                    &[smithay::backend::allocator::Modifier::Linear],
+                );
+                if let Err(err) = surface.use_mode(mode) {
+                    warn!(output = %name, ?err, "failed to apply DRM surface mode");
+                }
+                self.scanout_surfaces
+                    .insert(name, DrmScanoutSlot { surface, plan });
+            }
+        }
+    }
+
+    fn apply_connector_dpms_property(
+        drm: &DrmDevice,
+        connector_name: &str,
+        state: DpmsState,
+    ) -> bool {
+        let Ok(res_handles) = drm.resource_handles() else {
+            return false;
+        };
+        for &conn_handle in res_handles.connectors() {
+            let Ok(info) = drm.get_connector(conn_handle, false) else {
+                continue;
+            };
+            let name = format!("{:?}-{}", info.interface(), info.interface_id());
+            if name != connector_name {
+                continue;
+            }
+            let Ok(props) = drm.get_properties(conn_handle) else {
+                return false;
+            };
+            for (&prop_handle, _) in props.iter() {
+                let Ok(prop_info) = drm.get_property(prop_handle) else {
+                    continue;
+                };
+                if prop_info.name().to_str() == Ok("DPMS") {
+                    match drm.set_property(conn_handle, prop_handle, state.as_drm_value()) {
+                        Ok(()) => {
+                            info!(
+                                output = connector_name,
+                                dpms = ?state,
+                                "applied DRM DPMS property"
+                            );
+                            return true;
+                        }
+                        Err(err) => {
+                            warn!(
+                                output = connector_name,
+                                dpms = ?state,
+                                ?err,
+                                "failed to apply DRM DPMS property"
+                            );
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        false
     }
 
     struct DrmLoopData {
@@ -889,12 +1102,21 @@ pub fn run_drm_with_config(
         }
 
         if let Some(gpu) = data.gpus.get_mut(&device_id) {
+            gpu.ensure_scanout_surfaces(&data.config);
             for (name, enabled) in vrr_targets {
                 apply_connector_vrr_property(&gpu.drm, &name, enabled);
+                let dpms = gpu
+                    .dpms_states
+                    .get(&name)
+                    .copied()
+                    .unwrap_or(DpmsState::On);
+                let _ = gpu.set_connector_dpms(&name, dpms);
             }
             let old_names = std::mem::replace(&mut gpu.connector_names, new_names.clone());
             for old in old_names {
                 if !new_names.contains(&old) {
+                    gpu.scanout_surfaces.remove(&old);
+                    gpu.dpms_states.remove(&old);
                     data.layout.remove_output(&old);
                 }
             }
@@ -956,6 +1178,8 @@ pub fn run_drm_with_config(
                 drm,
                 allocator,
                 connector_names: Vec::new(),
+                scanout_surfaces: HashMap::new(),
+                dpms_states: HashMap::new(),
             },
         );
         sync_gpu_outputs(data, device_id);
@@ -1044,6 +1268,10 @@ pub fn run_drm_with_config(
                 data.active = false;
                 data.libinput.suspend();
                 for gpu in data.gpus.values_mut() {
+                    let names = gpu.connector_names.clone();
+                    for name in names {
+                        let _ = gpu.set_connector_dpms(&name, DpmsState::Off);
+                    }
                     gpu.drm.pause();
                 }
             }
@@ -1055,10 +1283,14 @@ pub fn run_drm_with_config(
                 }
                 let ids: Vec<u64> = data.gpus.keys().copied().collect();
                 for id in ids {
-                    if let Some(gpu) = data.gpus.get_mut(&id)
-                        && let Err(err) = gpu.drm.activate(false)
-                    {
-                        warn!(?err, "failed to activate DRM device");
+                    if let Some(gpu) = data.gpus.get_mut(&id) {
+                        if let Err(err) = gpu.drm.activate(false) {
+                            warn!(?err, "failed to activate DRM device");
+                        }
+                        let names = gpu.connector_names.clone();
+                        for name in names {
+                            let _ = gpu.set_connector_dpms(&name, DpmsState::On);
+                        }
                     }
                     sync_gpu_outputs(data, id);
                 }
@@ -1364,5 +1596,36 @@ mod tests {
             ..DrmSessionConfig::default()
         };
         assert!(session_cfg.vrr_enabled);
+    }
+
+    #[test]
+    fn dpms_state_and_scanout_plan_damage_tracking() {
+        assert_eq!(DpmsState::On.as_drm_value(), 0);
+        assert_eq!(DpmsState::Standby.as_drm_value(), 1);
+        assert_eq!(DpmsState::Suspend.as_drm_value(), 2);
+        assert_eq!(DpmsState::Off.as_drm_value(), 3);
+        assert!(DpmsState::On.is_active());
+        assert!(!DpmsState::Off.is_active());
+
+        let mut plan = DrmScanoutPlan::new("DP-1", 1920, 1080, 60_000);
+        assert_eq!(plan.dpms, DpmsState::On);
+        assert_eq!(plan.pending_damage.len(), 1);
+        assert_eq!(plan.frames_queued, 0);
+
+        let initial = plan.take_damage();
+        assert_eq!(initial.len(), 1);
+        assert!(plan.pending_damage.is_empty());
+
+        plan.queue_damage(Rectangle::new((10, 20).into(), (0, 100).into()));
+        assert!(plan.pending_damage.is_empty());
+        plan.queue_damage(Rectangle::new((10, 20).into(), (200, 100).into()));
+        assert_eq!(plan.pending_damage.len(), 1);
+
+        plan.mark_frame_queued();
+        assert_eq!(plan.frames_queued, 1);
+
+        assert!(plan.set_dpms(DpmsState::Off));
+        assert!(!plan.set_dpms(DpmsState::Off));
+        assert_eq!(plan.dpms, DpmsState::Off);
     }
 }

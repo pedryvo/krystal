@@ -15,6 +15,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
+use kde35_protocol::security::{current_uid, verify_peer_uid};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
@@ -135,18 +136,11 @@ impl EventStreamServer {
 
     /// Accepts all pending subscriber connections without blocking.
     pub fn accept_pending(&mut self) {
+        let expected_uid = current_uid();
         loop {
             match self.listener.accept() {
                 Ok((stream, _addr)) => {
-                    if let Err(err) = stream.set_nonblocking(true) {
-                        warn!(?err, "failed to set event subscriber non-blocking");
-                        continue;
-                    }
-                    debug!(
-                        subscribers = self.subscribers.len() + 1,
-                        "new event stream subscriber connected"
-                    );
-                    self.subscribers.push(stream);
+                    let _ = self.accept_stream_for_uid(stream, expected_uid);
                 }
                 Err(err) if err.kind() == ErrorKind::WouldBlock => break,
                 Err(err) => {
@@ -155,6 +149,23 @@ impl EventStreamServer {
                 }
             }
         }
+    }
+
+    fn accept_stream_for_uid(&mut self, stream: UnixStream, expected_uid: u32) -> bool {
+        if let Err(err) = verify_peer_uid(&stream, expected_uid) {
+            warn!(%err, expected_uid, "rejecting unauthorized event stream subscriber");
+            return false;
+        }
+        if let Err(err) = stream.set_nonblocking(true) {
+            warn!(?err, "failed to set event subscriber non-blocking");
+            return false;
+        }
+        debug!(
+            subscribers = self.subscribers.len() + 1,
+            "new event stream subscriber connected"
+        );
+        self.subscribers.push(stream);
+        true
     }
 
     /// Broadcasts a single [`DesktopEvent`] as one NDJSON line to all connected subscribers.
@@ -330,6 +341,26 @@ mod tests {
 
         drop(server);
         assert!(!sock_path.exists());
+        if let Some(parent) = sock_path.parent() {
+            let _ = fs::remove_dir_all(parent);
+        }
+    }
+
+    #[test]
+    fn event_stream_so_peercred_rejects_foreign_uid() {
+        let sock_path = temp_socket_path("peercred");
+        let mut server = EventStreamServer::bind(sock_path.clone()).expect("bind events.sock");
+        let uid = current_uid();
+
+        let (foreign_srv, _foreign_cli) = UnixStream::pair().expect("pair for foreign uid");
+        assert!(!server.accept_stream_for_uid(foreign_srv, uid.saturating_add(1)));
+        assert_eq!(server.subscriber_count(), 0);
+
+        let (owner_srv, _owner_cli) = UnixStream::pair().expect("pair for owner uid");
+        assert!(server.accept_stream_for_uid(owner_srv, uid));
+        assert_eq!(server.subscriber_count(), 1);
+
+        drop(server);
         if let Some(parent) = sock_path.parent() {
             let _ = fs::remove_dir_all(parent);
         }

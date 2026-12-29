@@ -8,6 +8,7 @@ use std::{
     collections::BTreeMap,
     env, fs,
     ops::RangeInclusive,
+    os::unix::net::UnixStream,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -72,6 +73,59 @@ impl Default for XwaylandConfig {
     }
 }
 
+/// Unix socket pairs prepared for `Xwayland` Wayland-client and XWM (`-wm`) IPC.
+#[derive(Debug)]
+pub struct XwaylandSocketPair {
+    /// Server-side Wayland socket held by the compositor.
+    pub compositor_wayland: UnixStream,
+    /// Client-side Wayland socket handed to `Xwayland` (`WAYLAND_SOCKET`).
+    pub xwayland_wayland: UnixStream,
+    /// Server-side XWM socket held by the compositor.
+    pub compositor_wm: UnixStream,
+    /// Client-side XWM socket handed to `Xwayland` via `-wm <fd>`.
+    pub xwayland_wm: UnixStream,
+}
+
+impl XwaylandSocketPair {
+    /// Creates both the Wayland display socket pair and the `-wm` XWM socket pair.
+    ///
+    /// The compositor-side endpoints are configured non-blocking so they can be
+    /// polled from the main compositor event loop.
+    pub fn create() -> Result<Self> {
+        let (compositor_wayland, xwayland_wayland) =
+            UnixStream::pair().context("create Xwayland Wayland socket pair")?;
+        let (compositor_wm, xwayland_wm) =
+            UnixStream::pair().context("create Xwayland -wm socket pair")?;
+        compositor_wayland
+            .set_nonblocking(true)
+            .context("set compositor Wayland Xwayland socket non-blocking")?;
+        compositor_wm
+            .set_nonblocking(true)
+            .context("set compositor XWM socket non-blocking")?;
+        Ok(Self {
+            compositor_wayland,
+            xwayland_wayland,
+            compositor_wm,
+            xwayland_wm,
+        })
+    }
+}
+
+/// Structured X11 socket/lock and IPC readiness metadata for a running `Xwayland` instance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XwaylandReadiness {
+    /// Allocated X11 `DISPLAY` string (e.g. `":0"`).
+    pub display: String,
+    /// Filesystem path to the X11 UNIX domain socket (e.g. `/tmp/.X11-unix/X0`).
+    pub socket_path: PathBuf,
+    /// Filesystem path to the X11 display lock file (e.g. `/tmp/.X0-lock`).
+    pub lock_path: PathBuf,
+    /// Whether a Wayland display socket pair was prepared for this session.
+    pub wayland_socket_attached: bool,
+    /// Whether a `-wm` XWM socket pair was prepared for this session.
+    pub wm_socket_attached: bool,
+}
+
 /// Lazy on-demand manager for the `Xwayland` compatibility server.
 ///
 /// Nothing is spawned at construction time; [`Self::ensure_started`] allocates a
@@ -82,6 +136,8 @@ pub struct XwaylandManager {
     config: XwaylandConfig,
     state: XwaylandState,
     child: Option<Child>,
+    sockets: Option<XwaylandSocketPair>,
+    readiness: Option<XwaylandReadiness>,
 }
 
 impl Default for XwaylandManager {
@@ -97,7 +153,29 @@ impl XwaylandManager {
             config,
             state: XwaylandState::Stopped,
             child: None,
+            sockets: None,
+            readiness: None,
         }
+    }
+
+    /// Creates and stores a Wayland + `-wm` socket pair for `Xwayland`.
+    pub fn prepare_sockets(&mut self) -> Result<&XwaylandSocketPair> {
+        if self.sockets.is_none() {
+            self.sockets = Some(XwaylandSocketPair::create()?);
+        }
+        Ok(self.sockets.as_ref().expect("sockets just initialized"))
+    }
+
+    /// Returns `true` if a Wayland + `-wm` socket pair is currently prepared.
+    #[must_use]
+    pub fn has_sockets(&self) -> bool {
+        self.sockets.is_some()
+    }
+
+    /// Returns the structured X11 readiness metadata if `Xwayland` is currently running.
+    #[must_use]
+    pub fn readiness(&self) -> Option<&XwaylandReadiness> {
+        self.readiness.as_ref()
     }
 
     /// Returns the current lifecycle state.
@@ -136,12 +214,21 @@ impl XwaylandManager {
 
     /// Builds the CLI argument vector for `Xwayland` for a given `display` (e.g. `":0"`).
     pub fn build_command_args(&self, display: &str) -> Vec<String> {
+        self.build_command_args_with_wm(display, None)
+    }
+
+    /// Builds the CLI argument vector for `Xwayland`, optionally passing `-wm <fd>`.
+    pub fn build_command_args_with_wm(&self, display: &str, wm_fd: Option<i32>) -> Vec<String> {
         let mut args = vec![display.to_string()];
         if self.config.rootless {
             args.push("-rootless".to_string());
         }
         if self.config.terminate_on_last_client {
             args.push("-terminate".to_string());
+        }
+        if let Some(fd) = wm_fd {
+            args.push("-wm".to_string());
+            args.push(fd.to_string());
         }
         args.extend(self.config.extra_args.iter().cloned());
         args
@@ -204,7 +291,16 @@ impl XwaylandManager {
         }
 
         let pid = child.id();
+        let lock_name = display_lock_name(&x11_display);
+        let lock_path = self.config.lock_dir.join(lock_name);
         self.child = Some(child);
+        self.readiness = Some(XwaylandReadiness {
+            display: x11_display.clone(),
+            socket_path,
+            lock_path,
+            wayland_socket_attached: self.sockets.is_some(),
+            wm_socket_attached: self.sockets.is_some(),
+        });
         self.state = XwaylandState::Running {
             display: x11_display.clone(),
             pid,
@@ -224,12 +320,16 @@ impl XwaylandManager {
             Ok(Some(status)) => {
                 debug!(?status, "Xwayland child exited");
                 self.child = None;
+                self.sockets = None;
+                self.readiness = None;
                 self.state = XwaylandState::Stopped;
             }
             Ok(None) => {}
             Err(err) => {
                 warn!(?err, "failed to poll Xwayland child status");
                 self.child = None;
+                self.sockets = None;
+                self.readiness = None;
                 self.state = XwaylandState::Failed {
                     reason: format!("failed to poll child status: {err}"),
                 };
@@ -237,7 +337,8 @@ impl XwaylandManager {
         }
     }
 
-    /// Cleanly terminates and reaps the `Xwayland` child process if running.
+    /// Cleanly terminates and reaps the `Xwayland` child process if running,
+    /// releasing any prepared Wayland/`-wm` socket pairs and readiness state.
     pub fn shutdown(&mut self) -> Result<()> {
         if let Some(mut child) = self.child.take() {
             let pid = child.id();
@@ -251,6 +352,8 @@ impl XwaylandManager {
                 .with_context(|| format!("reap Xwayland process {pid}"))?;
             info!(pid, "Xwayland shut down cleanly");
         }
+        self.sockets = None;
+        self.readiness = None;
         self.state = XwaylandState::Stopped;
         Ok(())
     }
@@ -272,6 +375,7 @@ impl XwaylandManager {
         };
 
         let socket_path = self.config.socket_dir.join(display_socket_name(&display));
+        let lock_path = self.config.lock_dir.join(display_lock_name(&display));
         if let Err(err) = probe(&display, &socket_path) {
             self.state = XwaylandState::Failed {
                 reason: err.to_string(),
@@ -279,6 +383,13 @@ impl XwaylandManager {
             return Err(err);
         }
 
+        self.readiness = Some(XwaylandReadiness {
+            display: display.clone(),
+            socket_path,
+            lock_path,
+            wayland_socket_attached: self.sockets.is_some(),
+            wm_socket_attached: self.sockets.is_some(),
+        });
         self.state = XwaylandState::Running { display, pid };
         Ok(self.display().expect("running state always has display"))
     }
@@ -295,6 +406,11 @@ impl Drop for XwaylandManager {
 fn display_socket_name(display: &str) -> String {
     let trimmed = display.trim_start_matches(':');
     format!("X{trimmed}")
+}
+
+fn display_lock_name(display: &str) -> String {
+    let trimmed = display.trim_start_matches(':');
+    format!(".X{trimmed}-lock")
 }
 
 fn wait_for_socket_ready(child: &mut Child, socket_path: &Path, timeout: Duration) -> Result<()> {
@@ -690,6 +806,60 @@ mod tests {
         assert!(contents.contains("default=wlr;gtk"));
         assert!(contents.contains("org.freedesktop.impl.portal.Screenshot=wlr"));
         assert!(contents.contains("org.freedesktop.impl.portal.ScreenCast=wlr"));
+
+        let _ = fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn xwayland_socket_pair_wm_args_and_readiness_cleanup() {
+        let temp = make_temp_dir("xwayland-sockets");
+        let socket_dir = temp.join("sockets");
+        let lock_dir = temp.join("locks");
+        fs::create_dir_all(&socket_dir).unwrap();
+        fs::create_dir_all(&lock_dir).unwrap();
+
+        let mut mgr = XwaylandManager::new(XwaylandConfig {
+            socket_dir: socket_dir.clone(),
+            lock_dir: lock_dir.clone(),
+            display_range: 0..=4,
+            ..Default::default()
+        });
+        assert!(!mgr.has_sockets());
+        assert!(mgr.readiness().is_none());
+
+        let args = mgr.build_command_args_with_wm(":3", Some(17));
+        assert_eq!(args, vec![":3", "-rootless", "-terminate", "-wm", "17"]);
+
+        let pair = mgr.prepare_sockets().expect("prepare Xwayland socket pair");
+        // Verify both pairs are connected and non-blocking on compositor side.
+        let mut msg = [0u8; 4];
+        assert!(matches!(
+            std::io::Read::read(&mut (&pair.compositor_wayland), &mut msg),
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock
+        ));
+        assert!(matches!(
+            std::io::Read::read(&mut (&pair.compositor_wm), &mut msg),
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock
+        ));
+        assert!(mgr.has_sockets());
+
+        mgr.start_with_probe(9001, |_display, sock| {
+            fs::write(sock, b"")?;
+            Ok(())
+        })
+        .expect("start with probe");
+
+        let readiness = mgr.readiness().expect("readiness metadata populated");
+        assert_eq!(readiness.display, ":0");
+        assert_eq!(readiness.socket_path, socket_dir.join("X0"));
+        assert_eq!(readiness.lock_path, lock_dir.join(".X0-lock"));
+        assert!(readiness.wayland_socket_attached);
+        assert!(readiness.wm_socket_attached);
+
+        mgr.shutdown().expect("clean shutdown");
+        assert!(!mgr.has_sockets());
+        assert!(mgr.readiness().is_none());
+        assert_eq!(mgr.state(), &XwaylandState::Stopped);
 
         let _ = fs::remove_dir_all(&temp);
     }

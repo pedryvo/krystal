@@ -1323,7 +1323,8 @@ fn handle_input_event(
         }
         InputEvent::PointerMotionAbsolute { event } => {
             let logical_size = output_size.to_f64().to_logical(UtilsScale::from(scale_factor));
-            let pos = event.position_transformed(logical_size.to_i32_round());
+            let raw_pos = event.position_transformed(logical_size.to_i32_round());
+            let pos = clamp_pointer_for_state(state, raw_pos);
             let phys_x = (pos.x * scale_factor).round() as i32;
             let phys_y = (pos.y * scale_factor).round() as i32;
 
@@ -1421,6 +1422,37 @@ fn handle_input_event(
         }
         _ => {}
     }
+}
+
+pub(crate) fn clamp_pointer_for_state(
+    state: &CompositorState,
+    proposed: Point<f64, smithay::utils::Logical>,
+) -> Point<f64, smithay::utils::Logical> {
+    if state.pointer_constraint_state.is_empty() {
+        return proposed;
+    }
+    let Some(pointer) = state.pointer.as_ref() else {
+        return proposed;
+    };
+    let current = pointer.current_location();
+    let active_surface = pointer.current_focus().or_else(|| {
+        state
+            .space
+            .element_under(current)
+            .and_then(|(window, loc)| {
+                window
+                    .surface_under(current - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
+                    .map(|(s, _)| s)
+            })
+    });
+    if let Some(surface) = active_surface {
+        use smithay::reexports::wayland_server::Resource;
+        let surface_id = format!("{:?}", surface.id());
+        return state
+            .pointer_constraint_state
+            .clamp_pointer(&surface_id, current, proposed);
+    }
+    proposed
 }
 
 fn spawn_detached(command: &str) {
