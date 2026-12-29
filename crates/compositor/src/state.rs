@@ -1,6 +1,6 @@
 //! Core Smithay compositor state for `kde35-rs`.
 
-use std::os::unix::io::OwnedFd;
+use std::{collections::HashMap, os::unix::io::OwnedFd};
 
 use kde35_protocol::WindowInfo;
 use smithay::{
@@ -8,9 +8,10 @@ use smithay::{
         allocator::dmabuf::Dmabuf,
         renderer::utils::on_commit_buffer_handler,
     },
-    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_output, delegate_seat,
-    delegate_shm, delegate_xdg_shell,
-    desktop::{Space, Window},
+    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_foreign_toplevel_list,
+    delegate_fractional_scale, delegate_layer_shell, delegate_output, delegate_seat, delegate_shm,
+    delegate_viewporter, delegate_xdg_decoration, delegate_xdg_shell,
+    desktop::{LayerSurface as DesktopLayerSurface, Space, Window, layer_map_for_output},
     input::{
         Seat, SeatHandler, SeatState,
         keyboard::KeyboardHandle,
@@ -18,11 +19,21 @@ use smithay::{
     },
     output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
-        wayland_protocols::xdg::shell::server::xdg_toplevel,
+        wayland_protocols::xdg::{
+            decoration::zv1::server::zxdg_toplevel_decoration_v1 as xdg_decoration,
+            shell::server::xdg_toplevel,
+        },
+        wayland_protocols_wlr::screencopy::v1::server::{
+            zwlr_screencopy_frame_v1::{self, ZwlrScreencopyFrameV1},
+            zwlr_screencopy_manager_v1::{self, ZwlrScreencopyManagerV1},
+        },
         wayland_server::{
-            Client, DisplayHandle,
-            backend::{ClientData, ClientId, DisconnectReason},
-            protocol::{wl_buffer::WlBuffer, wl_seat::WlSeat, wl_surface::WlSurface},
+            Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource,
+            backend::{ClientData, ClientId, DisconnectReason, GlobalId},
+            protocol::{
+                wl_buffer::WlBuffer, wl_output::WlOutput, wl_seat::WlSeat, wl_shm,
+                wl_surface::WlSurface,
+            },
         },
     },
     utils::{Logical, Point, Rectangle, Serial},
@@ -31,11 +42,17 @@ use smithay::{
         compositor::{
             CompositorClientState, CompositorHandler,
             CompositorState as SmithayCompositorState, SurfaceAttributes, TraversalAction,
-            with_surface_tree_downward,
+            with_states, with_surface_tree_downward,
         },
         dmabuf::{
             DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState,
             ImportNotifier,
+        },
+        foreign_toplevel_list::{
+            ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
+        },
+        fractional_scale::{
+            self, FractionalScaleHandler, FractionalScaleManagerState,
         },
         output::{OutputHandler, OutputManagerState},
         seat::WaylandFocus,
@@ -45,15 +62,25 @@ use smithay::{
                 ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
             },
         },
-        shell::xdg::{
-            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
-            XdgToplevelSurfaceData,
+        shell::{
+            wlr_layer::{
+                Layer, LayerSurface as WlrLayerSurface, LayerSurfaceData, WlrLayerShellHandler,
+                WlrLayerShellState,
+            },
+            xdg::{
+                PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+                XdgToplevelSurfaceData,
+                decoration::{XdgDecorationHandler, XdgDecorationState},
+            },
         },
         shm::{ShmHandler, ShmState},
+        viewporter::ViewporterState,
     },
 };
 use theme_engine::ThemeManifest;
 use tracing::{debug, info, warn};
+
+use crate::ssd::{DecorationMode, DecorationPolicy, DecorationState};
 
 /// Default workspace index (1-based, matching `kde35-protocol` contracts).
 pub const DEFAULT_WORKSPACE: u32 = 1;
@@ -106,11 +133,96 @@ impl ManagedWindow {
     }
 }
 
+/// Managed layer-shell surface entry tracked by [`CompositorState`].
+#[derive(Debug, Clone)]
+pub struct ManagedLayerSurface {
+    pub surface: WlrLayerSurface,
+    pub namespace: String,
+    pub layer: Layer,
+}
+
+/// Tracks `ext-foreign-toplevel-list-v1` handles for managed windows so taskbar
+/// clients (`tasks`) stay synchronized with window lifecycle events.
+#[derive(Debug, Default)]
+pub struct ForeignToplevelTracker {
+    handles: HashMap<u64, ForeignToplevelHandle>,
+}
+
+impl ForeignToplevelTracker {
+    /// Associates a `ForeignToplevelHandle` with `window_id`.
+    pub fn track(&mut self, window_id: u64, handle: ForeignToplevelHandle) {
+        self.handles.insert(window_id, handle);
+    }
+
+    /// Broadcasts updated `title` and `app_id` metadata to bound `ext_foreign_toplevel_list_v1` clients.
+    pub fn update(&self, window_id: u64, title: &str, app_id: &str) {
+        if let Some(handle) = self.handles.get(&window_id) {
+            handle.send_title(title);
+            handle.send_app_id(app_id);
+            handle.send_done();
+        }
+    }
+
+    /// Closes and removes the tracked foreign-toplevel handle for `window_id`.
+    pub fn untrack(&mut self, window_id: u64) {
+        if let Some(handle) = self.handles.remove(&window_id) {
+            handle.send_closed();
+        }
+    }
+
+    /// Returns the number of tracked foreign-toplevel handles.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.handles.len()
+    }
+
+    /// Returns `true` when no foreign-toplevel handles are tracked.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.handles.is_empty()
+    }
+
+    /// Returns the handle for `window_id` if present.
+    #[must_use]
+    pub fn get(&self, window_id: u64) -> Option<&ForeignToplevelHandle> {
+        self.handles.get(&window_id)
+    }
+}
+
+/// Per-frame user data attached to `zwlr_screencopy_frame_v1` resources.
+#[derive(Debug, Clone)]
+pub struct ScreencopyFrameData {
+    pub output: Option<Output>,
+    pub region: Rectangle<i32, Logical>,
+    pub overlay_cursor: bool,
+}
+
+/// Queued `zwlr_screencopy_v1` capture request awaiting renderer fulfillment (e.g. for `grim`).
+#[derive(Debug, Clone)]
+pub struct ScreencopyRequest {
+    pub frame: ZwlrScreencopyFrameV1,
+    pub output: Option<Output>,
+    pub region: Rectangle<i32, Logical>,
+    pub overlay_cursor: bool,
+    pub buffer: WlBuffer,
+    pub with_damage: bool,
+}
+
 /// Core Smithay compositor state managing Wayland globals, input, outputs, and windows.
 pub struct CompositorState {
     pub display_handle: DisplayHandle,
     pub compositor_state: SmithayCompositorState,
     pub xdg_shell_state: XdgShellState,
+    pub xdg_decoration_state: XdgDecorationState,
+    pub decoration_policy: DecorationPolicy,
+    pub fractional_scale_manager_state: FractionalScaleManagerState,
+    pub viewporter_state: ViewporterState,
+    pub layer_shell_state: WlrLayerShellState,
+    pub layer_surfaces: Vec<ManagedLayerSurface>,
+    pub foreign_toplevel_list_state: ForeignToplevelListState,
+    pub foreign_toplevel_tracker: ForeignToplevelTracker,
+    pub screencopy_global: GlobalId,
+    pub pending_screencopy_requests: Vec<ScreencopyRequest>,
     pub shm_state: ShmState,
     pub dmabuf_state: DmabufState,
     pub dmabuf_global: Option<DmabufGlobal>,
@@ -135,6 +247,12 @@ impl CompositorState {
     pub fn new(dh: &DisplayHandle) -> Self {
         let compositor_state = SmithayCompositorState::new::<Self>(dh);
         let xdg_shell_state = XdgShellState::new::<Self>(dh);
+        let xdg_decoration_state = XdgDecorationState::new::<Self>(dh);
+        let fractional_scale_manager_state = FractionalScaleManagerState::new::<Self>(dh);
+        let viewporter_state = ViewporterState::new::<Self>(dh);
+        let layer_shell_state = WlrLayerShellState::new::<Self>(dh);
+        let foreign_toplevel_list_state = ForeignToplevelListState::new::<Self>(dh);
+        let screencopy_global = dh.create_global::<Self, ZwlrScreencopyManagerV1, ()>(3, ());
         let shm_state = ShmState::new::<Self>(dh, Vec::new());
         let dmabuf_state = DmabufState::new();
         let data_device_state = DataDeviceState::new::<Self>(dh);
@@ -152,6 +270,16 @@ impl CompositorState {
             display_handle: dh.clone(),
             compositor_state,
             xdg_shell_state,
+            xdg_decoration_state,
+            decoration_policy: DecorationPolicy::PreferServerSide,
+            fractional_scale_manager_state,
+            viewporter_state,
+            layer_shell_state,
+            layer_surfaces: Vec::new(),
+            foreign_toplevel_list_state,
+            foreign_toplevel_tracker: ForeignToplevelTracker::default(),
+            screencopy_global,
+            pending_screencopy_requests: Vec::new(),
             shm_state,
             dmabuf_state,
             dmabuf_global: None,
@@ -170,6 +298,23 @@ impl CompositorState {
             running: true,
             theme: ThemeManifest::plastik_2026(),
         }
+    }
+
+    /// Negotiates an `xdg-decoration-unstable-v1` mode using `self.decoration_policy`
+    /// from [`crate::ssd::DecorationState`].
+    #[must_use]
+    pub fn negotiate_decoration_mode(
+        &self,
+        requested: Option<xdg_decoration::Mode>,
+    ) -> xdg_decoration::Mode {
+        let mut ssd_state = DecorationState::new(self.decoration_policy);
+        let negotiated = ssd_state.negotiate(requested.and_then(to_ssd_mode));
+        from_ssd_mode(negotiated)
+    }
+
+    /// Drains all queued `zwlr_screencopy_v1` requests for renderer fulfillment.
+    pub fn take_screencopy_requests(&mut self) -> Vec<ScreencopyRequest> {
+        std::mem::take(&mut self.pending_screencopy_requests)
     }
 
     /// Initializes the `linux-dmabuf` global using the provided render device node and formats.
@@ -245,12 +390,17 @@ impl CompositorState {
         self.windows.push(ManagedWindow {
             id,
             window: Some(window),
-            app_id,
-            title,
+            app_id: app_id.clone(),
+            title: title.clone(),
             workspace: self.active_workspace,
             floating: false,
             geometry,
         });
+
+        let handle = self
+            .foreign_toplevel_list_state
+            .new_toplevel::<Self>(title, app_id);
+        self.foreign_toplevel_tracker.track(id, handle);
 
         self.focus_window(id);
         id
@@ -265,16 +415,23 @@ impl CompositorState {
     ) -> u64 {
         let id = self.next_window_id;
         self.next_window_id += 1;
+        let app_id = app_id.into();
+        let title = title.into();
 
         self.windows.push(ManagedWindow {
             id,
             window: None,
-            app_id: app_id.into(),
-            title: title.into(),
+            app_id: app_id.clone(),
+            title: title.clone(),
             workspace: self.active_workspace,
             floating: false,
             geometry,
         });
+
+        let handle = self
+            .foreign_toplevel_list_state
+            .new_toplevel::<Self>(title, app_id);
+        self.foreign_toplevel_tracker.track(id, handle);
 
         self.focus_window(id);
         id
@@ -330,6 +487,7 @@ impl CompositorState {
         };
 
         let removed = self.windows.remove(idx);
+        self.foreign_toplevel_tracker.untrack(window_id);
         if let Some(win) = &removed.window {
             if let Some(toplevel) = win.toplevel() {
                 toplevel.send_close();
@@ -431,11 +589,18 @@ impl CompositorState {
         for managed in &mut self.windows {
             if let Some(win) = &managed.window {
                 let (app_id, title) = read_toplevel_metadata(win.toplevel());
-                if !app_id.is_empty() {
+                let mut metadata_changed = false;
+                if !app_id.is_empty() && app_id != managed.app_id {
                     managed.app_id = app_id;
+                    metadata_changed = true;
                 }
-                if !title.is_empty() {
+                if !title.is_empty() && title != managed.title {
                     managed.title = title;
+                    metadata_changed = true;
+                }
+                if metadata_changed {
+                    self.foreign_toplevel_tracker
+                        .update(managed.id, &managed.title, &managed.app_id);
                 }
                 let bbox = win.geometry();
                 if bbox.size.w > 0
@@ -448,7 +613,7 @@ impl CompositorState {
         }
     }
 
-    /// Sends frame callbacks to all mapped Wayland windows.
+    /// Sends frame callbacks to all mapped Wayland windows and layer surfaces.
     pub fn send_frames(&self, time_ms: u32) {
         for managed in &self.windows {
             if let Some(win) = &managed.window
@@ -456,6 +621,9 @@ impl CompositorState {
             {
                 send_frames_surface_tree(&surface, time_ms);
             }
+        }
+        for layer in &self.layer_surfaces {
+            send_frames_surface_tree(layer.surface.wl_surface(), time_ms);
         }
     }
 
@@ -535,6 +703,23 @@ impl CompositorHandler for CompositorState {
             .cloned()
         {
             window.on_commit();
+        }
+        for output in &self.outputs {
+            let mut map = layer_map_for_output(output);
+            let layer = map.layers().find(|l| l.wl_surface() == surface).cloned();
+            if let Some(layer) = layer {
+                let initial_configure_sent = with_states(surface, |states| {
+                    states
+                        .data_map
+                        .get::<LayerSurfaceData>()
+                        .map(|data| data.lock().unwrap().initial_configure_sent)
+                        .unwrap_or(true)
+                });
+                map.arrange();
+                if !initial_configure_sent {
+                    layer.layer_surface().send_configure();
+                }
+            }
         }
         self.refresh_window_metadata();
     }
@@ -651,8 +836,247 @@ impl ServerDndGrabHandler for CompositorState {
 
 impl OutputHandler for CompositorState {}
 
+fn to_ssd_mode(mode: xdg_decoration::Mode) -> Option<DecorationMode> {
+    match mode {
+        xdg_decoration::Mode::ClientSide => Some(DecorationMode::ClientSide),
+        xdg_decoration::Mode::ServerSide => Some(DecorationMode::ServerSide),
+        _ => None,
+    }
+}
+
+fn from_ssd_mode(mode: DecorationMode) -> xdg_decoration::Mode {
+    match mode {
+        DecorationMode::ClientSide => xdg_decoration::Mode::ClientSide,
+        DecorationMode::ServerSide => xdg_decoration::Mode::ServerSide,
+    }
+}
+
+impl XdgDecorationHandler for CompositorState {
+    fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        let mode = self.negotiate_decoration_mode(None);
+        toplevel.with_pending_state(|state| {
+            state.decoration_mode = Some(mode);
+        });
+        toplevel.send_configure();
+    }
+
+    fn request_mode(&mut self, toplevel: ToplevelSurface, mode: xdg_decoration::Mode) {
+        let negotiated = self.negotiate_decoration_mode(Some(mode));
+        toplevel.with_pending_state(|state| {
+            state.decoration_mode = Some(negotiated);
+        });
+        toplevel.send_configure();
+    }
+
+    fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        let negotiated = self.negotiate_decoration_mode(None);
+        toplevel.with_pending_state(|state| {
+            state.decoration_mode = Some(negotiated);
+        });
+        toplevel.send_configure();
+    }
+}
+
+impl FractionalScaleHandler for CompositorState {
+    fn new_fractional_scale(&mut self, surface: WlSurface) {
+        let scale = self.primary_scale_factor();
+        with_states(&surface, |states| {
+            fractional_scale::with_fractional_scale(states, |fractional_scale| {
+                fractional_scale.set_preferred_scale(scale);
+            });
+        });
+    }
+}
+
+impl WlrLayerShellHandler for CompositorState {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell_state
+    }
+
+    fn new_layer_surface(
+        &mut self,
+        surface: WlrLayerSurface,
+        output: Option<WlOutput>,
+        layer: Layer,
+        namespace: String,
+    ) {
+        let target_output = output
+            .as_ref()
+            .and_then(Output::from_resource)
+            .or_else(|| self.outputs.first().cloned());
+
+        if let Some(out) = target_output {
+            let mut map = layer_map_for_output(&out);
+            let desktop_layer = DesktopLayerSurface::new(surface.clone(), namespace.clone());
+            if let Err(err) = map.map_layer(&desktop_layer) {
+                warn!(?err, %namespace, "failed to map wlr layer surface");
+            }
+        } else {
+            warn!(%namespace, "new layer surface created with no active outputs");
+        }
+
+        self.layer_surfaces.push(ManagedLayerSurface {
+            surface,
+            namespace: namespace.clone(),
+            layer,
+        });
+        info!(%namespace, ?layer, "registered wlr layer surface");
+    }
+
+    fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        for output in &self.outputs {
+            let mut map = layer_map_for_output(output);
+            let layer = map
+                .layers()
+                .find(|l| l.layer_surface() == &surface)
+                .cloned();
+            if let Some(layer) = layer {
+                map.unmap_layer(&layer);
+            }
+        }
+        self.layer_surfaces.retain(|l| l.surface != surface);
+        debug!("wlr layer surface destroyed");
+    }
+}
+
+impl ForeignToplevelListHandler for CompositorState {
+    fn foreign_toplevel_list_state(&mut self) -> &mut ForeignToplevelListState {
+        &mut self.foreign_toplevel_list_state
+    }
+}
+
+impl GlobalDispatch<ZwlrScreencopyManagerV1, ()> for CompositorState {
+    fn bind(
+        _state: &mut Self,
+        _handle: &DisplayHandle,
+        _client: &Client,
+        resource: New<ZwlrScreencopyManagerV1>,
+        _global_data: &(),
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        data_init.init(resource, ());
+    }
+}
+
+impl Dispatch<ZwlrScreencopyManagerV1, ()> for CompositorState {
+    fn request(
+        state: &mut Self,
+        _client: &Client,
+        _resource: &ZwlrScreencopyManagerV1,
+        request: zwlr_screencopy_manager_v1::Request,
+        _data: &(),
+        _dh: &DisplayHandle,
+        data_init: &mut DataInit<'_, Self>,
+    ) {
+        let (frame, overlay_cursor, wl_output, requested_region) = match request {
+            zwlr_screencopy_manager_v1::Request::CaptureOutput {
+                frame,
+                overlay_cursor,
+                output,
+            } => (frame, overlay_cursor != 0, output, None),
+            zwlr_screencopy_manager_v1::Request::CaptureOutputRegion {
+                frame,
+                overlay_cursor,
+                output,
+                x,
+                y,
+                width,
+                height,
+            } => (
+                frame,
+                overlay_cursor != 0,
+                output,
+                Some(Rectangle::new((x, y).into(), (width, height).into())),
+            ),
+            zwlr_screencopy_manager_v1::Request::Destroy => return,
+            _ => return,
+        };
+
+        let output = Output::from_resource(&wl_output).or_else(|| state.outputs.first().cloned());
+        let mode = output.as_ref().and_then(Output::current_mode);
+        let region = requested_region.unwrap_or_else(|| {
+            mode.map(|m| Rectangle::from_size((m.size.w, m.size.h).into()))
+                .unwrap_or_default()
+        });
+
+        let frame_resource = data_init.init(
+            frame,
+            ScreencopyFrameData {
+                output: output.clone(),
+                region,
+                overlay_cursor,
+            },
+        );
+
+        let Some(mode) = mode else {
+            frame_resource.failed();
+            return;
+        };
+
+        let scale = output
+            .as_ref()
+            .map(|o| o.current_scale().fractional_scale())
+            .unwrap_or(1.0);
+        let (buf_w, buf_h) = if requested_region.is_some() {
+            (
+                ((f64::from(region.size.w.max(1)) * scale).round() as u32).max(1),
+                ((f64::from(region.size.h.max(1)) * scale).round() as u32).max(1),
+            )
+        } else {
+            (mode.size.w.max(1) as u32, mode.size.h.max(1) as u32)
+        };
+
+        frame_resource.buffer(wl_shm::Format::Argb8888, buf_w, buf_h, buf_w * 4);
+        if frame_resource.version() >= 3 {
+            frame_resource.buffer_done();
+        }
+    }
+}
+
+impl Dispatch<ZwlrScreencopyFrameV1, ScreencopyFrameData> for CompositorState {
+    fn request(
+        state: &mut Self,
+        _client: &Client,
+        resource: &ZwlrScreencopyFrameV1,
+        request: zwlr_screencopy_frame_v1::Request,
+        data: &ScreencopyFrameData,
+        _dh: &DisplayHandle,
+        _data_init: &mut DataInit<'_, Self>,
+    ) {
+        match request {
+            zwlr_screencopy_frame_v1::Request::Copy { buffer } => {
+                state.pending_screencopy_requests.push(ScreencopyRequest {
+                    frame: resource.clone(),
+                    output: data.output.clone(),
+                    region: data.region,
+                    overlay_cursor: data.overlay_cursor,
+                    buffer,
+                    with_damage: false,
+                });
+            }
+            zwlr_screencopy_frame_v1::Request::CopyWithDamage { buffer } => {
+                state.pending_screencopy_requests.push(ScreencopyRequest {
+                    frame: resource.clone(),
+                    output: data.output.clone(),
+                    region: data.region,
+                    overlay_cursor: data.overlay_cursor,
+                    buffer,
+                    with_damage: true,
+                });
+            }
+            zwlr_screencopy_frame_v1::Request::Destroy => {}
+            _ => {}
+        }
+    }
+}
+
 delegate_compositor!(CompositorState);
 delegate_xdg_shell!(CompositorState);
+delegate_xdg_decoration!(CompositorState);
+delegate_fractional_scale!(CompositorState);
+delegate_viewporter!(CompositorState);
+delegate_layer_shell!(CompositorState);
+delegate_foreign_toplevel_list!(CompositorState);
 delegate_shm!(CompositorState);
 delegate_dmabuf!(CompositorState);
 delegate_seat!(CompositorState);
@@ -764,5 +1188,84 @@ mod tests {
         assert_eq!(state.list_windows(Some(1)).len(), 0);
         assert_eq!(state.list_windows(Some(3)).len(), 1);
         assert_eq!(state.focused_window_id, None);
+    }
+
+    #[test]
+    fn compositor_state_registers_protocol_globals_cleanly() {
+        let mut display: Display<CompositorState> =
+            Display::new().expect("create wayland display");
+        let dh = display.handle();
+        let mut state = CompositorState::new(&dh);
+        state.add_output(
+            "DP-1",
+            OutputMode {
+                size: (2560, 1440).into(),
+                refresh: 144_000,
+            },
+            1.25,
+            (0, 0).into(),
+        );
+
+        display
+            .dispatch_clients(&mut state)
+            .expect("dispatch empty client set");
+        display.flush_clients().expect("flush clients");
+
+        assert_eq!(state.primary_scale_factor(), 1.25);
+        assert_eq!(state.decoration_policy, DecorationPolicy::PreferServerSide);
+        assert!(state.layer_surfaces.is_empty());
+        assert!(state.foreign_toplevel_tracker.is_empty());
+        assert!(state.take_screencopy_requests().is_empty());
+    }
+
+    #[test]
+    fn decoration_negotiation_uses_ssd_policy() {
+        let (_display, mut state) = create_test_state();
+
+        // Default policy is PreferServerSide: None and ServerSide -> ServerSide;
+        // explicit ClientSide is honored.
+        assert_eq!(
+            state.negotiate_decoration_mode(None),
+            xdg_decoration::Mode::ServerSide
+        );
+        assert_eq!(
+            state.negotiate_decoration_mode(Some(xdg_decoration::Mode::ServerSide)),
+            xdg_decoration::Mode::ServerSide
+        );
+        assert_eq!(
+            state.negotiate_decoration_mode(Some(xdg_decoration::Mode::ClientSide)),
+            xdg_decoration::Mode::ClientSide
+        );
+
+        // ForceServerSide overrides even explicit ClientSide requests.
+        state.decoration_policy = DecorationPolicy::ForceServerSide;
+        assert_eq!(
+            state.negotiate_decoration_mode(Some(xdg_decoration::Mode::ClientSide)),
+            xdg_decoration::Mode::ServerSide
+        );
+    }
+
+    #[test]
+    fn foreign_toplevel_and_layer_map_tracking() {
+        let (_display, mut state) = create_test_state();
+
+        // Layer map for the primary output starts empty and tracks output zone.
+        let output = state.outputs[0].clone();
+        {
+            let map = layer_map_for_output(&output);
+            assert_eq!(map.layers().count(), 0);
+        }
+
+        // Foreign toplevel tracker follows window registration and closing.
+        let w1 = state.register_headless_window(
+            "org.kde35.Shell",
+            "Kicker",
+            Rectangle::new((0, 0).into(), (800, 600).into()),
+        );
+        assert_eq!(state.foreign_toplevel_tracker.len(), 1);
+        assert!(state.foreign_toplevel_tracker.get(w1).is_some());
+
+        assert!(state.close_window(w1));
+        assert!(state.foreign_toplevel_tracker.is_empty());
     }
 }
