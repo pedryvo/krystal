@@ -7,3 +7,5 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+zbus = { workspace = true }
+tokio = { workspace = true }
