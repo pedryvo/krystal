@@ -57,6 +57,7 @@ use crate::{
     virtual_desktops::{
         DesktopSwitchAnimation, TransitionFrameTransform, VirtualDesktopManager,
     },
+    wobbly::{LogicalRect, WindowEffectStyle, WobblyManager, WobblyPreset},
 };
 
 smithay::backend::renderer::element::render_elements! {
@@ -110,6 +111,7 @@ pub struct LiveCompositorRuntime {
     pub idle_notifier: IdleNotifier,
     pub lock_renderer: LockScreenRenderer,
     pub virtual_desktops: VirtualDesktopManager,
+    pub wobbly_manager: WobblyManager,
     output_size: Size<i32, Physical>,
     scale_factor: f64,
     current_cursor_shape: CursorShape,
@@ -151,6 +153,7 @@ impl LiveCompositorRuntime {
             idle_notifier: IdleNotifier::new(now),
             lock_renderer,
             virtual_desktops: VirtualDesktopManager::default(),
+            wobbly_manager: WobblyManager::new(),
             output_size,
             scale_factor,
             current_cursor_shape: CursorShape::Default,
@@ -232,6 +235,25 @@ impl LiveCompositorRuntime {
     pub fn current_desktop_transition_transform(&self) -> Option<TransitionFrameTransform> {
         let logical_w = (self.output_size.w as f32 / self.fractional_scale().as_f32()).max(1.0);
         self.virtual_desktops.current_frame_transform(logical_w)
+    }
+
+    /// Synchronizes wobbly/effect configuration from [`CompositorState::wobbly_manager`].
+    pub fn sync_wobbly_config(&mut self, state: &CompositorState) {
+        self.wobbly_manager
+            .set_effect_style(state.wobbly_manager.effect_style());
+        self.wobbly_manager
+            .set_preset(state.wobbly_manager.preset());
+    }
+
+    /// Sets the active [`WindowEffectStyle`] and [`WobblyPreset`] on the live runtime.
+    pub fn set_window_effect(&mut self, style: WindowEffectStyle, preset: WobblyPreset) {
+        self.wobbly_manager.set_effect_style(style);
+        self.wobbly_manager.set_preset(preset);
+    }
+
+    /// Advances all active wobbly spring meshes and window effect animations by `dt_secs`.
+    pub fn tick_wobbly(&mut self, dt_secs: f32) -> bool {
+        self.wobbly_manager.step(dt_secs)
     }
 
     /// Executes the Dual Kawase blur schedule on `renderer` against `source_texture`.
@@ -602,6 +624,9 @@ impl LiveCompositorRuntime {
             PointerOutcome::MoveUpdated { window_id, frame } => {
                 self.current_cursor_shape = CursorShape::Move;
                 self.apply_physical_frame_to_state(state, *window_id, *frame);
+                let scale = self.fractional_scale().as_f32().max(0.5);
+                self.wobbly_manager
+                    .move_grab(*window_id, px as f32 / scale, py as f32 / scale);
             }
             PointerOutcome::ResizeStarted { edge, .. } => {
                 self.current_cursor_shape = cursor_shape_from_resize_edge(*edge);
@@ -653,6 +678,15 @@ impl LiveCompositorRuntime {
 
         match &outcome {
             PointerOutcome::CloseRequested { window_id } => {
+                if let Some(w) = state.windows.iter().find(|w| w.id == *window_id) {
+                    let rect = LogicalRect::new(
+                        w.geometry.loc.x as f32,
+                        w.geometry.loc.y as f32,
+                        w.geometry.size.w as f32,
+                        w.geometry.size.h as f32,
+                    );
+                    self.wobbly_manager.trigger_close(*window_id, rect);
+                }
                 state.close_window(*window_id);
                 let _ = self.input_router.tiling_mut().remove_window(*window_id);
                 self.minimized_windows.retain(|id| id != window_id);
@@ -669,11 +703,39 @@ impl LiveCompositorRuntime {
                 if !self.minimized_windows.contains(window_id) {
                     self.minimized_windows.push(*window_id);
                 }
+                if let Some(w) = state.windows.iter().find(|w| w.id == *window_id) {
+                    let rect = LogicalRect::new(
+                        w.geometry.loc.x as f32,
+                        w.geometry.loc.y as f32,
+                        w.geometry.size.w as f32,
+                        w.geometry.size.h as f32,
+                    );
+                    let scale = self.fractional_scale().as_f32().max(0.5);
+                    let dock_y = self.output_size.h as f32 / scale;
+                    let dock_x = (self.output_size.w as f32 / scale) * 0.5;
+                    self.wobbly_manager
+                        .trigger_minimize(*window_id, rect, (dock_x, dock_y));
+                }
             }
             PointerOutcome::MoveStarted { window_id } => {
                 self.current_cursor_shape = CursorShape::Move;
                 state.focus_window(*window_id);
                 let _ = self.input_router.tiling_mut().set_focused_window(*window_id);
+                if let Some(w) = state.windows.iter().find(|w| w.id == *window_id) {
+                    let rect = LogicalRect::new(
+                        w.geometry.loc.x as f32,
+                        w.geometry.loc.y as f32,
+                        w.geometry.size.w as f32,
+                        w.geometry.size.h as f32,
+                    );
+                    let scale = self.fractional_scale().as_f32().max(0.5);
+                    self.wobbly_manager.begin_drag(
+                        *window_id,
+                        rect,
+                        px as f32 / scale,
+                        py as f32 / scale,
+                    );
+                }
             }
             PointerOutcome::ResizeStarted { window_id, edge } => {
                 self.current_cursor_shape = cursor_shape_from_resize_edge(*edge);
@@ -684,8 +746,9 @@ impl LiveCompositorRuntime {
                 state.focus_window(*window_id);
                 let _ = self.input_router.tiling_mut().set_focused_window(*window_id);
             }
-            PointerOutcome::GrabEnded { .. } => {
+            PointerOutcome::GrabEnded { window_id } => {
                 self.current_cursor_shape = CursorShape::Default;
+                self.wobbly_manager.end_drag(*window_id);
             }
             _ => {}
         }

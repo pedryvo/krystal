@@ -109,6 +109,7 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
 | `compositor.window.tile` | `{ "window_id": u64, "direction": TileDirection }` | `{ "tiled": bool, "window": WindowInfo }` |
 | `compositor.workspace.switch` | `{ "workspace": u32, "output"?: string }` | `{ "previous": u32, "current": u32, "animation": string }` |
 | `compositor.desktop.animation` | `{ "animation"?: "slide_horizontal" \| "cube_rotate" \| "cross_fade" \| "zoom_out_in" \| "instant" }` | `{ "animation": string, "label": string }` |
+| `compositor.effects.set` | `{ "effect"?: "none" \| "wobbly" \| "jelly_bounce" \| "magic_lamp" \| "burn_dissolve" \| "zoom_fade", "preset"?: "subtle" \| "classic_compiz" \| "super_jelly" \| "custom", "stiffness"?: f32, "friction"?: f32, "max_offset_px"?: f32 }` | `{ "effect": string, "label": string, "enabled": bool, "preset": string, "preset_label": string, "stiffness": f32, "friction": f32, "max_offset_px": f32 }` |
 | `compositor.dispatch` | `{ "action": string, "args"?: string[] }` | `{ "dispatched": bool, "action": string, ... }` |
 | `compositor.screenshot.capture` | `{ "mode": ScreenshotMode, "output_path"?: string, "copy_to_clipboard"?: bool }` | `{ "path": string, "width": u32, "height": u32 }` |
 | `compositor.blur.set` | `{ "enabled": bool, "strength"?: u32, "passes"?: u32 }` | `{ "enabled": bool, "strength": u32, "passes": u32 }` |

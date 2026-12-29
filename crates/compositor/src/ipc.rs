@@ -221,6 +221,20 @@ fn parse_smithay_transform(raw: Option<&str>) -> SmithayTransform {
 }
 
 #[derive(Debug, Deserialize, Default)]
+struct EffectsSetParams {
+    #[serde(default)]
+    effect: Option<String>,
+    #[serde(default)]
+    preset: Option<String>,
+    #[serde(default)]
+    stiffness: Option<f32>,
+    #[serde(default)]
+    friction: Option<f32>,
+    #[serde(default)]
+    max_offset_px: Option<f32>,
+}
+
+#[derive(Debug, Deserialize, Default)]
 struct ThemeReloadedParams {
     #[serde(default)]
     theme_id: Option<String>,
@@ -369,6 +383,79 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                 json!({
                     "animation": state.desktop_switch_animation.as_str(),
                     "label": state.desktop_switch_animation.label(),
+                }),
+            )
+        }
+        "compositor.effects.set" => {
+            let params: EffectsSetParams = if req.params.is_null() {
+                EffectsSetParams::default()
+            } else {
+                match serde_json::from_value(req.params.clone()) {
+                    Ok(p) => p,
+                    Err(err) => {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(error_codes::INVALID_PARAMS, err.to_string()),
+                        );
+                    }
+                }
+            };
+            if let Some(effect_str) = params.effect {
+                let Some(parsed) = crate::wobbly::WindowEffectStyle::from_cli_str(&effect_str)
+                else {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(
+                            error_codes::INVALID_PARAMS,
+                            format!("unknown window effect style: {effect_str}"),
+                        ),
+                    );
+                };
+                state.wobbly_manager.set_effect_style(parsed);
+            }
+            if let Some(preset_str) = params.preset {
+                if let Some(parsed) = crate::wobbly::WobblyPreset::from_cli_str(&preset_str) {
+                    state.wobbly_manager.set_preset(parsed);
+                } else if preset_str.trim().eq_ignore_ascii_case("custom") {
+                    let current = state.wobbly_manager.preset().params();
+                    state.wobbly_manager.set_preset(crate::wobbly::WobblyPreset::Custom {
+                        stiffness: params.stiffness.unwrap_or(current.stiffness),
+                        friction: params.friction.unwrap_or(current.friction),
+                        max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
+                    });
+                } else {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(
+                            error_codes::INVALID_PARAMS,
+                            format!("unknown wobbly preset: {preset_str}"),
+                        ),
+                    );
+                }
+            }
+            if params.stiffness.is_some()
+                || params.friction.is_some()
+                || params.max_offset_px.is_some()
+            {
+                let current = state.wobbly_manager.preset().params();
+                state.wobbly_manager.set_preset(crate::wobbly::WobblyPreset::Custom {
+                    stiffness: params.stiffness.unwrap_or(current.stiffness),
+                    friction: params.friction.unwrap_or(current.friction),
+                    max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
+                });
+            }
+            let active_params = state.wobbly_manager.preset().params();
+            IpcResponse::ok(
+                req.id.clone(),
+                json!({
+                    "effect": state.wobbly_manager.effect_style().as_str(),
+                    "label": state.wobbly_manager.effect_style().label(),
+                    "enabled": state.wobbly_manager.enabled(),
+                    "preset": state.wobbly_manager.preset().as_str(),
+                    "preset_label": state.wobbly_manager.preset().label(),
+                    "stiffness": active_params.stiffness,
+                    "friction": active_params.friction,
+                    "max_offset_px": active_params.max_offset_px,
                 }),
             )
         }

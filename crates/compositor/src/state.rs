@@ -121,6 +121,7 @@ use crate::{
     ssd::{DecorationMode, DecorationPolicy, DecorationState},
     virtual_desktops::DesktopSwitchAnimation,
     window_anim::{ScratchpadState, WindowAnimator},
+    wobbly::WobblyManager,
 };
 
 pub use crate::protocols::{
@@ -307,6 +308,7 @@ pub struct CompositorState {
     pub desktop_switch_animation: DesktopSwitchAnimation,
     pub scratchpad: ScratchpadState,
     pub window_animator: WindowAnimator,
+    pub wobbly_manager: WobblyManager,
     pub focused_window_id: Option<u64>,
     pub running: bool,
     pub theme: ThemeManifest,
@@ -408,6 +410,7 @@ impl CompositorState {
             desktop_switch_animation: DesktopSwitchAnimation::default(),
             scratchpad: ScratchpadState::new(),
             window_animator: WindowAnimator::new(),
+            wobbly_manager: WobblyManager::new(),
             focused_window_id: None,
             running: true,
             theme: ThemeManifest::plastik_2026(),

@@ -19,3 +19,4 @@ pub mod switcher;
 pub mod tiling;
 pub mod virtual_desktops;
 pub mod window_anim;
+pub mod wobbly;
