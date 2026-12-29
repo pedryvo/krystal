@@ -1,3 +1,142 @@
-fn main() {
-    println!("kde35-rs compositor");
+//! `kde35-rs` Wayland compositor binary.
+
+use std::{path::PathBuf, sync::Arc, time::Duration};
+
+use anyhow::{Context, Result, bail};
+use compositor::{
+    backend_winit,
+    ipc::IpcServer,
+    state::{ClientState, CompositorState},
+};
+use smithay::{
+    output::Mode as OutputMode,
+    reexports::wayland_server::{Display, ListeningSocket},
+};
+use tracing::{info, warn};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BackendMode {
+    Winit,
+    Headless,
+}
+
+#[derive(Debug)]
+struct CliArgs {
+    backend: BackendMode,
+    ipc_socket: Option<PathBuf>,
+    max_ticks: Option<u64>,
+}
+
+fn parse_args() -> Result<CliArgs> {
+    let mut backend = BackendMode::Winit;
+    let mut ipc_socket = None;
+    let mut max_ticks = None;
+
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--backend" => {
+                let value = args
+                    .next()
+                    .context("missing value for --backend (expected 'winit' or 'headless')")?;
+                backend = match value.as_str() {
+                    "winit" => BackendMode::Winit,
+                    "headless" => BackendMode::Headless,
+                    other => bail!("unsupported backend '{other}' (expected 'winit' or 'headless')"),
+                };
+            }
+            "--headless" => {
+                backend = BackendMode::Headless;
+            }
+            "--ipc-socket" => {
+                let path = args.next().context("missing path for --ipc-socket")?;
+                ipc_socket = Some(PathBuf::from(path));
+            }
+            "--max-ticks" => {
+                let raw = args.next().context("missing value for --max-ticks")?;
+                max_ticks = Some(raw.parse::<u64>().context("invalid --max-ticks integer")?);
+            }
+            "--help" | "-h" => {
+                println!(
+                    "Usage: compositor [--backend winit|headless] [--headless] [--ipc-socket PATH] [--max-ticks N]"
+                );
+                std::process::exit(0);
+            }
+            other => bail!("unknown argument '{other}'"),
+        }
+    }
+
+    Ok(CliArgs {
+        backend,
+        ipc_socket,
+        max_ticks,
+    })
+}
+
+fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Result<()> {
+    let mut display: Display<CompositorState> =
+        Display::new().context("create Wayland display")?;
+    let dh = display.handle();
+
+    let mut state = CompositorState::new(&dh);
+    state.add_output(
+        "HEADLESS-1",
+        OutputMode {
+            size: (1920, 1080).into(),
+            refresh: 60_000,
+        },
+        1.0,
+        (0, 0).into(),
+    );
+
+    let listener = ListeningSocket::bind_auto("wayland", 1..33)
+        .context("bind Wayland listening socket")?;
+    let socket_name = listener
+        .socket_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("wayland-0")
+        .to_owned();
+    info!(wayland_display = %socket_name, "headless Wayland compositor socket bound");
+
+    let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
+    let ipc_server = IpcServer::bind(ipc_path)?;
+
+    let mut ticks: u64 = 0;
+    while state.running {
+        if let Some(limit) = max_ticks
+            && ticks >= limit
+        {
+            break;
+        }
+        ticks += 1;
+
+        while let Some(stream) = listener.accept()? {
+            if let Err(err) = display
+                .handle()
+                .insert_client(stream, Arc::new(ClientState::default()))
+            {
+                warn!(?err, "failed to insert headless Wayland client");
+            }
+        }
+
+        ipc_server.poll(&mut state);
+        display.dispatch_clients(&mut state)?;
+        state.send_frames(0);
+        state.space.refresh();
+        display.flush_clients()?;
+
+        std::thread::sleep(Duration::from_millis(16));
+    }
+
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    tracing_subscriber::fmt().init();
+
+    let cli = parse_args()?;
+    match cli.backend {
+        BackendMode::Winit => backend_winit::run_winit(cli.ipc_socket),
+        BackendMode::Headless => run_headless(cli.ipc_socket, cli.max_ticks),
+    }
 }

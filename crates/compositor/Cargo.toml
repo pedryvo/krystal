@@ -6,3 +6,18 @@ license.workspace = true
 
 [dependencies]
 theme-engine = { path = "../theme-engine" }
+kde35-protocol = { path = "../kde35-protocol" }
+
+smithay = { version = "0.4", default-features = false, features = [
+    "backend_winit",
+    "backend_egl",
+    "renderer_gl",
+    "wayland_frontend",
+    "desktop",
+] }
+
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
