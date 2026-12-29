@@ -836,32 +836,40 @@ pub fn run_drm_with_config(
     use anyhow::Context;
     use smithay::{
         backend::{
-            allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
-            drm::{DrmDevice, DrmDeviceFd, DrmEvent, DrmSurface},
+            allocator::{
+                Fourcc,
+                gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
+            },
+            drm::{DrmDevice, DrmDeviceFd, DrmEvent, GbmBufferedSurface},
+            egl::{EGLContext, EGLDisplay},
             libinput::{LibinputInputBackend, LibinputSessionInterface},
+            renderer::{Bind, Frame, Renderer, gles::GlesRenderer},
             session::{Event as SessionEvent, Session, libseat::LibSeatSession},
             udev::{UdevBackend, UdevEvent, primary_gpu},
         },
         reexports::{
             calloop::{EventLoop, LoopHandle},
-            drm::control::{Device as ControlDevice, connector::State as ConnectorState},
+            drm::control::{Device as ControlDevice, connector::State as ConnectorState, crtc},
             input::Libinput,
             rustix::fs::OFlags,
             wayland_server::Display,
         },
-        utils::DeviceFd,
+        utils::{DeviceFd, Transform},
     };
     use tracing::{info, warn};
 
     struct DrmScanoutSlot {
-        surface: DrmSurface,
+        crtc: crtc::Handle,
+        size: Size<i32, Physical>,
+        surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>,
         plan: DrmScanoutPlan,
     }
 
     struct DrmGpuDevice {
         path: PathBuf,
         drm: DrmDevice,
-        allocator: GbmAllocator<DrmDeviceFd>,
+        gbm: GbmDevice<DrmDeviceFd>,
+        renderer: Option<GlesRenderer>,
         connector_names: Vec<String>,
         scanout_surfaces: HashMap<String, DrmScanoutSlot>,
         dpms_states: HashMap<String, DpmsState>,
@@ -872,14 +880,25 @@ pub fn run_drm_with_config(
             self.dpms_states.insert(connector_name.to_string(), state);
             if let Some(slot) = self.scanout_surfaces.get_mut(connector_name) {
                 slot.plan.set_dpms(state);
-                if state == DpmsState::Off {
-                    let _ = slot.surface.clear();
-                }
             }
             apply_connector_dpms_property(&self.drm, connector_name, state)
         }
 
         fn ensure_scanout_surfaces(&mut self, config: &DrmSessionConfig) {
+            let Some(ref renderer) = self.renderer else {
+                warn!(
+                    path = %self.path.display(),
+                    "skipping DRM scanout surface creation: no EGL/GLES renderer on this GPU"
+                );
+                return;
+            };
+            let renderer_formats: Vec<_> = renderer
+                .egl_context()
+                .dmabuf_render_formats()
+                .iter()
+                .copied()
+                .collect();
+
             let Ok(res_handles) = self.drm.resource_handles() else {
                 return;
             };
@@ -897,17 +916,45 @@ pub fn run_drm_with_config(
                 let Some(mode) = info.modes().first().copied() else {
                     continue;
                 };
-                let Some(encoder_handle) = info.current_encoder() else {
+                let Some(encoder_handle) = info
+                    .current_encoder()
+                    .or_else(|| info.encoders().first().copied())
+                else {
                     continue;
                 };
                 let Ok(encoder) = self.drm.get_encoder(encoder_handle) else {
                     continue;
                 };
-                let Some(crtc) = encoder.crtc() else {
+                let Some(crtc) = encoder
+                    .crtc()
+                    .or_else(|| res_handles.crtcs().first().copied())
+                else {
                     continue;
                 };
-                let Ok(surface) = self.drm.create_surface(crtc, mode, &[conn_handle]) else {
+                let Ok(drm_surface) = self.drm.create_surface(crtc, mode, &[conn_handle]) else {
+                    warn!(output = %name, path = %self.path.display(), "failed to create DRM surface");
                     continue;
+                };
+                let allocator = GbmAllocator::new(
+                    self.gbm.clone(),
+                    GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
+                );
+                let gbm_surface = match GbmBufferedSurface::new(
+                    drm_surface,
+                    allocator,
+                    &[Fourcc::Argb8888, Fourcc::Xrgb8888],
+                    renderer_formats.iter().copied(),
+                ) {
+                    Ok(s) => s,
+                    Err(err) => {
+                        warn!(
+                            output = %name,
+                            path = %self.path.display(),
+                            ?err,
+                            "failed to create GbmBufferedSurface for connector"
+                        );
+                        continue;
+                    }
                 };
                 let (w, h) = mode.size();
                 let vrefresh = i32::try_from(mode.vrefresh()).unwrap_or(0);
@@ -924,19 +971,65 @@ pub fn run_drm_with_config(
                     .copied()
                     .unwrap_or(DpmsState::On);
                 plan.set_dpms(dpms);
-                // Bind the GBM allocator readiness check so scanout surfaces and buffer allocation stay coupled.
-                let _ = smithay::backend::allocator::Allocator::create_buffer(
-                    &mut self.allocator,
-                    u32::from(w.max(1)),
-                    u32::from(h.max(1)),
-                    smithay::backend::allocator::Fourcc::Xrgb8888,
-                    &[smithay::backend::allocator::Modifier::Linear],
+                info!(
+                    output = %name,
+                    path = %self.path.display(),
+                    width = w,
+                    height = h,
+                    refresh_mhz,
+                    "created GPU-agnostic GbmBufferedSurface scanout"
                 );
-                if let Err(err) = surface.use_mode(mode) {
-                    warn!(output = %name, ?err, "failed to apply DRM surface mode");
+                self.scanout_surfaces.insert(
+                    name,
+                    DrmScanoutSlot {
+                        crtc,
+                        size: Size::from((i32::from(w), i32::from(h))),
+                        surface: gbm_surface,
+                        plan,
+                    },
+                );
+            }
+        }
+
+        fn render_and_flip_all(&mut self, clear_rgba: [f32; 4]) {
+            let Some(ref mut renderer) = self.renderer else {
+                return;
+            };
+            for (name, slot) in &mut self.scanout_surfaces {
+                if slot.plan.dpms != DpmsState::On {
+                    continue;
                 }
-                self.scanout_surfaces
-                    .insert(name, DrmScanoutSlot { surface, plan });
+                let Ok((dmabuf, _age)) = slot.surface.next_buffer() else {
+                    continue;
+                };
+                if renderer.bind(dmabuf).is_err() {
+                    warn!(output = %name, "failed to bind DRM scanout dmabuf");
+                    continue;
+                }
+                let damage = [Rectangle::from_size(slot.size)];
+                match renderer.render(slot.size, Transform::Normal) {
+                    Ok(mut frame) => {
+                        if let Err(err) = frame.clear(clear_rgba.into(), &damage) {
+                            warn!(output = %name, ?err, "failed to clear DRM scanout frame");
+                            continue;
+                        }
+                        match frame.finish() {
+                            Ok(sync_point) => {
+                                if let Err(err) =
+                                    slot.surface.queue_buffer(Some(sync_point), None, ())
+                                {
+                                    warn!(output = %name, ?err, "failed to queue DRM scanout buffer");
+                                }
+                            }
+                            Err(err) => {
+                                warn!(output = %name, ?err, "failed to finish DRM scanout frame");
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        warn!(output = %name, ?err, "failed to begin DRM scanout render frame");
+                    }
+                }
             }
         }
     }
@@ -1161,12 +1254,44 @@ pub fn run_drm_with_config(
                 return;
             }
         };
-        let allocator = GbmAllocator::new(gbm, GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT);
 
+        let renderer = match unsafe { EGLDisplay::new(gbm.clone()) } {
+            Ok(egl_display) => match EGLContext::new(&egl_display) {
+                Ok(egl_context) => match unsafe { GlesRenderer::new(egl_context) } {
+                    Ok(renderer) => {
+                        info!(path = %path.display(), "initialized hardware EGL/GLES2 renderer");
+                        Some(renderer)
+                    }
+                    Err(err) => {
+                        warn!(path = %path.display(), ?err, "failed to initialize GlesRenderer");
+                        None
+                    }
+                },
+                Err(err) => {
+                    warn!(path = %path.display(), ?err, "failed to create EGLContext");
+                    None
+                }
+            },
+            Err(err) => {
+                warn!(path = %path.display(), ?err, "failed to create EGLDisplay from GbmDevice");
+                None
+            }
+        };
+
+        let dev_id_copy = device_id;
         if let Err(err) =
             data.loop_handle
                 .insert_source(notifier, move |event, _meta, state_data| match event {
-                    DrmEvent::VBlank(_crtc) => {
+                    DrmEvent::VBlank(crtc_handle) => {
+                        if let Some(gpu) = state_data.gpus.get_mut(&dev_id_copy) {
+                            for slot in gpu.scanout_surfaces.values_mut() {
+                                if slot.crtc == crtc_handle
+                                    && let Err(err) = slot.surface.frame_submitted()
+                                {
+                                    warn!(?err, "DRM frame_submitted error on VBlank");
+                                }
+                            }
+                        }
                         state_data.state.send_frames(0);
                     }
                     DrmEvent::Error(err) => {
@@ -1177,13 +1302,14 @@ pub fn run_drm_with_config(
             warn!(path = %path.display(), ?err, "failed to register DrmDeviceNotifier in calloop");
         }
 
-        info!(path = %path.display(), device_id, "initialized DRM device + GBM allocator");
+        info!(path = %path.display(), device_id, "initialized DRM device + GBM + EGL pipeline");
         data.gpus.insert(
             device_id,
             DrmGpuDevice {
                 path: path.to_path_buf(),
                 drm,
-                allocator,
+                gbm,
+                renderer,
                 connector_names: Vec::new(),
                 scanout_surfaces: HashMap::new(),
                 dpms_states: HashMap::new(),
@@ -1354,6 +1480,14 @@ pub fn run_drm_with_config(
             warn!(?err, "failed to tick DRM LiveCompositorRuntime");
         }
         let elapsed_ms = start_time.elapsed().as_millis() as u32;
+        if data.active {
+            // Present a themed Krystal Aero sky/surface frame on every active DRM connector
+            // so the monitor always displays live output across any kernel KMS driver.
+            let clear_rgba = [0.09, 0.45, 0.70, 1.0];
+            for gpu in data.gpus.values_mut() {
+                gpu.render_and_flip_all(clear_rgba);
+            }
+        }
         data.state.fulfill_screencopy_requests(elapsed_ms);
         data.state.send_frames(elapsed_ms);
         data.state.space.refresh();

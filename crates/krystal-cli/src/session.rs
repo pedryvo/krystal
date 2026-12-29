@@ -553,16 +553,29 @@ impl SessionSupervisor {
         );
 
         let compositor_spec = &plan.steps[0];
-        let compositor = spawn_service_logged(compositor_spec, &plan.env, &log_dir, "compositor")
-            .with_context(|| {
-            let msg = format!(
-                "failed to launch compositor ({}); see {}",
-                compositor_spec.program,
-                log_dir.join("compositor.log").display()
-            );
-            log_session_line(&mut session_log, &msg);
-            msg
-        })?;
+        // When running nested (`winit`), the compositor MUST connect to the host display server
+        // (e.g. Hyprland's WAYLAND_DISPLAY), NOT our own child socket name.
+        let mut compositor_env = plan.env.clone();
+        if plan.backend == SessionBackend::Winit {
+            if let Ok(host_wd) = std::env::var("WAYLAND_DISPLAY")
+                && !host_wd.is_empty()
+            {
+                compositor_env.insert("WAYLAND_DISPLAY".to_string(), host_wd);
+            } else {
+                compositor_env.remove("WAYLAND_DISPLAY");
+            }
+        }
+        let compositor =
+            spawn_service_logged(compositor_spec, &compositor_env, &log_dir, "compositor")
+                .with_context(|| {
+                    let msg = format!(
+                        "failed to launch compositor ({}); see {}",
+                        compositor_spec.program,
+                        log_dir.join("compositor.log").display()
+                    );
+                    log_session_line(&mut session_log, &msg);
+                    msg
+                })?;
         log_session_line(
             &mut session_log,
             &format!(
@@ -770,6 +783,7 @@ fn log_session_line(file: &mut Option<File>, message: &str) {
     if let Some(f) = file.as_mut() {
         let _ = f.write_all(line.as_bytes());
         let _ = f.flush();
+        let _ = f.sync_data();
     }
 }
 
