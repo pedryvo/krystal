@@ -1,9 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use anyhow::Result;
-use app_amarok::AmarokUiState;
+use app_amarok::db::MusicLibrary;
+use app_amarok::live::{LiveAmarokApp, default_socket_path, serve_ipc_socket};
 use theme_engine::ThemeManifest;
-use tracing::info;
+use tokio::sync::{Mutex, watch};
+use tracing::{info, warn};
 
 fn load_default_theme() -> ThemeManifest {
     let path = Path::new("themes/plastik.toml");
@@ -15,21 +18,142 @@ fn load_default_theme() -> ThemeManifest {
     ThemeManifest::plastik_2026()
 }
 
-fn main() -> Result<()> {
+struct CliArgs {
+    headless: bool,
+    once: bool,
+    music_dir: Option<PathBuf>,
+    db_path: Option<PathBuf>,
+    plugins_dir: Option<PathBuf>,
+    socket_path: PathBuf,
+}
+
+fn parse_args() -> Result<CliArgs> {
+    let mut headless = false;
+    let mut once = false;
+    let mut music_dir = None;
+    let mut db_path = None;
+    let mut plugins_dir = Path::new("plugins").is_dir().then(|| PathBuf::from("plugins"));
+    let mut socket_path = default_socket_path();
+
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--headless" => headless = true,
+            "--once" => once = true,
+            "--music-dir" => {
+                let val = args
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--music-dir requires a path"))?;
+                music_dir = Some(PathBuf::from(val));
+            }
+            "--db-path" => {
+                let val = args
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--db-path requires a path"))?;
+                db_path = Some(PathBuf::from(val));
+            }
+            "--plugins-dir" => {
+                let val = args
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--plugins-dir requires a path"))?;
+                plugins_dir = Some(PathBuf::from(val));
+            }
+            "--socket" => {
+                let val = args
+                    .next()
+                    .ok_or_else(|| anyhow::anyhow!("--socket requires a path"))?;
+                socket_path = PathBuf::from(val);
+            }
+            other => {
+                anyhow::bail!("unknown argument: {other}");
+            }
+        }
+    }
+
+    Ok(CliArgs {
+        headless,
+        once,
+        music_dir,
+        db_path,
+        plugins_dir,
+        socket_path,
+    })
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
 
+    let cli = parse_args()?;
     let manifest = load_default_theme();
-    let mut ui = AmarokUiState::with_default_demo(manifest, 1.0);
-    let pixmap = ui.render_offscreen()?;
+
+    let mut library = match &cli.db_path {
+        Some(path) => MusicLibrary::open(path)?,
+        None => MusicLibrary::open_in_memory()?,
+    };
+
+    if let Some(dir) = &cli.music_dir {
+        let summary = library.scan_directory(dir)?;
+        info!(
+            dir = %dir.display(),
+            scanned = summary.scanned_files,
+            indexed = summary.indexed_tracks,
+            skipped = summary.skipped_files,
+            "scanned music directory into SQLite library"
+        );
+    }
+
+    let mut app = if cli.headless {
+        let mut app = LiveAmarokApp::new_headless(library, manifest, 1.0);
+        if let Some(dir) = &cli.plugins_dir
+            && let Err(err) = app.init_plugins(dir)
+        {
+            warn!(error = %err, dir = %dir.display(), "failed to initialize amarok plugins");
+        }
+        app
+    } else {
+        LiveAmarokApp::new(library, manifest, 1.0, cli.plugins_dir.as_deref())
+    };
+
+    app.refresh_context_panels().await;
+    let pixmap = app.ui.render_offscreen()?;
 
     info!(
-        theme = %ui.manifest().name,
+        theme = %app.ui.manifest().name,
+        headless = cli.headless,
         width = pixmap.width(),
         height = pixmap.height(),
-        tracks = ui.playlist.len(),
-        plugin_slots = ui.plugin_panels.len(),
-        "rendered app-amarok 3-pane UI offscreen"
+        tracks = app.ui.playlist.len(),
+        plugin_slots = app.ui.plugin_panels.len(),
+        socket = %cli.socket_path.display(),
+        "app-amarok live runtime initialized"
     );
+
+    if cli.once {
+        return Ok(());
+    }
+
+    let app = Rc::new(Mutex::new(app));
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async move {
+            let server_app = Rc::clone(&app);
+            let socket_path = cli.socket_path.clone();
+            let server_handle = tokio::task::spawn_local(async move {
+                if let Err(err) = serve_ipc_socket(server_app, &socket_path, shutdown_rx).await {
+                    warn!(error = %err, "app-amarok IPC server exited with error");
+                }
+            });
+
+            tokio::signal::ctrl_c().await?;
+            info!("shutting down app-amarok");
+            let _ = shutdown_tx.send(true);
+            let _ = server_handle.await;
+            Ok::<(), anyhow::Error>(())
+        })
+        .await?;
 
     Ok(())
 }
