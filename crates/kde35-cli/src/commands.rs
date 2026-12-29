@@ -131,6 +131,11 @@ pub enum CommandOutput {
         animation: String,
         label: String,
     },
+    Dispatch {
+        action: String,
+        args: Vec<String>,
+        result: Value,
+    },
     AiAsk {
         prompt: String,
         response: Value,
@@ -250,6 +255,13 @@ impl CommandOutput {
             } => format!("Switched desktop {previous} -> {current} (animation: {animation})"),
             Self::WorkspaceAnim { animation, label } => {
                 format!("Desktop switch animation set to '{animation}' ({label})")
+            }
+            Self::Dispatch { action, args, .. } => {
+                if args.is_empty() {
+                    format!("Dispatched '{action}': ok")
+                } else {
+                    format!("Dispatched '{action} {}': ok", args.join(" "))
+                }
             }
             Self::AiAsk { response, .. } => {
                 if let Some(text) = response.get("answer").and_then(Value::as_str) {
@@ -422,6 +434,7 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
         Command::Plugin(cmd) => execute_plugin(cmd, ctx),
         Command::Window(cmd) => execute_window(cmd, ctx),
         Command::Workspace(cmd) => execute_workspace(cmd, ctx),
+        Command::Dispatch { action, args } => execute_dispatch(action, args, ctx),
         Command::Ai(cmd) => execute_ai(cmd, ctx),
         Command::Dictation(cmd) => execute_dictation(cmd),
         Command::Control { section, dry_run } => execute_control(section.as_deref(), *dry_run),
@@ -809,6 +822,25 @@ fn execute_workspace(cmd: &WorkspaceCommand, ctx: &CliContext) -> Result<Command
             })
         }
     }
+}
+
+fn execute_dispatch(action: &str, args: &[String], ctx: &CliContext) -> Result<CommandOutput> {
+    let sock_path = ctx.runtime_dir.join("compositor.sock");
+    let req = IpcRequest::new(
+        1,
+        "compositor.dispatch",
+        json!({
+            "action": action,
+            "args": args,
+        }),
+    );
+    let resp = send_ipc_request(&sock_path, &req)?;
+    let result = extract_ipc_result(resp)?;
+    Ok(CommandOutput::Dispatch {
+        action: action.to_string(),
+        args: args.to_vec(),
+        result,
+    })
 }
 
 fn execute_ai(cmd: &AiCommand, ctx: &CliContext) -> Result<CommandOutput> {

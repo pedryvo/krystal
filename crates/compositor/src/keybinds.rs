@@ -44,6 +44,8 @@ pub enum KeybindAction {
     SwitcherPrev,
     SwitchDesktop(u32),
     MoveToDesktop(u32),
+    ToggleScratchpad,
+    MoveToScratchpad,
     KRunner,
     PowerUserMenu,
     DictationToggle,
@@ -216,6 +218,16 @@ impl KeybindRegistry {
                 KeybindAction::MoveToDesktop(desktop),
             );
         }
+
+        // Special Workspace (Scratchpad)
+        reg.bind(
+            KeyCombo::new(super_only, InputKey::KeyS),
+            KeybindAction::ToggleScratchpad,
+        );
+        reg.bind(
+            KeyCombo::new(super_alt, InputKey::KeyS),
+            KeybindAction::MoveToScratchpad,
+        );
 
         // Session, Screenshots & Media
         reg.bind(
@@ -821,6 +833,12 @@ fn parse_action(action_raw: &str, args_raw: Option<&str>) -> Result<KeybindActio
                 .with_context(|| format!("invalid desktop id `{id_str}`"))?;
             Ok(KeybindAction::MoveToDesktop(id))
         }
+        "toggle_scratchpad" | "togglespecialworkspace" | "scratchpad_toggle" => {
+            Ok(KeybindAction::ToggleScratchpad)
+        }
+        "move_to_scratchpad" | "movetoscratchpad" | "scratchpad_move" => {
+            Ok(KeybindAction::MoveToScratchpad)
+        }
         "krunner" => Ok(KeybindAction::KRunner),
         "power_user_menu" => Ok(KeybindAction::PowerUserMenu),
         "dictation_toggle" => Ok(KeybindAction::DictationToggle),
@@ -1018,6 +1036,55 @@ mod tests {
         assert_eq!(
             defaults.lookup(KeyModifiers::default(), InputKey::XF86AudioMute),
             Some(&KeybindAction::AudioMute)
+        );
+        assert_eq!(
+            defaults.lookup(super_only, InputKey::KeyS),
+            Some(&KeybindAction::ToggleScratchpad)
+        );
+        assert_eq!(
+            defaults.lookup(
+                KeyModifiers {
+                    super_key: true,
+                    alt: true,
+                    ..Default::default()
+                },
+                InputKey::KeyS
+            ),
+            Some(&KeybindAction::MoveToScratchpad)
+        );
+    }
+
+    #[test]
+    fn parses_scratchpad_keybinds_from_conf() {
+        let dir = make_temp_dir("scratchpad-conf");
+        let conf = dir.join("bindings.conf");
+        std::fs::write(
+            &conf,
+            "bind = SUPER, S, toggle_scratchpad\nbind = SUPER ALT, S, move_to_scratchpad\n",
+        )
+        .expect("write bindings.conf");
+
+        let reg = KeybindRegistry::from_file(&conf).expect("load scratchpad conf");
+        assert_eq!(
+            reg.lookup(
+                KeyModifiers {
+                    super_key: true,
+                    ..Default::default()
+                },
+                InputKey::KeyS
+            ),
+            Some(&KeybindAction::ToggleScratchpad)
+        );
+        assert_eq!(
+            reg.lookup(
+                KeyModifiers {
+                    super_key: true,
+                    alt: true,
+                    ..Default::default()
+                },
+                InputKey::KeyS
+            ),
+            Some(&KeybindAction::MoveToScratchpad)
         );
     }
 

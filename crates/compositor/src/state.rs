@@ -83,6 +83,7 @@ use tracing::{debug, info, warn};
 use crate::{
     ssd::{DecorationMode, DecorationPolicy, DecorationState},
     virtual_desktops::DesktopSwitchAnimation,
+    window_anim::{ScratchpadState, WindowAnimator},
 };
 
 /// Default workspace index (1-based, matching `kde35-protocol` contracts).
@@ -241,6 +242,8 @@ pub struct CompositorState {
     pub next_window_id: u64,
     pub active_workspace: u32,
     pub desktop_switch_animation: DesktopSwitchAnimation,
+    pub scratchpad: ScratchpadState,
+    pub window_animator: WindowAnimator,
     pub focused_window_id: Option<u64>,
     pub running: bool,
     pub theme: ThemeManifest,
@@ -299,6 +302,8 @@ impl CompositorState {
             next_window_id: 1,
             active_workspace: DEFAULT_WORKSPACE,
             desktop_switch_animation: DesktopSwitchAnimation::default(),
+            scratchpad: ScratchpadState::new(),
+            window_animator: WindowAnimator::new(),
             focused_window_id: None,
             running: true,
             theme: ThemeManifest::plastik_2026(),
@@ -573,6 +578,7 @@ impl CompositorState {
         }
 
         self.active_workspace = workspace;
+        self.scratchpad.set_active_desktop(workspace);
 
         // Keep focus only if current focused window is on the new workspace; otherwise pick one.
         let keep_focus = self

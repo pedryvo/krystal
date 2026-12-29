@@ -146,6 +146,13 @@ struct DesktopAnimationParams {
 }
 
 #[derive(Debug, Deserialize)]
+struct DispatchParams {
+    action: String,
+    #[serde(default)]
+    args: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct OutputConfigureParams {
     name: String,
     width: i32,
@@ -339,6 +346,149 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                 }),
             )
         }
+        "compositor.dispatch" => {
+            let params: DispatchParams = match serde_json::from_value(req.params.clone()) {
+                Ok(p) => p,
+                Err(err) => {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(error_codes::INVALID_PARAMS, err.to_string()),
+                    );
+                }
+            };
+            let action = params.action.trim().to_ascii_lowercase().replace('-', "_");
+            match action.as_str() {
+                "toggle_scratchpad" | "togglespecialworkspace" | "scratchpad_toggle" => {
+                    let visible = state.scratchpad.toggle_scratchpad();
+                    IpcResponse::ok(
+                        req.id.clone(),
+                        json!({
+                            "dispatched": true,
+                            "action": action,
+                            "visible": visible,
+                            "active_desktop": state.scratchpad.active_desktop(),
+                            "windows": state.scratchpad.windows(),
+                        }),
+                    )
+                }
+                "move_to_scratchpad" | "movetoscratchpad" | "scratchpad_move" => {
+                    let target_id = if let Some(raw_id) = params.args.first() {
+                        match raw_id.parse::<u64>() {
+                            Ok(id) => Some(id),
+                            Err(err) => {
+                                return IpcResponse::err(
+                                    Some(req.id.clone()),
+                                    IpcError::new(
+                                        error_codes::INVALID_PARAMS,
+                                        format!("invalid window_id '{raw_id}': {err}"),
+                                    ),
+                                );
+                            }
+                        }
+                    } else {
+                        state.focused_window_id
+                    };
+                    let Some(window_id) = target_id else {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(
+                                error_codes::INVALID_PARAMS,
+                                "no window_id provided and no focused window",
+                            ),
+                        );
+                    };
+                    let added = state.scratchpad.move_window_to_scratchpad(window_id);
+                    IpcResponse::ok(
+                        req.id.clone(),
+                        json!({
+                            "dispatched": true,
+                            "action": action,
+                            "window_id": window_id,
+                            "added": added,
+                            "windows": state.scratchpad.windows(),
+                        }),
+                    )
+                }
+                "workspace" | "switch_desktop" => {
+                    let Some(raw_ws) = params.args.first() else {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(error_codes::INVALID_PARAMS, "workspace id required"),
+                        );
+                    };
+                    let Ok(ws) = raw_ws.parse::<u32>() else {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(
+                                error_codes::INVALID_PARAMS,
+                                format!("invalid workspace id '{raw_ws}'"),
+                            ),
+                        );
+                    };
+                    let (previous, current) = state.switch_workspace(ws);
+                    IpcResponse::ok(
+                        req.id.clone(),
+                        json!({
+                            "dispatched": true,
+                            "action": action,
+                            "previous": previous,
+                            "current": current,
+                        }),
+                    )
+                }
+                "close_window" | "killactive" => {
+                    let target_id = params
+                        .args
+                        .first()
+                        .and_then(|s| s.parse::<u64>().ok())
+                        .or(state.focused_window_id);
+                    let closed = target_id.is_some_and(|id| state.close_window(id));
+                    IpcResponse::ok(
+                        req.id.clone(),
+                        json!({
+                            "dispatched": true,
+                            "action": action,
+                            "closed": closed,
+                            "window_id": target_id,
+                        }),
+                    )
+                }
+                "focus_window" => {
+                    let Some(raw_id) = params.args.first() else {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(error_codes::INVALID_PARAMS, "window_id required"),
+                        );
+                    };
+                    let Ok(id) = raw_id.parse::<u64>() else {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(
+                                error_codes::INVALID_PARAMS,
+                                format!("invalid window_id '{raw_id}'"),
+                            ),
+                        );
+                    };
+                    let focused = state.focus_window(id);
+                    IpcResponse::ok(
+                        req.id.clone(),
+                        json!({
+                            "dispatched": true,
+                            "action": action,
+                            "focused": focused,
+                            "window_id": id,
+                        }),
+                    )
+                }
+                other => IpcResponse::err(
+                    Some(req.id.clone()),
+                    IpcError::new(
+                        error_codes::INVALID_PARAMS,
+                        format!("unknown dispatch action '{other}'"),
+                    ),
+                ),
+            }
+        }
         _ => IpcResponse::err(
             Some(req.id.clone()),
             IpcError::new(
@@ -403,5 +553,23 @@ mod tests {
         let anim_req = IpcRequest::new(3, "compositor.desktop.animation", json!({ "animation": "cube" }));
         let anim_resp = handle_request(&mut state, &anim_req);
         assert_eq!(anim_resp.result.unwrap()["animation"], "cube_rotate");
+
+        let move_sp_req = IpcRequest::new(
+            4,
+            "compositor.dispatch",
+            json!({ "action": "move_to_scratchpad", "args": [id.to_string()] }),
+        );
+        let move_sp_resp = handle_request(&mut state, &move_sp_req);
+        let move_sp_res = move_sp_resp.result.unwrap();
+        assert_eq!(move_sp_res["dispatched"], true);
+        assert_eq!(move_sp_res["added"], true);
+
+        let toggle_sp_req = IpcRequest::new(
+            5,
+            "compositor.dispatch",
+            json!({ "action": "toggle_scratchpad", "args": [] }),
+        );
+        let toggle_sp_resp = handle_request(&mut state, &toggle_sp_req);
+        assert_eq!(toggle_sp_resp.result.unwrap()["visible"], true);
     }
 }

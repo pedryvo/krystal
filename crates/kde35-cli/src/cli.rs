@@ -56,6 +56,10 @@ pub enum Command {
     Plugin(PluginCommand),
     Window(WindowCommand),
     Workspace(WorkspaceCommand),
+    Dispatch {
+        action: String,
+        args: Vec<String>,
+    },
     Ai(AiCommand),
     Dictation(DictationCommand),
     Control {
@@ -148,6 +152,7 @@ pub fn help_text() -> String {
          \x20 workspace switch <n>             Switch active virtual desktop\n\
          \x20 workspace anim <style>           Set desktop switch animation (slide|cube|fade|zoom|instant)\n\
          \x20 window tile [<id>] <direction>   Tile window (left|right|up|down|grid|master_stack)\n\
+         \x20 dispatch <action> [args...]      Dispatch a compositor action over IPC\n\
          \x20 ai ask \"<prompt>\"                Send a prompt to ai-hub over IPC/MCP\n\
          \x20 dictation <subcommand>           Control Superwhisper dictation (start|stop|toggle|status|read|transcribe <file>)\n\
          \x20 control [section] [--dry-run]    Launch Krystal Control Center (optionally at section)\n\
@@ -199,6 +204,7 @@ where
         "plugin" => Command::Plugin(parse_plugin(rest)?),
         "window" => Command::Window(parse_window(rest)?),
         "workspace" => Command::Workspace(parse_workspace(rest)?),
+        "dispatch" => parse_dispatch(rest)?,
         "ai" => Command::Ai(parse_ai(rest)?),
         "dictation" => Command::Dictation(parse_dictation(rest)?),
         "control" => parse_control(rest)?,
@@ -588,5 +594,57 @@ fn parse_workspace(args: &[String]) -> Result<WorkspaceCommand, CliParseError> {
         }
         other if other.starts_with('-') => Err(CliParseError::UnknownFlag(other.to_string())),
         other => Err(CliParseError::UnknownCommand(format!("workspace {other}"))),
+    }
+}
+
+fn parse_dispatch(args: &[String]) -> Result<Command, CliParseError> {
+    let Some(action) = args.first() else {
+        return Err(CliParseError::MissingArgument("<action> [args...]"));
+    };
+    if action.starts_with('-') {
+        return Err(CliParseError::UnknownFlag(action.clone()));
+    }
+    Ok(Command::Dispatch {
+        action: action.clone(),
+        args: args[1..].to_vec(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_dispatch_with_and_without_args() {
+        let outcome = parse_args(["dispatch", "toggle_scratchpad"]).unwrap();
+        assert_eq!(
+            outcome,
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dispatch {
+                    action: "toggle_scratchpad".to_string(),
+                    args: Vec::new(),
+                },
+            })
+        );
+
+        let outcome_with_args =
+            parse_args(["--json", "dispatch", "workspace", "3"]).unwrap();
+        assert_eq!(
+            outcome_with_args,
+            ParseOutcome::Run(CliArgs {
+                json: true,
+                command: Command::Dispatch {
+                    action: "workspace".to_string(),
+                    args: vec!["3".to_string()],
+                },
+            })
+        );
+
+        let missing = parse_args(["dispatch"]).unwrap_err();
+        assert_eq!(
+            missing,
+            CliParseError::MissingArgument("<action> [args...]")
+        );
     }
 }
