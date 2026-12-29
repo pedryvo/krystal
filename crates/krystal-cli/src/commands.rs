@@ -591,7 +591,11 @@ fn find_theme_manifest<'a>(
     manifests
         .iter()
         .find(|m| m.id.eq_ignore_ascii_case(needle))
-        .or_else(|| manifests.iter().find(|m| m.preset.eq_ignore_ascii_case(needle)))
+        .or_else(|| {
+            manifests
+                .iter()
+                .find(|m| m.preset.eq_ignore_ascii_case(needle))
+        })
 }
 
 fn execute_plugin(cmd: &PluginCommand, ctx: &CliContext) -> Result<CommandOutput> {
