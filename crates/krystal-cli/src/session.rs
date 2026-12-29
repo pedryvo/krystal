@@ -429,7 +429,7 @@ impl SessionSupervisor {
         );
         // Propagate cursor theme defaults so Wayland/GTK/Qt/Xwayland share a consistent pointer.
         if std::env::var_os("XCURSOR_THEME").is_none() {
-            env.insert("XCURSOR_THEME".to_string(), "default".to_string());
+            env.insert("XCURSOR_THEME".to_string(), "krystal-aero".to_string());
         }
         if std::env::var_os("XCURSOR_SIZE").is_none() {
             env.insert("XCURSOR_SIZE".to_string(), "24".to_string());
@@ -560,6 +560,15 @@ impl SessionSupervisor {
         );
 
         let compositor_spec = &plan.steps[0];
+        // Remove any stale Wayland socket left behind by an earlier crash so we never
+        // falsely consider the socket "ready" before the new compositor binds it.
+        if plan.socket_path.exists() {
+            let _ = fs::remove_file(&plan.socket_path);
+        }
+        let lock_path = plan.socket_path.with_extension("lock");
+        if lock_path.exists() {
+            let _ = fs::remove_file(&lock_path);
+        }
         // When running nested (`winit`), the compositor MUST connect to the host display server
         // (e.g. Hyprland's WAYLAND_DISPLAY), while binding our own child socket via
         // `KRYSTAL_CHILD_WAYLAND_DISPLAY` so `ai-hub` and `shell-kicker` connect cleanly.

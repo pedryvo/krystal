@@ -1,6 +1,7 @@
 //! Theme engine for krystal: manifests, vector rendering, cosmic-text HiDPI, and external sync.
 
 pub mod aero_material;
+pub mod cursors;
 pub mod error;
 pub mod gpu_renderer;
 pub mod i18n;
@@ -17,6 +18,7 @@ pub use aero_material::{
     ElevationSurface, WallpaperGenerator, draw_aero_double_rim, draw_classic_scrollbar,
     draw_cursor_tracking_glow, draw_multi_layer_shadow, draw_text_halo,
 };
+pub use cursors::{CursorPreset, CursorSprite, render_cursor_sprite};
 pub use error::ThemeError;
 pub use gpu_renderer::{
     AtlasRegion, AtlasStats, GpuBackendKind, GpuFrameBatch, GpuQuadInstance, MaterialShadeMode,

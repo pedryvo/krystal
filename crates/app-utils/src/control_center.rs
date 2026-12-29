@@ -11,9 +11,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
-    IconCache, RenderContext, RenderRect, ScaledMetrics, SemanticSurface, TextEngine, TextStyle,
-    ThemeError, ThemeManifest, VectorThemeRenderer, WindowApp, WindowButtonStyle, WindowKeyEvent,
-    WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+    CursorPreset, IconCache, RenderContext, RenderRect, ScaledMetrics, SemanticSurface, TextEngine,
+    TextStyle, ThemeError, ThemeManifest, VectorThemeRenderer, WindowApp, WindowButtonStyle,
+    WindowKeyEvent, WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use tiny_skia::{Color, Pixmap};
 
@@ -469,6 +469,8 @@ pub struct ControlCenterConfig {
     pub icon_theme: String,
     #[serde(default = "default_cursor_theme")]
     pub cursor_theme: String,
+    #[serde(default)]
+    pub cursor_preset: CursorPreset,
     #[serde(default = "default_cursor_size")]
     pub cursor_size: u16,
     pub external_sync_generator: bool,
@@ -512,6 +514,7 @@ impl Default for ControlCenterConfig {
             window_button_style: WindowButtonStyle::PlastikBevel,
             icon_theme: "Krystal".to_string(),
             cursor_theme: default_cursor_theme(),
+            cursor_preset: CursorPreset::KrystalAero,
             cursor_size: default_cursor_size(),
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
@@ -902,6 +905,7 @@ pub enum ControlAction {
     CycleWindowButtonStyle,
     CycleIconTheme,
     CycleCursorTheme,
+    CycleCursorPreset,
     CycleCursorSize,
     ToggleExternalSync,
     CycleHinting,
@@ -1144,6 +1148,11 @@ impl ControlCenterApp {
             ControlAction::CycleCursorTheme => {
                 let cursors = discover_cursor_themes();
                 self.config.cursor_theme = next_owned_in_list(&self.config.cursor_theme, &cursors);
+                self.mark_modified();
+            }
+            ControlAction::CycleCursorPreset => {
+                self.config.cursor_preset = self.config.cursor_preset.next();
+                self.config.cursor_theme = self.config.cursor_preset.as_str().to_string();
                 self.mark_modified();
             }
             ControlAction::CycleCursorSize => {
@@ -1586,6 +1595,11 @@ impl ControlCenterApp {
                     "Icon Theme (XDG)",
                     &cfg.icon_theme,
                     ControlAction::CycleIconTheme,
+                ),
+                SettingRow::interactive(
+                    "Cursor Style (Built-In)",
+                    cfg.cursor_preset.label(),
+                    ControlAction::CycleCursorPreset,
                 ),
                 SettingRow::interactive(
                     "Cursor Theme (XCursor)",
