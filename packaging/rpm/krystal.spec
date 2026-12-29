@@ -79,6 +79,7 @@ for cfg in bindings.toml bindings.conf rules.toml; do
         install -Dm644 "%{_sourcedir}/payload/config/${cfg}" "%{buildroot}%{_datadir}/krystal/config/${cfg}"
     fi
 done
+install -Dm644 %{_sourcedir}/payload/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 
 # Build dynamic file manifest so optional Phase 10-12 binaries are included when present
 : > %{_builddir}/krystal.files
@@ -87,7 +88,7 @@ for f in %{buildroot}%{_bindir}/*; do
 done
 
 %files -f %{_builddir}/krystal.files
-%license %{_sourcedir}/payload/LICENSE
+%license %{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/wayland-sessions/krystal.desktop
 %{_datadir}/xdg-desktop-portal/krystal-portals.conf
 %{_datadir}/applications/*.desktop
