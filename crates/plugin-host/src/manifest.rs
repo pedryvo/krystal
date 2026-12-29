@@ -76,20 +76,49 @@ pub struct PluginManifest {
 }
 
 impl PluginManifest {
-    /// Parses a `PluginManifest` from a `plugin.toml` string.
+    /// Parses a `PluginManifest` from a `plugin.toml` string and validates all sections.
     pub fn from_toml_str(input: &str) -> Result<Self, PluginError> {
         let manifest: Self = toml::from_str(input)?;
-        if manifest.plugin.id.trim().is_empty() {
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    /// Validates `[plugin]`, `[extension]`, and `[permissions]` sections.
+    pub fn validate(&self) -> Result<(), PluginError> {
+        let id = self.plugin.id.trim();
+        if id.is_empty() {
             return Err(PluginError::InvalidConfig(
                 "plugin.id must not be empty".to_string(),
             ));
         }
-        if manifest.extension.entrypoint.trim().is_empty() {
+        if id.contains('/') || id.contains('\\') || id.contains("..") {
+            return Err(PluginError::InvalidConfig(format!(
+                "plugin.id '{id}' contains invalid path characters"
+            )));
+        }
+        if self.plugin.name.trim().is_empty() {
+            return Err(PluginError::InvalidConfig(
+                "plugin.name must not be empty".to_string(),
+            ));
+        }
+        if self.plugin.version.trim().is_empty() {
+            return Err(PluginError::InvalidConfig(
+                "plugin.version must not be empty".to_string(),
+            ));
+        }
+        if self.extension.entrypoint.trim().is_empty() {
             return Err(PluginError::InvalidConfig(
                 "extension.entrypoint must not be empty".to_string(),
             ));
         }
-        Ok(manifest)
+        if let FilesystemPermission::Paths(paths) = &self.permissions.filesystem
+            && paths.iter().any(|p| p.trim().is_empty())
+        {
+            return Err(PluginError::InvalidConfig(
+                "permissions.filesystem paths must not contain empty entries".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     /// Serializes this `PluginManifest` to a pretty-formatted TOML string.

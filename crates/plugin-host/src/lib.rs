@@ -1,16 +1,20 @@
 //! Declarative plugin host for kde35-rs: plugin.toml loader, sandboxed JSON-RPC/WASM/D-Bus runtimes.
 
+pub mod bridge;
 pub mod error;
 pub mod manifest;
 pub mod rpc;
+pub mod runtime;
 pub mod widget;
 
+pub use bridge::{BridgedWidget, BridgedWidgetKind, WidgetBridge};
 pub use error::PluginError;
 pub use manifest::{
     FilesystemPermission, PluginExtension, PluginManifest, PluginMetadata, PluginPermissions,
     PluginRuntime, PluginSlot,
 };
 pub use rpc::{PluginRpcError, PluginRpcRequest, PluginRpcResponse, RpcId};
+pub use runtime::{PluginRegistry, PluginStatus, ProcessPluginHost, RegisteredPlugin};
 pub use widget::{SemanticIconSize, SemanticSpacing, WidgetNode};
 
 #[cfg(test)]
@@ -163,5 +167,317 @@ entrypoint = "plugin.wasm"
         let parsed_err: PluginRpcResponse =
             serde_json::from_str(&err_json).expect("deserialize err response");
         assert_eq!(err_resp, parsed_err);
+    }
+
+    struct TempPluginDir {
+        path: std::path::PathBuf,
+    }
+
+    impl TempPluginDir {
+        fn new(prefix: &str) -> Self {
+            static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!(
+                "kde35-plugin-host-{prefix}-{}-{n}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&dir).expect("create temp dir");
+            Self { path: dir }
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.path
+        }
+    }
+
+    impl Drop for TempPluginDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn write_executable_script(path: &std::path::Path, content: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(path, content).expect("write script");
+        let mut perms = std::fs::metadata(path).expect("stat script").permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(path, perms).expect("chmod script");
+    }
+
+    #[test]
+    fn registry_scans_and_validates_manifests_from_temp_dir() {
+        let root = TempPluginDir::new("registry");
+        let p1 = root.path().join("weather");
+        let p2 = root.path().join("sysmon");
+        std::fs::create_dir_all(&p1).expect("mkdir p1");
+        std::fs::create_dir_all(&p2).expect("mkdir p2");
+
+        std::fs::write(
+            p1.join("plugin.toml"),
+            r#"
+[plugin]
+id = "org.kde35.weather"
+name = "Weather"
+version = "0.1.0"
+icon = "weather-clear"
+description = "Weather applet"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.sh"
+
+[permissions]
+network = true
+filesystem = ["/tmp/weather"]
+ipc = false
+"#,
+        )
+        .expect("write weather plugin.toml");
+
+        std::fs::write(
+            p2.join("plugin.toml"),
+            r#"
+[plugin]
+id = "org.kde35.sysmon"
+name = "SysMon"
+version = "0.2.0"
+icon = "utilities-system-monitor"
+description = "CPU/RAM monitor"
+
+[extension]
+slot = "amarok_panel"
+runtime = "process"
+entrypoint = "./sysmon.sh"
+
+[permissions]
+network = false
+filesystem = false
+ipc = true
+"#,
+        )
+        .expect("write sysmon plugin.toml");
+
+        let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
+        assert_eq!(registry.len(), 2);
+        let weather = registry.get("org.kde35.weather").expect("weather plugin");
+        assert!(weather.manifest.permissions.network);
+        assert!(!weather.manifest.permissions.ipc);
+        assert_eq!(
+            registry.list_by_slot(PluginSlot::AmarokPanel).len(),
+            1
+        );
+        assert_eq!(
+            registry.resolve_entrypoint("org.kde35.weather").expect("entrypoint"),
+            p1.join("./run.sh")
+        );
+    }
+
+    #[test]
+    fn registry_rejects_invalid_permissions_empty_path() {
+        let root = TempPluginDir::new("invalid-perm");
+        let p1 = root.path().join("bad");
+        std::fs::create_dir_all(&p1).expect("mkdir bad");
+        std::fs::write(
+            p1.join("plugin.toml"),
+            r#"
+[plugin]
+id = "org.kde35.bad"
+name = "Bad"
+version = "0.1.0"
+icon = "dialog-error"
+description = "Bad fs permission"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.sh"
+
+[permissions]
+filesystem = [""]
+"#,
+        )
+        .expect("write bad plugin.toml");
+
+        let err = PluginRegistry::load_from_dir(root.path()).expect_err("should reject empty path");
+        assert!(matches!(err, PluginError::InvalidConfig(_)));
+    }
+
+    #[tokio::test]
+    async fn process_host_spawns_sh_rpc_and_bridges_widget_tree() {
+        let root = TempPluginDir::new("rpc-bridge");
+        let plugin_dir = root.path().join("hello-applet");
+        std::fs::create_dir_all(&plugin_dir).expect("mkdir hello-applet");
+
+        let script_path = plugin_dir.join("applet.sh");
+        write_executable_script(
+            &script_path,
+            r#"#!/bin/sh
+while IFS= read -r line; do
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"type":"column","spacing":"normal","children":[{"type":"row","spacing":"compact","children":[{"type":"icon","name":"weather-clear","size":"small"},{"type":"label","text":"22C","muted":false,"monospace":false},{"type":"spacer","flex":1},{"type":"tooltip","text":"Refresh weather","child":{"type":"button","id":"refresh","label":"Sync","enabled":true,"primary":true}}]},{"type":"progress_bar","value":0.75,"label":"Humidity"}]}}'
+done
+"#,
+        );
+
+        std::fs::write(
+            plugin_dir.join("plugin.toml"),
+            r#"
+[plugin]
+id = "org.kde35.hello"
+name = "Hello Applet"
+version = "0.1.0"
+icon = "weather-clear"
+description = "Test sh RPC applet"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./applet.sh"
+
+[permissions]
+network = false
+filesystem = false
+ipc = false
+"#,
+        )
+        .expect("write plugin.toml");
+
+        let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
+        let plugin = registry.get("org.kde35.hello").expect("registered");
+
+        let mut host = ProcessPluginHost::new();
+        host.spawn(plugin).expect("spawn sh plugin");
+        assert_eq!(host.status("org.kde35.hello"), Some(PluginStatus::Running));
+
+        let widget_tree = host
+            .render_widget("org.kde35.hello", json!({ "width": 320, "height": 80 }))
+            .await
+            .expect("render_widget RPC");
+
+        let manifest = theme_engine::ThemeManifest::plastik_2026();
+        let bridge_1x = WidgetBridge::new(
+            &manifest,
+            theme_engine::RenderContext::new(1.0, 1920, 1080),
+        );
+        let bridged_1x = bridge_1x.layout(
+            &widget_tree,
+            theme_engine::RenderRect {
+                x: 0,
+                y: 0,
+                width: 320,
+                height: 80,
+            },
+        );
+        assert_eq!(bridged_1x.len(), 4);
+
+        let semantic_1x = bridge_1x.to_semantic_widgets(
+            &widget_tree,
+            theme_engine::RenderRect {
+                x: 0,
+                y: 0,
+                width: 320,
+                height: 80,
+            },
+        );
+        assert_eq!(semantic_1x.len(), 3);
+        assert!(matches!(
+            &semantic_1x[0].0,
+            theme_engine::SemanticWidget::Label { text, muted: false } if text == "22C"
+        ));
+        assert!(matches!(
+            &semantic_1x[1].0,
+            theme_engine::SemanticWidget::Button { label, .. } if label == "Sync"
+        ));
+        assert!(matches!(
+            &semantic_1x[2].0,
+            theme_engine::SemanticWidget::ProgressBar { progress } if (*progress - 0.75).abs() < f32::EPSILON
+        ));
+        assert_eq!(bridged_1x[2].tooltip.as_deref(), Some("Refresh weather"));
+        assert_eq!(bridged_1x[2].action_id.as_deref(), Some("refresh"));
+
+        // Verify HiDPI scale_factor = 2.0 doubles icon & spacing metrics.
+        let bridge_2x = WidgetBridge::new(
+            &manifest,
+            theme_engine::RenderContext::new(2.0, 3840, 2160),
+        );
+        assert_eq!(bridge_2x.icon_size_px(SemanticIconSize::Small), 32);
+        assert_eq!(
+            bridge_2x.spacing_px(SemanticSpacing::Normal),
+            bridge_1x.spacing_px(SemanticSpacing::Normal) * 2
+        );
+
+        host.stop("org.kde35.hello").await.expect("stop plugin");
+        assert_eq!(host.status("org.kde35.hello"), Some(PluginStatus::Stopped));
+    }
+
+    #[tokio::test]
+    async fn process_host_isolates_sigkill_mid_flight_without_panic() {
+        let root = TempPluginDir::new("crash-isolation");
+        let plugin_dir = root.path().join("crasher");
+        std::fs::create_dir_all(&plugin_dir).expect("mkdir crasher");
+
+        let script_path = plugin_dir.join("crasher.sh");
+        write_executable_script(
+            &script_path,
+            r#"#!/bin/sh
+IFS= read -r line
+exec sleep 10
+"#,
+        );
+
+        std::fs::write(
+            plugin_dir.join("plugin.toml"),
+            r#"
+[plugin]
+id = "org.kde35.crasher"
+name = "Crasher"
+version = "0.1.0"
+icon = "dialog-warning"
+description = "Simulates SIGKILL crash mid-flight"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./crasher.sh"
+"#,
+        )
+        .expect("write crasher plugin.toml");
+
+        let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
+        let plugin = registry.get("org.kde35.crasher").expect("crasher");
+
+        let mut host = ProcessPluginHost::with_timeout(std::time::Duration::from_secs(5));
+        host.spawn(plugin).expect("spawn crasher");
+        let pid = host.pid("org.kde35.crasher").expect("child pid");
+
+        // Kill the child process with SIGKILL (kill -9) mid-flight while host awaits stdout.
+        let killer = tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            let status = tokio::process::Command::new("kill")
+                .args(["-9", &pid.to_string()])
+                .status()
+                .await
+                .expect("execute kill -9");
+            assert!(status.success(), "kill -9 should succeed");
+        });
+
+        let result = host
+            .call("org.kde35.crasher", "render_widget", json!({}))
+            .await;
+        killer.await.expect("killer task");
+
+        assert!(
+            matches!(result, Err(PluginError::ProcessCrashed { .. })),
+            "expected ProcessCrashed, got {result:?}"
+        );
+        assert_eq!(host.status("org.kde35.crasher"), Some(PluginStatus::Crashed));
+        assert!(host.pid("org.kde35.crasher").is_none());
+        assert!(host.last_error("org.kde35.crasher").is_some());
+
+        // Subsequent calls on a crashed plugin must also fail cleanly without panicking.
+        let second = host
+            .call("org.kde35.crasher", "render_widget", json!({}))
+            .await;
+        assert!(matches!(second, Err(PluginError::ProcessCrashed { .. })));
     }
 }
