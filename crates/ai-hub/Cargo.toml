@@ -7,3 +7,5 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+serde = { workspace = true }
+thiserror = { workspace = true }
