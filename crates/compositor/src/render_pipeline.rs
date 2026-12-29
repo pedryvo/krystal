@@ -910,7 +910,7 @@ impl CompositorRenderPipeline {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn composite_straight_text_onto_premul_pixmap(
+pub(crate) fn composite_straight_text_onto_premul_pixmap(
     dst_premul: &mut [u8],
     dst_w: u32,
     dst_h: u32,
