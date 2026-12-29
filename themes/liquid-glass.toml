@@ -8,7 +8,7 @@ preset = "liquid-glass"
 window_button_layout = "right"
 
 [colors]
-titlebar_active = "#3e91eb"
+titlebar_active = "#1c6bc4"
 titlebar_inactive = "#afd6ff"
 surface = "#eae9e8"
 panel = "#e6f0f9d9"
@@ -17,6 +17,14 @@ text = "#000000"
 border = "#8fb8e6"
 highlight = "#ffffffcc"
 shadow = "#00000038"
+text_on_panel = "#111820"
+text_on_titlebar = "#ffffff"
+text_on_accent = "#ffffff"
+text_muted = "#4e5c6b"
+status_success = "#1f8a4c"
+status_warning = "#b45309"
+status_danger = "#c62828"
+ambient_shadow = "#00142824"
 
 [metrics]
 corner_radius = 6.0
@@ -36,8 +44,45 @@ mono_family = "JetBrains Mono"
 base_size_pt = 9.5
 hinting_mode = "smooth"
 
+[text.type_scale]
+caption_pt = 8.5
+body_pt = 9.5
+subtitle_pt = 11.0
+title_pt = 13.0
+display_pt = 18.0
+line_height = 1.38
+body_weight = 400
+title_weight = 600
+
 [blur]
 enabled = true
 passes = 1
 offset = 2.0
 opacity = 0.86
+
+[elevation.panel]
+ambient_radius = 5.0
+key_radius = 10.0
+key_offset_y = 2.0
+
+[elevation.floating_window]
+ambient_radius = 10.0
+key_radius = 18.0
+key_offset_y = 5.0
+
+[elevation.popup_menu]
+ambient_radius = 12.0
+key_radius = 20.0
+key_offset_y = 6.0
+
+[elevation.modal_dialog]
+ambient_radius = 18.0
+key_radius = 30.0
+key_offset_y = 10.0
+
+[motion]
+hover_ms = 90
+popup_ms = 140
+window_ms = 200
+reduce_motion = false
+default_curve = "ease_out_cubic"

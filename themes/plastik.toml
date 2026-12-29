@@ -17,6 +17,14 @@ text = "#000000"
 border = "#9daaba"
 highlight = "#ffffff"
 shadow = "#00000040"
+text_on_panel = "#111418"
+text_on_titlebar = "#08121e"
+text_on_accent = "#ffffff"
+text_muted = "#525a65"
+status_success = "#1f8a4c"
+status_warning = "#b45309"
+status_danger = "#c62828"
+ambient_shadow = "#0000001f"
 
 [metrics]
 corner_radius = 2.5
@@ -36,8 +44,45 @@ mono_family = "JetBrains Mono"
 base_size_pt = 9.5
 hinting_mode = "rigid_grid"
 
+[text.type_scale]
+caption_pt = 8.5
+body_pt = 9.5
+subtitle_pt = 11.0
+title_pt = 13.0
+display_pt = 18.0
+line_height = 1.35
+body_weight = 400
+title_weight = 600
+
 [blur]
 enabled = false
 passes = 0
 offset = 0.0
 opacity = 1.0
+
+[elevation.panel]
+ambient_radius = 2.0
+key_radius = 4.0
+key_offset_y = 1.0
+
+[elevation.floating_window]
+ambient_radius = 6.0
+key_radius = 12.0
+key_offset_y = 3.0
+
+[elevation.popup_menu]
+ambient_radius = 6.0
+key_radius = 14.0
+key_offset_y = 4.0
+
+[elevation.modal_dialog]
+ambient_radius = 12.0
+key_radius = 22.0
+key_offset_y = 8.0
+
+[motion]
+hover_ms = 75
+popup_ms = 110
+window_ms = 160
+reduce_motion = false
+default_curve = "ease_out_cubic"

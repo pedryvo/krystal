@@ -8,7 +8,7 @@ preset = "frutiger-aero"
 window_button_layout = "right"
 
 [colors]
-titlebar_active = "#2ca0e8cc"
+titlebar_active = "#1673b2cc"
 titlebar_inactive = "#8db5d1b3"
 surface = "#eef7fce6"
 panel = "#1b3b5acc"
@@ -17,6 +17,14 @@ text = "#0f1e2e"
 border = "#ffffff99"
 highlight = "#ffffffcc"
 shadow = "#06182c59"
+text_on_panel = "#f4fbff"
+text_on_titlebar = "#ffffff"
+text_on_accent = "#0a1929"
+text_muted = "#476078"
+status_success = "#1f8a4c"
+status_warning = "#b45309"
+status_danger = "#c62828"
+ambient_shadow = "#06182c33"
 
 [metrics]
 corner_radius = 7.0
@@ -36,8 +44,45 @@ mono_family = "JetBrains Mono"
 base_size_pt = 9.5
 hinting_mode = "smooth"
 
+[text.type_scale]
+caption_pt = 8.5
+body_pt = 9.5
+subtitle_pt = 11.0
+title_pt = 13.0
+display_pt = 18.0
+line_height = 1.38
+body_weight = 400
+title_weight = 600
+
 [blur]
 enabled = true
 passes = 3
 offset = 4.0
 opacity = 0.72
+
+[elevation.panel]
+ambient_radius = 8.0
+key_radius = 14.0
+key_offset_y = 3.0
+
+[elevation.floating_window]
+ambient_radius = 12.0
+key_radius = 24.0
+key_offset_y = 6.0
+
+[elevation.popup_menu]
+ambient_radius = 14.0
+key_radius = 26.0
+key_offset_y = 8.0
+
+[elevation.modal_dialog]
+ambient_radius = 22.0
+key_radius = 36.0
+key_offset_y = 12.0
+
+[motion]
+hover_ms = 90
+popup_ms = 150
+window_ms = 210
+reduce_motion = false
+default_curve = "ease_out_cubic"

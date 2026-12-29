@@ -66,6 +66,14 @@ impl ThemeLoader {
             ("colors.border", &c.border),
             ("colors.highlight", &c.highlight),
             ("colors.shadow", &c.shadow),
+            ("colors.text_on_panel", &c.text_on_panel),
+            ("colors.text_on_titlebar", &c.text_on_titlebar),
+            ("colors.text_on_accent", &c.text_on_accent),
+            ("colors.text_muted", &c.text_muted),
+            ("colors.status_success", &c.status_success),
+            ("colors.status_warning", &c.status_warning),
+            ("colors.status_danger", &c.status_danger),
+            ("colors.ambient_shadow", &c.ambient_shadow),
         ] {
             validate_hex_color(field, value)?;
         }
@@ -83,6 +91,35 @@ impl ThemeLoader {
         require_non_empty("text.font_family", &manifest.text.font_family)?;
         require_non_empty("text.mono_family", &manifest.text.mono_family)?;
         validate_positive("text.base_size_pt", manifest.text.base_size_pt)?;
+
+        let ts = &manifest.text.type_scale;
+        validate_positive("text.type_scale.caption_pt", ts.caption_pt)?;
+        validate_positive("text.type_scale.body_pt", ts.body_pt)?;
+        validate_positive("text.type_scale.subtitle_pt", ts.subtitle_pt)?;
+        validate_positive("text.type_scale.title_pt", ts.title_pt)?;
+        validate_positive("text.type_scale.display_pt", ts.display_pt)?;
+        validate_positive("text.type_scale.line_height", ts.line_height)?;
+        if ts.body_weight == 0 || ts.title_weight == 0 {
+            return Err(ThemeError::Validation(
+                "text.type_scale weights must be > 0".to_string(),
+            ));
+        }
+
+        for (prefix, spec) in [
+            ("elevation.panel", manifest.elevation.panel),
+            ("elevation.floating_window", manifest.elevation.floating_window),
+            ("elevation.popup_menu", manifest.elevation.popup_menu),
+            ("elevation.modal_dialog", manifest.elevation.modal_dialog),
+        ] {
+            validate_non_negative(&format!("{prefix}.ambient_radius"), spec.ambient_radius)?;
+            validate_non_negative(&format!("{prefix}.key_radius"), spec.key_radius)?;
+            if !spec.key_offset_y.is_finite() {
+                return Err(ThemeError::Validation(format!(
+                    "metric '{prefix}.key_offset_y' must be finite, got {}",
+                    spec.key_offset_y
+                )));
+            }
+        }
 
         validate_non_negative("blur.offset", manifest.blur.offset)?;
         if !manifest.blur.opacity.is_finite() || !(0.0..=1.0).contains(&manifest.blur.opacity) {
@@ -365,5 +402,123 @@ mod tests {
             saw_reloaded,
             "expected ThemeReloadEvent::Reloaded with updated manifest"
         );
+    }
+
+    #[test]
+    fn official_presets_pass_wcag_aa_contrast() {
+        let dir = workspace_themes_dir();
+        let manifests =
+            ThemeLoader::load_preset_dir(&dir).expect("load all official preset manifests");
+        assert_eq!(manifests.len(), 4);
+
+        for m in &manifests {
+            let text_surface = crate::manifest::contrast_ratio(&m.colors.text, &m.colors.surface);
+            assert!(
+                text_surface >= 4.5,
+                "{}: text ({}) on surface ({}) contrast {:.2} < 4.5",
+                m.id,
+                m.colors.text,
+                m.colors.surface,
+                text_surface
+            );
+
+            let text_panel =
+                crate::manifest::contrast_ratio(&m.colors.text_on_panel, &m.colors.panel);
+            assert!(
+                text_panel >= 4.5,
+                "{}: text_on_panel ({}) on panel ({}) contrast {:.2} < 4.5",
+                m.id,
+                m.colors.text_on_panel,
+                m.colors.panel,
+                text_panel
+            );
+
+            let text_titlebar = crate::manifest::contrast_ratio(
+                &m.colors.text_on_titlebar,
+                &m.colors.titlebar_active,
+            );
+            assert!(
+                text_titlebar >= 4.5,
+                "{}: text_on_titlebar ({}) on titlebar_active ({}) contrast {:.2} < 4.5",
+                m.id,
+                m.colors.text_on_titlebar,
+                m.colors.titlebar_active,
+                text_titlebar
+            );
+        }
+
+        let aero = manifests
+            .iter()
+            .find(|m| m.id == "frutiger-aero")
+            .expect("frutiger-aero preset");
+        assert_eq!(aero.colors.text_on_panel, "#f4fbff");
+        assert_eq!(aero.colors.text_on_titlebar, "#ffffff");
+    }
+
+    #[test]
+    fn legacy_manifest_without_ux_tokens_deserializes_with_defaults() {
+        let legacy = r##"
+id = "legacy"
+name = "Legacy"
+author = "test"
+preset = "plastik"
+
+[colors]
+titlebar_active = "#418edc"
+titlebar_inactive = "#9daaba"
+surface = "#efefef"
+panel = "#dddfe4"
+accent = "#678db2"
+text = "#000000"
+border = "#9daaba"
+highlight = "#ffffff"
+shadow = "#00000040"
+
+[metrics]
+corner_radius = 2.5
+border_width = 1.0
+titlebar_height = 26.0
+panel_height = 36.0
+padding = 6.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "rigid_grid"
+
+[blur]
+enabled = false
+passes = 0
+offset = 0.0
+opacity = 1.0
+"##;
+        let parsed = ThemeManifest::from_toml_str(legacy).expect("parse legacy manifest");
+        ThemeLoader::validate(&parsed).expect("validate legacy manifest");
+        assert_eq!(parsed.colors.text_on_titlebar, "#FFFFFF");
+        assert!((parsed.text.type_scale.body_pt - 9.5).abs() < f32::EPSILON);
+        assert_eq!(
+            parsed.motion.default_curve,
+            crate::manifest::MotionCurve::EaseOutCubic
+        );
+        assert!((parsed.elevation_spec(crate::manifest::ElevationLevel::ModalDialog).key_radius - 28.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn wcag_contrast_ratio_math() {
+        let bw = crate::manifest::contrast_ratio("#000000", "#ffffff");
+        assert!((bw - 21.0).abs() < 0.01, "expected ~21.0, got {bw}");
+
+        let same = crate::manifest::contrast_ratio("#336699", "#336699");
+        assert!((same - 1.0).abs() < 0.001, "expected 1.0, got {same}");
+
+        assert_eq!(crate::manifest::contrast_ratio("bad", "#ffffff"), 0.0);
+        assert!(crate::manifest::relative_luminance("#ffffff").unwrap() > 0.99);
+        assert!(crate::manifest::relative_luminance("#000000").unwrap() < 0.001);
     }
 }

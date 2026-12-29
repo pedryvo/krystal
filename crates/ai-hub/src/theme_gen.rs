@@ -103,6 +103,7 @@ impl ThemeTomlAssistant {
             } else {
                 "#00000040".to_owned()
             },
+            ..ColorTokens::default()
         };
 
         let metrics = MetricTokens {
@@ -123,6 +124,7 @@ impl ThemeTomlAssistant {
             } else {
                 TextHintingMode::RigidGrid
             },
+            ..TextConfig::default()
         };
 
         let blur = BlurConfig {
@@ -142,6 +144,7 @@ impl ThemeTomlAssistant {
             metrics,
             text,
             blur,
+            ..ThemeManifest::plastik_2026()
         };
 
         let toml = manifest.to_toml_string()?;

@@ -14,8 +14,9 @@ pub use error::ThemeError;
 pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
-    BlurConfig, ColorTokens, IconSizeTokens, MetricTokens, TextConfig, TextHintingMode,
-    ThemeManifest, WindowButtonLayout,
+    BlurConfig, ColorTokens, ElevationLevel, ElevationSpec, ElevationTokens, IconSizeTokens,
+    MetricTokens, MotionConfig, MotionCurve, TextConfig, TextHintingMode, ThemeManifest,
+    TypeScale, WindowButtonLayout, contrast_ratio, relative_luminance,
 };
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
