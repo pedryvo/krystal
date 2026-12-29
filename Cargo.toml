@@ -8,6 +8,7 @@ members = [
     "crates/shell-kicker",
     "crates/app-files",
     "crates/app-amarok",
+    "crates/app-utils",
     "crates/ai-hub",
     "crates/kde35-cli",
 ]
