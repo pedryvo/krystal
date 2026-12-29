@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--16-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--17-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -90,6 +90,7 @@ Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, s
 - **HyprMon-Style Display Manager (`kde35-displays`):** Drag-and-drop 2D monitor arrangement with magnetic edge snapping, resolution/Hz, fractional HiDPI scale (`1.0x`–`2.0x`), rotation, VRR, and persistent `~/.config/kde35/monitors.toml`.
 - **Animated Multi-Monitor Virtual Desktops:** Each virtual desktop owns its own window group across all connected monitors, with **5 selectable switch animations** (`SlideHorizontal`, `CubeRotate`, `CrossFade`, `ZoomOutIn`, `Instant`) configurable in `kde35-displays` or `kde35 workspace anim <style>`.
 - **Krystal Control Center (`kde35-control`):** Unified KDE 3.5-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`kde35 control [section]`).
+- **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`), configurable stiffness presets (`Subtle`, `Classic Compiz`, `Super Jelly`), and open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`) — configurable live in `kde35-control` (`Desktops & Displays`) and applied via `compositor.effects.set` IPC.
 
 ### 🎵 Audio Mixer, 10-Band EQ & Amarok 1.4
 - **Amarok 1.4 (`app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
@@ -221,6 +222,7 @@ krystal/
 | **Phase 14 — Krystal Control Center (`KControl`)** | Unified KDE 3.5-style Settings & System Control Center (`kde35-control`, `kde35 control`) | ✅ Completed |
 | **Phase 15 — Configurable Keybindings** | Hyprland-style `~/.config/krystal/bindings.toml` & `bindings.conf`, `kde35 init` generation, Control Center reference & package config | ✅ Completed |
 | **Phase 16 — Events, Scratchpad, Rules & Doctor** | `events.sock` NDJSON broadcast (`EventStreamServer`), `Super+S` Scratchpad, `windowrule` rules, Wayland protocols & `kde35 doctor [--json]` | ✅ Completed |
+| **Phase 17 — Compiz Wobbly Windows & Effects** | Spring-physics Wobbly Windows (`Wobbly`/`JellyBounce`), `MagicLamp`/`ZoomFade`/`BurnDissolve` open/close/minimize effects, stiffness presets & `kde35-control` UI | ✅ Completed |
 
 ---
 
