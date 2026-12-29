@@ -1,6 +1,7 @@
 //! Theme engine for kde35-rs: manifests, vector rendering, cosmic-text HiDPI, and external sync.
 
 pub mod error;
+pub mod i18n;
 pub mod loader;
 pub mod manifest;
 pub mod renderer;
@@ -10,6 +11,7 @@ pub mod vector;
 pub mod window_kit;
 
 pub use error::ThemeError;
+pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
     BlurConfig, ColorTokens, IconSizeTokens, MetricTokens, TextConfig, TextHintingMode,

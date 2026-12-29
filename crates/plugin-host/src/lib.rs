@@ -5,6 +5,7 @@ pub mod error;
 pub mod manifest;
 pub mod rpc;
 pub mod runtime;
+pub mod sandbox;
 pub mod widget;
 
 pub use bridge::{BridgedWidget, BridgedWidgetKind, WidgetBridge};
@@ -15,6 +16,7 @@ pub use manifest::{
 };
 pub use rpc::{PluginRpcError, PluginRpcRequest, PluginRpcResponse, RpcId};
 pub use runtime::{PluginRegistry, PluginStatus, ProcessPluginHost, RegisteredPlugin};
+pub use sandbox::PluginSandboxPolicy;
 pub use widget::{SemanticIconSize, SemanticSpacing, WidgetNode};
 
 #[cfg(test)]
