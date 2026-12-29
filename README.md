@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo.svg" alt="kde35-rs logo" width="160" height="160">
+
 # `kde35-rs`
 
 **The classic KDE 3.5 desktop experience — reimagined from scratch in Rust + Wayland.**  

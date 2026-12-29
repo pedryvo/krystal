@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="kde35-rs Frutiger Aero Logo">
+  <defs>
+    <!-- Outer Aero Sky-to-Aqua Gradient -->
+    <linearGradient id="aeroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0277BD"/>
+      <stop offset="45%" stop-color="#29B6F6"/>
+      <stop offset="80%" stop-color="#26C6DA"/>
+      <stop offset="100%" stop-color="#66BB6A"/>
+    </linearGradient>
+
+    <!-- Inner Depth Radial Glow -->
+    <radialGradient id="innerGlow" cx="50%" cy="68%" r="58%">
+      <stop offset="0%" stop-color="#B2EBF2" stop-opacity="0.75"/>
+      <stop offset="55%" stop-color="#00ACC1" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#01579B" stop-opacity="0.45"/>
+    </radialGradient>
+
+    <!-- Top Glossy Glass Reflection -->
+    <linearGradient id="glassShine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Metallic/Pearl K-Gear Gradient -->
+    <linearGradient id="pearlWhite" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#E3F2FD"/>
+      <stop offset="100%" stop-color="#B3E5FC"/>
+    </linearGradient>
+
+    <!-- Bottom Aurora Accent -->
+    <linearGradient id="auroraWave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#80DEEA" stop-opacity="0.0"/>
+      <stop offset="40%" stop-color="#A5D6A7" stop-opacity="0.55"/>
+      <stop offset="75%" stop-color="#E0F7FA" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#80DEEA" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Soft Drop Shadow -->
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#013A63" flood-opacity="0.38"/>
+    </filter>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="16" y="16" width="208" height="208" rx="48" ry="48"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer Ambient Shadow -->
+  <rect x="16" y="20" width="208" height="208" rx="48" ry="48" fill="#014F86" opacity="0.22" filter="url(#softGlow)"/>
+
+  <!-- Main Squircle Body -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="16" y="16" width="208" height="208" rx="48" ry="48" fill="url(#aeroBg)"/>
+    <rect x="16" y="16" width="208" height="208" rx="48" ry="48" fill="url(#innerGlow)"/>
+
+    <!-- Aurora / Water Wave Ribbon -->
+    <path d="M 10 156 Q 75 128 135 154 T 235 142 L 235 230 L 10 230 Z" fill="url(#auroraWave)"/>
+    <path d="M 10 172 Q 90 148 155 170 T 235 162 L 235 230 L 10 230 Z" fill="#FFFFFF" opacity="0.14"/>
+
+    <!-- Subtle Floating Water Bubbles -->
+    <circle cx="56" cy="158" r="7" fill="#FFFFFF" opacity="0.22" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="44" cy="142" r="3.5" fill="#FFFFFF" opacity="0.32"/>
+    <circle cx="188" cy="148" r="9" fill="#FFFFFF" opacity="0.18" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1"/>
+    <circle cx="172" cy="172" r="4.5" fill="#FFFFFF" opacity="0.28"/>
+
+    <!-- Classic KDE-inspired Gear Ring (subtle background) -->
+    <g transform="translate(126, 124)" opacity="0.22" fill="#FFFFFF">
+      <circle cx="0" cy="0" r="54" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-dasharray="14 14.3"/>
+      <circle cx="0" cy="0" r="38" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+    </g>
+
+    <!-- Stylized "K" Emblem -->
+    <g filter="url(#dropShadow)" fill="url(#pearlWhite)">
+      <!-- Vertical Stem -->
+      <rect x="66" y="64" width="24" height="112" rx="8"/>
+      <!-- Upper Diagonal Arm -->
+      <path d="M 94 114 L 144 66 C 149 61 157 62 162 67 L 166 71 C 171 76 170 84 165 89 L 114 134 Z"/>
+      <!-- Lower Diagonal Leg -->
+      <path d="M 102 108 L 166 154 C 172 158 173 166 169 172 L 165 176 C 160 181 152 181 146 176 L 90 128 Z"/>
+    </g>
+
+    <!-- "35" Pill Badge in Corner -->
+    <g transform="translate(148, 158)" filter="url(#dropShadow)">
+      <rect x="0" y="0" width="48" height="26" rx="13" fill="#01579B" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="1.5"/>
+      <text x="24" y="18" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="800" font-size="14" fill="#FFFFFF" letter-spacing="0.5">3.5</text>
+    </g>
+
+    <!-- Top Diagonal Glossy Glass Reflection -->
+    <path d="M 16 16 L 224 16 L 224 102 C 168 122 72 128 16 94 Z" fill="url(#glassShine)"/>
+
+    <!-- Aero Sparkles / Lens Flares -->
+    <g fill="#FFFFFF" filter="url(#softGlow)">
+      <path d="M 184 54 Q 186 64 196 66 Q 186 68 184 78 Q 182 68 172 66 Q 182 64 184 54 Z" opacity="0.92"/>
+      <path d="M 54 50 Q 55 56 61 57 Q 55 58 54 64 Q 53 58 47 57 Q 53 56 54 50 Z" opacity="0.75"/>
+    </g>
+  </g>
+
+  <!-- Crisp Outer Glass Rim -->
+  <rect x="16.5" y="16.5" width="207" height="207" rx="47.5" ry="47.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+  <rect x="15.5" y="15.5" width="209" height="209" rx="48.5" ry="48.5" fill="none" stroke="#01579B" stroke-opacity="0.35" stroke-width="1"/>
+</svg>
