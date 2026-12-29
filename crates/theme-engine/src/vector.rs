@@ -196,10 +196,10 @@ impl IconCache {
 
         let reference_dir = root.join("reference");
         if let Some(crystal_obj) = parsed.get("crystal_svg").and_then(|v| v.as_object()) {
-            cache.index_icon_group(crystal_obj, &reference_dir);
+            cache.index_icon_group(crystal_obj, root, &reference_dir);
         }
         if let Some(icons_obj) = parsed.get("icons").and_then(|v| v.as_object()) {
-            cache.index_icon_group(icons_obj, &reference_dir);
+            cache.index_icon_group(icons_obj, root, &reference_dir);
         }
 
         Ok(cache)
@@ -208,6 +208,7 @@ impl IconCache {
     fn index_icon_group(
         &mut self,
         group: &serde_json::Map<String, serde_json::Value>,
+        root: &Path,
         reference_dir: &Path,
     ) {
         for (key, value) in group {
@@ -218,7 +219,12 @@ impl IconCache {
                 if let Some(sc_list) = paths_obj.get("sc").and_then(|v| v.as_array())
                     && let Some(rel_path) = sc_list.first().and_then(|v| v.as_str())
                 {
-                    let full_path = reference_dir.join(rel_path);
+                    let vendored_path = root.join(rel_path);
+                    let full_path = if vendored_path.exists() {
+                        vendored_path
+                    } else {
+                        reference_dir.join(rel_path)
+                    };
                     if full_path.exists() {
                         self.manifest_paths.insert(key.clone(), full_path.clone());
                         if let Some(icon_id) = obj.get("icon_id").and_then(|v| v.as_str()) {
@@ -227,7 +233,7 @@ impl IconCache {
                     }
                 }
             } else {
-                self.index_icon_group(obj, reference_dir);
+                self.index_icon_group(obj, root, reference_dir);
             }
         }
     }

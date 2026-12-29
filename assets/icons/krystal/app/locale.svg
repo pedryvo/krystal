@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
+"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<svg
+   width="32.000000mm"
+   height="32.000000mm"
+   viewBox="0 0.292 127 104"
+   overflow="visible"
+   enable-background="new 0 0.292 127 104"
+   xml:space="preserve"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:xml="http://www.w3.org/XML/1998/namespace"
+   xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   id="svg15517"
+   sodipodi:version="0.32"
+   inkscape:version="0.40"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://web.resource.org/cc/"
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   sodipodi:docname="crsc-app-locale.svgz"
+   sodipodi:docbase="/home/jr/devel/kdebase/pics/crystalsvg"><defs
+   id="defs15687" />
+<metadata
+   id="metadata15686">
+  <rdf:RDF
+     id="RDF15688">
+    <cc:Work
+       rdf:about=""
+       id="Work15689">
+      <dc:format
+         id="format15690">image/svg+xml</dc:format>
+      <dc:type
+         id="type15692"
+         rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+    </cc:Work>
+  </rdf:RDF>
+</metadata>
+<sodipodi:namedview
+   id="base"
+   pagecolor="#ffffff"
+   bordercolor="#666666"
+   borderopacity="1.0"
+   inkscape:pageopacity="0.0"
+   inkscape:pageshadow="2"
+   inkscape:zoom="4.1671875"
+   inkscape:cx="45.354330"
+   inkscape:cy="45.354330"
+   inkscape:window-width="640"
+   inkscape:window-height="536"
+   inkscape:window-x="0"
+   inkscape:window-y="0"
+   inkscape:current-layer="svg15517" />
+
+	<g
+   id="Layer_1_2_">
+		<path
+   d="M104.427 80.724 L88.68 88.897 L91.103 94.575 L107.823 85.948 z"
+   style="fill-rule:evenodd;clip-rule:evenodd;fill:rgb(255,255,255)"
+   id="path15521" />
+
+		<g
+   id="g550_2_">
+			<g
+   id="g551_2_">
+				<g
+   id="g552_2_">
+					<radialGradient
+   id="path568_3_"
+   cx="-227.502"
+   cy="-99.6768"
+   r="44.1288"
+   fx="-227.502"
+   fy="-99.6768"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+						<stop
+   offset="0"
+   style="stop-color:rgb(255,255,255)"
+   id="stop15531" />
+
+						<stop
+   offset="0.1204"
+   style="stop-color:rgb(231,231,231)"
+   id="stop15533" />
+
+						<stop
+   offset="0.3746"
+   style="stop-color:rgb(170,170,170)"
+   id="stop15535" />
+
+						<stop
+   offset="0.7382"
+   style="stop-color:rgb(74,74,74)"
+   id="stop15537" />
+
+						<stop
+   offset="1"
+   style="stop-color:rgb(0,0,0)"
+   id="stop15539" />
+
+						<a:midPointStop
+   offset="0"
+   style="stop-color:#FFFFFF"
+   id="midPointStop15541" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#FFFFFF"
+   id="midPointStop15543" />
+
+						<a:midPointStop
+   offset="0.1204"
+   style="stop-color:#E7E7E7"
+   id="midPointStop15545" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#E7E7E7"
+   id="midPointStop15547" />
+
+						<a:midPointStop
+   offset="0.3746"
+   style="stop-color:#AAAAAA"
+   id="midPointStop15549" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#AAAAAA"
+   id="midPointStop15551" />
+
+						<a:midPointStop
+   offset="0.7382"
+   style="stop-color:#4A4A4A"
+   id="midPointStop15553" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#4A4A4A"
+   id="midPointStop15555" />
+
+						<a:midPointStop
+   offset="1"
+   style="stop-color:#000000"
+   id="midPointStop15557" />
+
+					</radialGradient>
+
+					<path
+   id="path568_2_"
+   d="M79.872 47.497 C105.853 32.964 120.164 45.888 125.062 52.022 L126.525 35.822 C126.525        35.822 112.891 15.537 81.176 30.049 C49.461 44.561 40.896 32.674 40.896        32.674 L38.47 51.487 C40.695 54.178 51.158 63.558 79.872 47.497 z"
+   style="fill:url(#path568_3_)" />
+
+					<path
+   d="M81.044 29.758 C49.994 43.966 41.241 32.604 41.156 32.486 L40.683 31.837 L38.137        51.584 L38.226 51.69 C40.806 54.813 51.448 63.763 80.029 47.776 C105.754        33.386 119.919 46.092 124.814 52.223 L125.311 52.845 L126.856 35.739 L126.793        35.646 C126.654 35.439 112.641 15.301 81.044 29.758 zM81.31 30.339 C111.526        16.514 125.324 34.7 126.198 35.912 C126.178 36.135 124.941 49.828        124.815 51.22 C119.406 44.785 105.063 33.039 79.716 47.217 C51.84 62.809        41.436 54.484 38.807 51.381 C38.843 51.104 40.956 34.712 41.123 33.419 C43.329        35.663 53.388 43.116 81.31 30.339 z"
+   id="path15562" />
+
+					<radialGradient
+   id="path576_3_"
+   cx="-227.498"
+   cy="-99.6694"
+   r="44.1303"
+   fx="-227.498"
+   fy="-99.6694"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+						<stop
+   offset="0"
+   style="stop-color:rgb(255,255,93)"
+   id="stop15566" />
+
+						<stop
+   offset="1"
+   style="stop-color:rgb(220,0,0)"
+   id="stop15568" />
+
+						<a:midPointStop
+   offset="0"
+   style="stop-color:#FFFF5D"
+   id="midPointStop15570" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#FFFF5D"
+   id="midPointStop15572" />
+
+						<a:midPointStop
+   offset="1"
+   style="stop-color:#DC0000"
+   id="midPointStop15574" />
+
+					</radialGradient>
+
+					<path
+   id="path576_2_"
+   d="M77.544 71.964 C102.653 57.918 117.142 68.855 122.95 75.439 L125.063 52.022 C120.165        45.887 105.854 32.963 79.873 47.497 C51.158 63.559 40.695 54.178 38.471        51.486 L35.453 74.893 L35.3 76.353 C38.054 79.426 49.035 87.909 77.544        71.964 z"
+   style="fill:url(#path576_3_)" />
+
+					<path
+   d="M79.716 47.217 C51.566 62.963 41.219 54.309 38.718 51.282 L38.249 50.713 L35.136        74.852 C35.135 74.86 34.967 76.459 34.967 76.459 L35.061 76.564 C37.796 79.616        48.951 88.322 77.7 72.241 C102.173 58.551 116.405 68.501 122.71 75.649        L123.202 76.207 L125.393 51.923 L125.313 51.822 C120.315 45.564 105.868        32.588 79.716 47.217 zM80.027 47.775 C105.622 33.459 119.767 45.96 124.731        52.125 C124.71 52.376 122.818 73.337 122.695 74.688 C116.035 67.451        101.647 58.114 77.385 71.684 C49.331 87.377 38.421 79.272 35.631 76.237 C35.657        75.995 35.769 74.926 35.769 74.926 C35.769 74.926 38.216 55.947 38.698        52.213 C41.942 55.662 52.879 62.962 80.027 47.775 z"
+   style="fill:rgb(121,0,0)"
+   id="path15579" />
+
+					<radialGradient
+   id="path584_3_"
+   cx="-227.496"
+   cy="-99.959"
+   r="44.1172"
+   fx="-227.496"
+   fy="-99.959"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+						<stop
+   offset="0"
+   style="stop-color:rgb(255,255,106)"
+   id="stop15583" />
+
+						<stop
+   offset="1"
+   style="stop-color:rgb(255,159,0)"
+   id="stop15585" />
+
+						<a:midPointStop
+   offset="0"
+   style="stop-color:#FFFF6A"
+   id="midPointStop15587" />
+
+						<a:midPointStop
+   offset="0.5"
+   style="stop-color:#FFFF6A"
+   id="midPointStop15589" />
+
+						<a:midPointStop
+   offset="1"
+   style="stop-color:#FF9F00"
+   id="midPointStop15591" />
+
+					</radialGradient>
+
+					<path
+   id="path584_2_"
+   d="M33.356 98.526 C37.308 101.234 53.757 110.381 81.177 97.836 C112.892 83.324 120.876        97.836 120.876 97.836 L122.949 75.44 C117.14 68.856 102.652 57.919 77.542        71.965 C49.035 87.909 38.054 79.427 35.298 76.353 L32.932 98.227 C33.053        98.315 33.194 98.415 33.356 98.526 z"
+   style="fill:url(#path584_3_)" />
+
+					<path
+   d="M77.387 71.684 C49.054 87.534 38.192 79.101 35.537 76.138 L35.059 75.604 L32.594        98.377 L33.174 98.788 C37.559 101.793 53.991 110.626 81.31 98.124 C112.342        83.925 120.518 97.846 120.597 97.987 L121.099 98.893 L123.281 75.33 L123.189        75.225 C116.757 67.935 102.252 57.775 77.387 71.684 zM77.7 72.242 C102.059        58.616 116.269 68.409 122.618 75.55 C122.594 75.818 120.782 95.393        120.637 96.955 C118.412 94.187 108.449 85.002 81.044 97.544 C54.032 109.905        37.852 101.219 33.536 98.263 C33.536 98.263 33.393 98.161 33.271 98.074        C33.31 97.719 35.41 78.309 35.545 77.059 C38.943 80.415 50.341 87.545        77.7 72.242 zM33.177 98.791 L33.176 98.79 z"
+   style="fill:rgb(255,149,0)"
+   id="path15596" />
+
+				</g>
+
+				<linearGradient
+   id="path592_3_"
+   gradientUnits="userSpaceOnUse"
+   x1="-203.053"
+   y1="-231.079"
+   x2="-222.24"
+   y2="-114.038"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)">
+					<stop
+   offset="4.5977%"
+   style="stop-color:rgb(255,255,255)"
+   id="stop15601" />
+
+					<stop
+   offset="100%"
+   style="stop-opacity:0;stop-color:rgb(255,255,255)"
+   id="stop15603" />
+
+				</linearGradient>
+
+				<path
+   id="path592_2_"
+   a:adobe-blending-mode="screen"
+   d="M105.457 27.003 C99.47 26.168 91.956 26.836 82.811 30.586 L80.631 47.477 L76.62 78.599       C76.619 78.607 76.44 80.31 76.408 80.62 L74.365 99.496 C76.362 98.778       78.423 97.95 80.56 96.971 C87.315 93.88 92.933 92.189 97.586 91.413 L99.634       72.486 C99.662 72.215 99.82 70.722 99.821 70.715 L103.339 43.434 z"
+   style="fill:url(#path592_3_)" />
+
+			</g>
+
+			<path
+   id="path593_2_"
+   d="M93.632 80.4 L94.136 81.31 L99.25 24.67 C93.991 25.097 87.937 26.605 81.044 29.758      C49.994 43.966 41.241 32.604 41.156 32.486 L40.683 31.837 L38.249 50.714      L35.136 74.853 C35.135 74.86 34.996 76.18 34.972 76.419 L33.872 86.578 C39.829      85.855 46.665 84.05 54.344 80.536 C85.376 66.336 93.552 80.257 93.632 80.4      z"
+   style="opacity:0.2" />
+
+			<g
+   id="g594_2_">
+				<radialGradient
+   id="path601_3_"
+   cx="-260.979"
+   cy="-112.963"
+   r="56.6669"
+   fx="-260.979"
+   fy="-112.963"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+					<stop
+   offset="0"
+   style="stop-color:rgb(66,255,0)"
+   id="stop15615" />
+
+					<stop
+   offset="1"
+   style="stop-color:rgb(0,114,0)"
+   id="stop15617" />
+
+					<a:midPointStop
+   offset="0"
+   style="stop-color:#42FF00"
+   id="midPointStop15619" />
+
+					<a:midPointStop
+   offset="0.5"
+   style="stop-color:#42FF00"
+   id="midPointStop15621" />
+
+					<a:midPointStop
+   offset="1"
+   style="stop-color:#007200"
+   id="midPointStop15623" />
+
+				</radialGradient>
+
+				<path
+   id="path601_2_"
+   d="M49.095 5.499 C17.379 20.01 8.814 8.124 8.814 8.124 L0.34 73.849 C0.34 73.849 17.38       88.362 49.095 73.849 C80.808 59.338 88.794 73.849 88.794 73.849 L94.443       11.272 C94.443 11.272 80.808 -9.012 49.095 5.499 z"
+   style="fill:url(#path601_3_)" />
+
+				<path
+   d="M48.961 5.208 C17.912 19.416 9.158 8.053 9.073 7.937 L8.6 7.288 L0 73.981 L0.133       74.093 C0.305 74.239 17.693 88.572 49.228 74.14 C80.26 59.941 88.436 73.862       88.516 74.003 L89.021 74.914 L94.774 11.187 L94.71 11.094 C94.571 10.889       80.557 -9.249 48.961 5.208 zM49.228 5.79 C79.443 -8.035 93.244 10.151 94.116       11.364 C94.095 11.596 88.703 71.312 88.553 72.968 C86.327 70.198 76.362       61.022 48.962 73.559 C19.225 87.167 2.296 74.966 0.681 73.711 C0.726 73.358       8.864 10.242 9.041 8.868 C11.246 11.112 21.305 18.566 49.228 5.79 z"
+   style="fill:rgb(0,116,0)"
+   id="path15628" />
+
+				<radialGradient
+   id="path609_3_"
+   cx="-260.979"
+   cy="-112.685"
+   r="56.6672"
+   fx="-260.979"
+   fy="-112.685"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+					<stop
+   offset="0"
+   style="stop-color:rgb(255,255,121)"
+   id="stop15632" />
+
+					<stop
+   offset="1"
+   style="stop-color:rgb(255,222,0)"
+   id="stop15634" />
+
+				</radialGradient>
+
+				<path
+   id="path609_2_"
+   d="M48.805 13.983 L8.691 44.49 L45.414 66.524 L86.092 36.016 z"
+   style="fill:url(#path609_3_)" />
+
+				<path
+   d="M48.61 13.729 L8.123 44.522 L45.435 66.909 L86.668 35.985 L48.782 13.598 zM48.827       14.367 C49.189 14.581 84.713 35.573 85.516 36.047 C84.766 36.608 45.731 65.885       45.394 66.139 C45.033 65.921 10.048 44.931 9.26 44.458 C9.996 43.901       48.491 14.623 48.827 14.367 z"
+   style="fill:rgb(255,131,0)"
+   id="path15639" />
+
+				<radialGradient
+   id="path617_3_"
+   cx="-260.918"
+   cy="-112.684"
+   r="56.5989"
+   fx="-260.918"
+   fy="-112.684"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+					<stop
+   offset="0"
+   style="stop-color:rgb(162,212,255)"
+   id="stop15643" />
+
+					<stop
+   offset="1"
+   style="stop-color:rgb(0,0,159)"
+   id="stop15645" />
+
+				</radialGradient>
+
+				<path
+   id="path617_2_"
+   d="M32.023 54.014 C37.239 57.44 45.3 58.032 53.143 54.974 C61.511 51.711 67.254 45.222       68.294 38.753 C64.885 37.162 61.086 36.269 57.077 36.269 C45.501 36.27       35.659 43.679 32.023 54.014 z"
+   style="fill:url(#path617_3_)" />
+
+				<path
+   d="M31.723 53.907 L31.64 54.143 L31.849 54.28 C37.352 57.896 45.557 58.276 53.261 55.272       C61.494 52.063 67.52 45.599 68.613 38.805 L68.651 38.566 L68.431 38.464       C64.859 36.796 61.039 35.949 57.079 35.949 C45.691 35.95 35.5 43.167 31.723       53.907 zM57.078 36.589 C60.856 36.589 64.499 37.39 67.919 38.947 C66.756       45.432 60.955 51.586 53.027 54.677 C45.612 57.566 37.756 57.243 32.425       53.867 C36.185 43.525 46.052 36.589 57.078 36.589 z"
+   style="fill:rgb(0,86,169)"
+   id="path15650" />
+
+				<radialGradient
+   id="path625_3_"
+   cx="-260.919"
+   cy="-112.684"
+   r="56.5999"
+   fx="-260.919"
+   fy="-112.684"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)"
+   gradientUnits="userSpaceOnUse">
+					<stop
+   offset="0"
+   style="stop-color:rgb(162,212,255)"
+   id="stop15654" />
+
+					<stop
+   offset="1"
+   style="stop-color:rgb(0,0,159)"
+   id="stop15656" />
+
+					<a:midPointStop
+   offset="0"
+   style="stop-color:#A2D4FF"
+   id="midPointStop15658" />
+
+					<a:midPointStop
+   offset="0.5"
+   style="stop-color:#A2D4FF"
+   id="midPointStop15660" />
+
+					<a:midPointStop
+   offset="1"
+   style="stop-color:#00009F"
+   id="midPointStop15662" />
+
+				</radialGradient>
+
+				<path
+   id="path625_2_"
+   d="M57.078 31.474 C60.93 31.474 64.615 32.17 68.025 33.442 C67.921 33.07 67.805 32.7       67.662 32.337 C64.49 24.197 52.844 21.135 41.652 25.5 C30.46 29.863 23.959       39.998 27.132 48.138 C27.443 48.933 27.837 49.679 28.299 50.377 C33.119       39.254 44.188 31.474 57.078 31.474 z"
+   style="fill:url(#path625_3_)" />
+
+				<path
+   d="M41.536 25.201 C30.196 29.62 23.602 39.962 26.834 48.253 C27.145 49.05 27.548 49.823       28.033 50.552 L28.359 51.042 L28.593 50.501 C33.518 39.137 44.7 31.793       57.078 31.793 C60.802 31.793 64.446 32.448 67.912 33.74 L68.534 33.972 L67.961       32.218 C66.707 29.001 64.143 26.466 60.549 24.888 C55.183 22.534 48.075       22.65 41.536 25.201 zM27.43 48.021 C26.901 46.665 26.649 45.25 26.649       43.817 C26.649 36.828 32.632 29.358 41.767 25.796 C48.151 23.307 55.078 23.186       60.291 25.475 C63.727 26.983 66.171 29.395 67.363 32.452 C67.363 32.452       67.445 32.7 67.525 32.945 C64.169 31.771 60.661 31.154 57.077 31.154 C44.66       31.154 33.44 38.403 28.285 49.661 C27.969 49.127 27.652 48.59 27.43 48.021       z"
+   style="fill:rgb(0,86,169)"
+   id="path15667" />
+
+				<path
+   id="path627_2_"
+   d="M32.023 54.014 C35.659 43.679 45.501 36.27 57.078 36.27 C61.087 36.27 64.886 37.163       68.295 38.754 C68.584 36.958 68.504 35.165 68.024 33.441 C64.616 32.17       60.929 31.473 57.079 31.473 C44.188 31.473 33.119 39.254 28.3 50.375 C29.256       51.809 30.523 53.028 32.023 54.014 z"
+   style="fill:rgb(255,255,255)" />
+
+				<path
+   d="M28.006 50.248 L27.937 50.408 L28.033 50.553 C28.995 51.997 30.28 53.252 31.847 54.281       L32.188 54.506 L32.324 54.121 C36.013 43.636 45.96 36.591 57.077 36.591       C60.943 36.591 64.671 37.417 68.159 39.046 L68.543 39.225 L68.61 38.807       C68.911 36.933 68.817 35.099 68.331 33.358 L68.288 33.201 L68.136 33.144       C64.598 31.825 60.878 31.156 57.077 31.156 C44.444 31.154 33.033 38.649 28.006       50.248 zM57.078 31.793 C60.744 31.793 64.331 32.435 67.75 33.688 C68.005       34.659 68.144 35.658 68.144 36.68 C68.144 37.213 68.083 37.753 68.013       38.295 C64.559 36.751 60.887 35.949 57.078 35.949 C45.839 35.949 35.779 42.985       31.886 53.495 C30.594 52.593 29.508 51.537 28.676 50.329 C33.64 39.065       44.763 31.793 57.078 31.793 z"
+   style="fill:rgb(135,135,135)"
+   id="path15671" />
+
+				<linearGradient
+   id="path635_3_"
+   gradientUnits="userSpaceOnUse"
+   x1="-232.472"
+   y1="-255.38"
+   x2="-251.659"
+   y2="-138.34"
+   gradientTransform="matrix(1 0 0 1 308.371 199.852)">
+					<stop
+   offset="10.9195%"
+   style="stop-color:rgb(255,255,255)"
+   id="stop15675" />
+
+					<stop
+   offset="100%"
+   style="stop-opacity:0;stop-color:rgb(255,255,255)"
+   id="stop15677" />
+
+				</linearGradient>
+
+				<path
+   id="path635_2_"
+   a:adobe-blending-mode="screen"
+   d="M76.038 2.702 C70.051 1.867 62.537 2.535 53.391 6.285 L51.213 23.175 L47.2 54.296       C47.2 54.305 47.021 56.008 46.988 56.318 L44.946 75.194 C46.943 74.475 49.003       73.648 51.141 72.669 C57.897 69.578 63.515 67.886 68.168 67.111 L70.216       48.184 C70.244 47.913 70.402 46.42 70.402 46.413 L73.92 19.133 z"
+   style="fill:url(#path635_3_)" />
+
+			</g>
+
+		</g>
+
+	</g>
+
+</svg>

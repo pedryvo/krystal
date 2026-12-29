@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.0//EN"
+	"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<svg xmlns:x="http://ns.adobe.com/Extensibility/1.0/"
+	xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/" xmlns:graph=""
+	xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+	xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/" width="117"
+	height="125" viewBox="-0.468 0.332 117 125" overflow="visible"
+	enable-background="new -0.468 0.332 117 125" xml:space="preserve">
+	<g id="Layer_1_2_">
+		<g style="opacity:0.1">
+			<path
+				d="M116.689 125.332 L91.398 125.332 L81.342 120.845 L34.696 120.845 L25.203 125.332
+					L0 125.332 L44.656 105.5 L69.843 105.5 zM73.78 117.467 L57.353 110.133 L41.838
+					117.467 z"/>
+		</g>
+		<g>
+			<g>
+				<path
+					d="M116.689 125.332 L91.398 125.332 L81.342 96.972 L34.696 96.972 L25.203 125.332 L0
+						125.332 L44.656 0 L69.843 0 zM73.78 75.627 L57.354 29.275 L41.839 75.627
+						z"/>
+			</g>
+			<g>
+				<linearGradient id="XMLID_1_" gradientUnits="userSpaceOnUse" x1="55.9014"
+					y1="-15.126" x2="57.4014" y2="69.8737">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(0,0,0)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path
+					d="M5.882 123.335 L48.601 2.724 L65.052 2.724 L110.808 123.335 L93.919 123.335 L81.079
+						86.859 L33.889 86.859 L21.646 123.335 zM38.041 73.972 L76.383 73.972 L64.533
+						40.358 C61.017 30.191 57.469 20.593 56.959 19.769 C56.959 19.769 52.294
+						32.746 50.466 38.42 z"
+					 style="fill:url(#XMLID_1_)"/>
+			</g>
+		</g>
+	</g>
+</svg>

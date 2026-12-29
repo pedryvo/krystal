@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!-- Generator: Adobe Illustrator 9.0, SVG Export Plug-In  -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20000303 Stylable//EN"   "http://www.w3.org/TR/2000/03/WD-SVG-20000303/DTD/svg-20000303-stylable.dtd" [
+	<!ENTITY st0 "fill:url(#aigrd1);stroke:none;">
+	<!ENTITY st1 "fill-rule:nonzero;clip-rule:nonzero;stroke:#FFFFFF;stroke-width:0;stroke-miterlimit:4;">
+	<!ENTITY st2 "opacity:0.2;stroke:none;">
+	<!ENTITY st3 "fill:url(#aigrd6);stroke:none;">
+	<!ENTITY st4 "fill:url(#aigrd3);stroke:none;">
+	<!ENTITY st5 "fill:url(#aigrd10);stroke:none;">
+	<!ENTITY st6 "fill:url(#aigrd8);stroke:none;">
+	<!ENTITY st7 "fill:#FFFFFF;stroke:none;">
+	<!ENTITY st8 "fill:url(#aigrd5);stroke:none;">
+	<!ENTITY st9 "opacity:0.29;stroke:none;">
+	<!ENTITY st10 "fill:url(#aigrd2);stroke:none;">
+	<!ENTITY st11 "fill:none;stroke:none;">
+	<!ENTITY st12 "fill:url(#aigrd7);stroke:none;">
+	<!ENTITY st13 "fill:url(#aigrd4);stroke:none;">
+	<!ENTITY st14 "opacity:0.45;stroke:none;">
+]>
+<svg  width="144pt" height="144pt" viewBox="0 0 144 144" xml:space="preserve">
+	<g id="Layer_x0020_1" style="&st1;">
+		<path style="&st11;" d="M144,144H0V0h144v144z"/>
+		<path style="&st2;" d="M67.407,139.917L2.626,123.592l-0.102-3.71l53.932-29.681l10.951,49.716z"/>
+		<linearGradient id="aigrd1" gradientUnits="userSpaceOnUse" x1="202.8823" y1="73.3809" x2="302.7177" y2="73.3809">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#8C8CA4"/>
+		</linearGradient>
+		<path style="&st0;" d="M102.167,11.635c-0.452-0.135-0.708-0.214-1.094-0.327c-0.974,0.453-68.984,32.306-70.063,32.812c-0.289,0.833-1.326,3.833-1.588,4.587c0.407,0.989,34.876,84.919,35.367,86.116c0.601,0.201,1.273,0.426,1.881,0.63
+			c1.112-0.677,64.08-38.892,64.912-39.394c0.272-0.723,1.672-4.416,1.977-5.223c-0.403-1.015-30.888-77.931-31.392-79.202z"/>
+		<path style="&st7;" d="M102.167,11.635c-0.452-0.135-3.208-1.214-3.594-1.327C97.599,10.761,29.588,42.614,28.51,43.12c-0.289,0.833-1.326,3.833-1.588,4.587c0.407,0.989,34.876,84.919,35.367,86.116c0.601,0.201,3.773,1.426,4.381,1.63
+			c1.112-0.677,64.04-38.487,64.871-38.989c0.272-0.723,1.713-4.821,2.017-5.627c-0.403-1.015-30.888-77.931-31.392-79.202z"/>
+		<linearGradient id="aigrd2" gradientUnits="userSpaceOnUse" x1="32.4609" y1="49.1743" x2="139.4588" y2="100.1732">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#8C8CA4"/>
+		</linearGradient>
+		<path style="&st10;" d="M102.667,12.135c-0.452-0.135-0.708-0.214-1.094-0.327c-0.974,0.453-68.984,32.306-70.063,32.812c-0.289,0.833-1.326,3.833-1.588,4.587c0.407,0.989,34.876,84.919,35.367,86.116c0.601,0.201,1.273,0.426,1.881,0.63
+			c2.613-1.589,64.233-38.985,64.912-39.394c0.272-0.723,1.672-4.416,1.977-5.223c-0.403-1.015-30.888-77.931-31.392-79.202z"/>
+		<linearGradient id="aigrd3" gradientUnits="userSpaceOnUse" x1="189.6499" y1="-140.8823" x2="293.3484" y2="-44.3851" gradientTransform="matrix(0.989 -0.1476 0.1476 0.989 -155.6979 191.2689)">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#4B4B73"/>
+		</linearGradient>
+		<path style="&st4;" d="M31.272,49.001c0.153-0.441,1.079-3.507,1.25-4c0.477-0.226,54.408-25.65,68.087-32.068l-2.073-0.623L31.272,44.126l-1.85,4.582l34.456,83.9l1.805,0.608c-6.511-15.878-34.229-83.771-34.411-84.214z"/>
+		<linearGradient id="aigrd4" gradientUnits="userSpaceOnUse" x1="244.5581" y1="-89.585" x2="294.2076" y2="-41.7471" gradientTransform="matrix(0.989 -0.1476 0.1476 0.989 -155.6979 191.2689)">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#8C8CA4"/>
+		</linearGradient>
+		<path style="&st13;" d="M80.217,72.354C107,49.863,102.259,16.061,104.086,13.842l32.868,76.074l-3.454,8.349l-66.792,38.764c0,0-15.083-40.661,13.509-64.675z"/>
+		<linearGradient id="aigrd5" gradientUnits="userSpaceOnUse" x1="97.3423" y1="103.3252" x2="116.5413" y2="136.9234">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#8C8CA4"/>
+		</linearGradient>
+		<path style="&st8;" d="M107.934,62.75L60.995,88.232l16.991,40.329l46.271-26.984L107.934,62.75z"/>
+		<path style="&st9;" d="M109.135,60.622c0.79,0.283,1.426,0.883,1.753,1.656l16.131,38.13c0.588,1.39,0.052,3-1.251,3.76l-46.271,26.984c-0.745,0.435-1.642,0.528-2.461,0.254c-0.818-0.273-1.48-0.886-1.815-1.681L58.23,89.397c-0.605-1.436-0.01-3.095,1.368-3.82
+			l47.131-24.785c0.743-0.391,1.616-0.452,2.406-0.17z M107.934,62.75L60.995,88.232l16.991,40.329l45.87-27.519L107.934,62.75z"/>
+		<linearGradient id="aigrd6" gradientUnits="userSpaceOnUse" x1="-43.0918" y1="16.3403" x2="136.9094" y2="97.3407">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#000000"/>
+		</linearGradient>
+		<path style="&st3;" d="M99.695,6.469l2.02,0.736l1.641,0.611c1.062,0.395,2.112,1.292,2.529,2.345l31.391,79.199c0.358,0.904,0.354,1.974,0.025,2.889l-2.017,5.627c-0.312,0.869-0.883,1.537-1.674,2.012L68.75,138.871c-1.042,0.626-2.213,0.798-3.353,0.375
+			l-2.306-0.855l-2.068-0.772c-1.044-0.39-2.01-1.244-2.434-2.275L23.224,49.231c-0.37-0.902-0.399-1.915-0.08-2.835l1.588-4.587c0.354-1.021,1.101-1.851,2.08-2.309L96.885,6.682c0.964-0.451,1.811-0.577,2.811-0.213z M102.167,11.635
+			c-0.452-0.135-3.208-1.214-3.594-1.327C97.599,10.761,29.588,42.614,28.51,43.12c-0.289,0.833-1.326,3.833-1.588,4.587c0.407,0.989,34.876,84.919,35.367,86.116c0.601,0.201,3.773,1.426,4.381,1.63c1.112-0.677,64.04-38.487,64.871-38.989
+			c0.272-0.723,1.713-4.821,2.017-5.627c-0.403-1.015-30.888-77.931-31.392-79.202z"/>
+		<path style="&st14;" d="M64.897,125.417l1.917,4.667l4.583-2.667l-1.833-4.833l-4.667,2.833z"/>
+		<linearGradient id="aigrd7" gradientUnits="userSpaceOnUse" x1="197.0386" y1="-138.7495" x2="305.7654" y2="-85.2406" gradientTransform="matrix(0.989 -0.1476 0.1476 0.989 -155.6979 191.2689)">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#000000"/>
+		</linearGradient>
+		<path style="&st12;" d="M39.797,40.191c-0.064,0.73-0.311,1.115-0.011,1.758l9.37,22.159c1.001,2.126,3.775,2.621,6.193,1.102l39.923-19.747c2.419-1.524,3.569-4.487,2.567-6.619l-8.942-21.967l-49.1,23.315z"/>
+		<linearGradient id="aigrd8" gradientUnits="userSpaceOnUse" x1="69.71" y1="33.7358" x2="280.342" y2="244.3679">
+			<stop  offset="0" style="stop-color:#FFFFFF"/>
+			<stop  offset="1" style="stop-color:#8C8CA4"/>
+		</linearGradient>
+		<path style="&st6;" d="M93.235,44.441l-27.16,13.583c-2.515,1.421-4.59,1.089-5.629-1.004l-7.51-18.159c-0.442-0.948-0.415-2.158,0.235-3.116l34.601-16.493l7.797,19.17c0.91,1.938-0.138,4.632-2.334,6.02z M74.897,29.626l7.342,17.506l9.401-4.7l-6.993-17.181
+			l-9.75,4.375z"/>
+		<path style="&st6;" d="M93.235,44.441l-27.16,13.583c-2.515,1.421-4.59,1.089-5.629-1.004l-7.51-18.159c-0.442-0.948-0.415-2.158,0.235-3.116l34.601-16.493l7.797,19.17c0.91,1.938-0.138,4.632-2.334,6.02z M74.897,29.626l7.342,17.506l9.401-4.7l-6.993-17.181
+			l-9.75,4.375z"/>
+		<linearGradient id="aigrd10" gradientUnits="userSpaceOnUse" x1="100.3032" y1="112.4346" x2="104.8725" y2="120.4308">
+			<stop  offset="0" style="stop-color:#9AB1FF"/>
+			<stop  offset="1" style="stop-color:#626AA4"/>
+		</linearGradient>
+		<path style="&st5;" d="M120.397,92.417l-45.962,27.331l3.551,8.813l45.87-27.519l-3.458-8.625z"/>
+	</g>
+</svg>

@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
+"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<svg
+   width="32.000000mm"
+   height="32.000000mm"
+   viewBox="0.199 0.244 121 120"
+   overflow="visible"
+   enable-background="new 0.199 0.244 121 120"
+   xml:space="preserve"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:xml="http://www.w3.org/XML/1998/namespace"
+   xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   id="svg13858"
+   sodipodi:version="0.32"
+   inkscape:version="0.40"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://web.resource.org/cc/"
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   sodipodi:docname="crsc-app-access.svgz"
+   sodipodi:docbase="/home/jr/tmp/icons/access"><defs
+   id="defs13914">
+  <radialGradient
+     inkscape:collect="always"
+     xlink:href="#XMLID_1_"
+     id="radialGradient13920"
+     gradientUnits="userSpaceOnUse"
+     cx="76.9092"
+     cy="102.536"
+     fx="76.9092"
+     fy="102.536"
+     r="97.4842" />
+  <linearGradient
+     inkscape:collect="always"
+     xlink:href="#XMLID_2_"
+     id="linearGradient13921"
+     gradientUnits="userSpaceOnUse"
+     x1="60.3491"
+     y1="-5.2622"
+     x2="60.3491"
+     y2="104.842" />
+  <linearGradient
+     inkscape:collect="always"
+     xlink:href="#XMLID_3_"
+     id="linearGradient13922"
+     gradientUnits="userSpaceOnUse"
+     x1="60.3491"
+     y1="-20.1548"
+     x2="60.3491"
+     y2="80.8736" />
+</defs>
+<metadata
+   id="metadata13913">
+  <rdf:RDF
+     id="RDF13915">
+    <cc:Work
+       rdf:about=""
+       id="Work13916">
+      <dc:format
+         id="format13917">image/svg+xml</dc:format>
+      <dc:type
+         id="type13919"
+         rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+    </cc:Work>
+  </rdf:RDF>
+</metadata>
+<sodipodi:namedview
+   id="base"
+   pagecolor="#ffffff"
+   bordercolor="#666666"
+   borderopacity="1.0"
+   inkscape:pageopacity="0.0"
+   inkscape:pageshadow="2"
+   inkscape:zoom="4.1671875"
+   inkscape:cx="47.459734"
+   inkscape:cy="45.354330"
+   inkscape:window-width="640"
+   inkscape:window-height="536"
+   inkscape:window-x="376"
+   inkscape:window-y="155"
+   inkscape:current-layer="svg13858" />
+
+	<g
+   id="Layer_1_2_"
+   transform="translate(0.679047,0.226349)">
+		<radialGradient
+   id="XMLID_1_"
+   cx="76.909203"
+   cy="102.53600"
+   r="97.484200"
+   fx="76.909203"
+   fy="102.53600"
+   gradientUnits="userSpaceOnUse">
+			<stop
+   offset="0"
+   style="stop-color:rgb(0,0,0)"
+   id="stop13864" />
+
+			<stop
+   offset="1"
+   style="stop-color:rgb(13,45,125)"
+   id="stop13866" />
+
+			<a:midPointStop
+   offset="0"
+   style="stop-color:#000000"
+   id="midPointStop13868" />
+
+			<a:midPointStop
+   offset="0.5"
+   style="stop-color:#000000"
+   id="midPointStop13870" />
+
+			<a:midPointStop
+   offset="1"
+   style="stop-color:#0D2D7D"
+   id="midPointStop13872" />
+
+		</radialGradient>
+
+		<path
+   d="M 9.2570000,0.0000000 C 4.1530000,0.0000000 0.0000000,4.2280000 0.0000000,9.4240000 L 0.0000000,111.32100 C 0.0000000,116.51600 4.1530000,120.74400 9.2570000,120.74400 L 111.44300,120.74400 C 116.54700,120.74400 120.70000,116.51600 120.70000,111.32100 L 120.70000,9.4240000 C 120.70000,4.2280000 116.54700,0.0000000 111.44300,0.0000000 L 9.2570000,0.0000000 z M 3.6250000,111.32100 L 3.6250000,9.4240000 C 3.6250000,6.2260000 6.1520000,3.6240000 9.2570000,3.6240000 L 111.44300,3.6240000 C 114.54800,3.6240000 117.07600,6.2260000 117.07600,9.4240000 L 117.07600,111.32100 C 117.07600,114.51800 114.54900,117.12000 111.44300,117.12000 L 9.2570000,117.12000 C 6.1510000,117.12000 3.6250000,114.51900 3.6250000,111.32100 z "
+   style="fill:url(#radialGradient13920)"
+   id="path13875" />
+
+		<linearGradient
+   id="XMLID_2_"
+   gradientUnits="userSpaceOnUse"
+   x1="60.349098"
+   y1="-5.2621999"
+   x2="60.349098"
+   y2="104.84200">
+			<stop
+   offset="0"
+   style="stop-color:rgb(157,192,255)"
+   id="stop13879" />
+
+			<stop
+   offset="0.0138"
+   style="stop-color:rgb(152,189,255)"
+   id="stop13881" />
+
+			<stop
+   offset="0.1929"
+   style="stop-color:rgb(98,159,255)"
+   id="stop13883" />
+
+			<stop
+   offset="0.3474"
+   style="stop-color:rgb(58,137,255)"
+   id="stop13885" />
+
+			<stop
+   offset="0.4699"
+   style="stop-color:rgb(34,124,255)"
+   id="stop13887" />
+
+			<stop
+   offset="0.5449"
+   style="stop-color:rgb(25,119,255)"
+   id="stop13889" />
+
+			<stop
+   offset="1"
+   style="stop-color:rgb(53,61,207)"
+   id="stop13891" />
+
+		</linearGradient>
+
+		<path
+   d="M 9.2570000,1.8120000 L 111.44300,1.8120000 C 115.50400,1.8120000 118.88700,5.1940000 118.88700,9.4240000 L 118.88700,111.32100 C 118.88700,115.54900 115.50300,118.93100 111.44300,118.93100 L 9.2570000,118.93100 C 5.1960000,118.93100 1.8130000,115.54800 1.8130000,111.32100 L 1.8130000,9.4240000 C 1.8130000,5.1940000 5.1960000,1.8120000 9.2570000,1.8120000 z "
+   style="fill:url(#linearGradient13921);fill-rule:evenodd"
+   id="path13894" />
+
+		<path
+   d="M 101.24600,82.998000 L 86.013000,90.904000 L 88.357000,96.396000 L 104.53100,88.050000 L 101.24600,82.998000 z "
+   style="fill:#ffffff;fill-rule:evenodd"
+   id="path13896" />
+
+		<path
+   d="M 93.278000,93.320000 L 76.169000,59.713000 L 75.934000,59.783000 L 75.934000,59.713000 L 43.312000,59.713000 L 42.329000,54.662000 L 68.670000,54.662000 L 68.670000,49.393000 L 41.303000,49.393000 L 38.397000,34.452000 C 38.410000,34.452000 38.423000,34.454000 38.436000,34.454000 C 43.594000,34.454000 48.046000,30.060000 48.046000,24.790000 C 48.046000,19.296000 43.594000,15.123000 38.436000,15.123000 C 33.282000,15.123000 28.828000,19.296000 28.828000,24.790000 C 28.828000,27.203000 29.769000,29.430000 31.278000,31.136000 L 31.169000,31.158000 L 34.700000,49.288000 C 24.473000,54.020000 17.343000,64.422000 17.343000,76.408000 C 17.343000,92.883000 30.940000,106.28100 47.812000,106.28100 C 64.690000,106.28100 78.282000,92.883000 78.282000,76.408000 C 78.282000,76.294000 78.275000,76.184000 78.275000,76.070000 L 88.124000,96.179000 L 93.278000,93.320000 z M 47.810000,101.66600 C 33.515000,101.66600 22.030000,90.243000 22.030000,76.408000 C 22.030000,66.735000 27.529000,58.317000 35.617000,53.997000 L 37.969000,66.081000 L 38.436000,65.982000 L 38.436000,66.522000 L 71.670000,66.522000 C 72.945000,69.493000 73.592000,72.846000 73.592000,76.407000 C 73.591000,90.243000 62.109000,101.66600 47.810000,101.66600 z "
+   style="fill:#ffffff;fill-rule:evenodd"
+   id="path13898" />
+
+		<path
+   d="M 19.688000,5.0840000 C 12.618000,5.0840000 6.8670000,10.868000 6.8670000,17.979000 L 6.8670000,103.42500 C 6.8670000,110.53500 12.618000,116.31900 19.688000,116.31900 L 103.12300,116.31900 C 110.19200,116.31900 115.94400,110.53600 115.94400,103.42500 L 115.94400,17.979000 C 115.94400,10.869000 110.19200,5.0840000 103.12300,5.0840000 L 19.688000,5.0840000 z M 10.477000,103.42500 L 10.477000,17.979000 C 10.477000,12.734000 14.608000,8.4700000 19.687000,8.4700000 L 103.12200,8.4700000 C 108.20100,8.4700000 112.33200,12.734000 112.33200,17.979000 L 112.33200,103.42500 C 112.33200,108.66800 108.20100,112.93500 103.12200,112.93500 L 19.688000,112.93500 C 14.608000,112.93500 10.477000,108.66800 10.477000,103.42500 z "
+   style="fill:#ffffff;fill-rule:evenodd"
+   id="path13900" />
+
+		<linearGradient
+   id="XMLID_3_"
+   gradientUnits="userSpaceOnUse"
+   x1="60.349098"
+   y1="-20.154800"
+   x2="60.349098"
+   y2="80.873596">
+			<stop
+   offset="0%"
+   style="stop-color:rgb(255,255,255)"
+   id="stop13904" />
+
+			<stop
+   offset="100%"
+   style="stop-opacity:0;stop-color:rgb(255,255,255)"
+   id="stop13906" />
+
+		</linearGradient>
+
+		<path
+   a:adobe-blending-mode="screen"
+   d="M 107.85700,3.6040000 L 12.842000,3.6040000 C 8.0960000,3.6040000 4.2350000,7.5350000 4.2350000,12.367000 L 4.2350000,63.292000 C 18.008000,72.955000 37.193000,78.958000 58.425000,78.958000 C 81.715000,78.958000 102.54400,71.735000 116.46400,60.378000 L 116.46400,12.368000 C 116.46400,7.5350000 112.60400,3.6040000 107.85700,3.6040000 z "
+   style="fill:url(#linearGradient13922)"
+   id="path13909" />
+
+	</g>
+
+</svg>

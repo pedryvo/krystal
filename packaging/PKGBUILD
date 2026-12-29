@@ -99,6 +99,11 @@ package() {
   install -dm755 "${pkgdir}/usr/share/krystal/themes"
   install -Dm644 themes/*.toml "${pkgdir}/usr/share/krystal/themes/"
 
+  # Vendored SVG icon theme and manifest
+  install -dm755 "${pkgdir}/usr/share/krystal/assets/icons/krystal"
+  install -Dm644 assets/manifest.json "${pkgdir}/usr/share/krystal/assets/manifest.json"
+  cp -a assets/icons/krystal/. "${pkgdir}/usr/share/krystal/assets/icons/krystal/"
+
   # Built-in plugins (including dictation-superwhisper & volume-mixer plugins)
   install -dm755 "${pkgdir}/usr/share/krystal/plugins"
   cp -a plugins/. "${pkgdir}/usr/share/krystal/plugins/"

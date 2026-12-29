@@ -1,0 +1,233 @@
+<?xml version="1.0"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.0//EN"
+	"http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
+<svg xmlns:x="http://ns.adobe.com/Extensibility/1.0/"
+	xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/" xmlns:graph=""
+	xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+	xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/" width="124"
+	height="80" viewBox="0.381 0.323 124 80" overflow="visible"
+	enable-background="new 0.381 0.323 124 80" xml:space="preserve">
+	<g id="Layer_1_2_">
+		<g>
+			<linearGradient id="XMLID_1_" gradientUnits="userSpaceOnUse" x1="8.0757"
+				y1="121.612" x2="8.0757" y2="37.8794">
+				<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+				<stop offset="0.9944" style="stop-color:rgb(205,205,205)"/>
+			</linearGradient>
+			<path
+				d="M13.965 0.729 L2.187 0.729 C1.381 0.729 0.729 1.382 0.729 2.187 L0.729 9.285 C0.729
+					10.09 1.381 10.743 2.187 10.743 C2.187 10.743 5.303 10.743 7.024 10.743
+					C7.024 13.536 7.024 77.747 7.024 77.747 C7.024 78.552 7.676 79.205 8.482 79.205
+					L13.964 79.205 C14.768 79.205 15.422 78.552 15.422 77.747 L15.422 2.186
+					C15.422 1.381 14.769 0.729 13.965 0.729 z"
+				 style="fill:url(#XMLID_1_)"/>
+			<linearGradient id="XMLID_2_" gradientUnits="userSpaceOnUse" x1="33.0229"
+				y1="0.7446" x2="94.1601" y2="61.8818">
+				<stop offset="0" style="stop-color:rgb(116,255,0)"/>
+				<stop offset="1" style="stop-color:rgb(0,151,0)"/>
+			</linearGradient>
+			<path
+				d="M122.195 6.292 L22.353 6.292 C21.548 6.292 20.895 6.945 20.895 7.75 L20.895 72.24
+					C20.895 73.046 21.548 73.698 22.353 73.698 L70.943 73.698 C71.748 73.698 72.401
+					73.046 72.401 72.24 C72.401 72.24 72.401 67.023 72.401 65.002 C75.153
+					65.002 122.195 65.002 122.195 65.002 C123 65.002 123.653 64.35 123.653 63.544
+					L123.653 7.75 C123.653 6.946 123 6.292 122.195 6.292 z"
+				 style="fill:url(#XMLID_2_)"/>
+			<path
+				d="M22.353 5.563 C21.147 5.563 20.166 6.544 20.166 7.75 L20.166 72.24 C20.166 73.447
+					21.147 74.427 22.353 74.427 L70.943 74.427 C72.148 74.427 73.131 73.448 73.131
+					72.24 C73.131 72.24 73.131 66.91 73.131 65.731 C74.544 65.731 122.195
+					65.731 122.195 65.731 C123.4 65.731 124.382 64.751 124.382 63.543 L124.382
+					7.75 C124.382 6.544 123.401 5.563 122.195 5.563 zM21.624 72.24 L21.624 7.75
+					C21.624 7.349 21.951 7.021 22.353 7.021 L122.195 7.021 C122.596 7.021 122.924
+					7.349 122.924 7.75 L122.924 63.543 C122.924 63.946 122.597 64.272 122.195
+					64.272 L71.672 64.272 L71.672 72.239 C71.672 72.641 71.344 72.968 70.943
+					72.968 L22.353 72.968 C21.951 72.97 21.624 72.643 21.624 72.24 z"
+				 style="fill:rgb(0,93,0)"/>
+			<linearGradient id="XMLID_3_" gradientUnits="userSpaceOnUse" x1="8.0757"
+				y1="0.4175" x2="8.0757" y2="68.4528">
+				<stop offset="0%" style="stop-color:rgb(255,255,255)"/>
+				<stop offset="100%" style="stop-opacity:0;stop-color:rgb(255,255,255)"/>
+			</linearGradient>
+			<path a:adobe-blending-mode="screen"
+				d="M3.28 8.19 C4.59 8.19 7.024 8.19 7.024 8.19 C8.433 8.19 9.576 9.332 9.576 10.741
+					C9.576 10.741 9.576 39.073 9.576 41.19 C10.628 41.19 11.819 41.19 12.871 41.19
+					C12.871 39.097 12.871 5.372 12.871 3.279 C11.255 3.279 4.895 3.279 3.28
+					3.279 C3.28 4.56 3.28 6.911 3.28 8.19 z"
+				 style="fill:url(#XMLID_3_)"/>
+			<linearGradient id="XMLID_4_" gradientUnits="userSpaceOnUse" x1="8.0752"
+				y1="98.4609" x2="8.0752" y2="-32.7477">
+				<stop offset="0" style="stop-color:rgb(194,194,194)"/>
+				<stop offset="1" style="stop-color:rgb(69,69,69)"/>
+				<a:midPointStop offset="0" style="stop-color:#C2C2C2"/>
+				<a:midPointStop offset="0.5" style="stop-color:#C2C2C2"/>
+				<a:midPointStop offset="1" style="stop-color:#454545"/>
+			</linearGradient>
+			<path
+				d="M2.187 0 C0.981 0 0 0.98 0 2.186 L0 9.284 C0 10.49 0.981 11.471 2.187 11.471 C2.187
+					11.471 5.244 11.471 6.295 11.471 C6.295 12.897 6.295 77.746 6.295 77.746
+					C6.295 78.951 7.276 79.933 8.482 79.933 L13.964 79.933 C15.17 79.933 16.15
+					78.952 16.15 77.746 L16.15 2.186 C16.151 0.98 15.17 0 13.965 0 zM1.458 9.284
+					L1.458 2.186 C1.458 1.784 1.785 1.457 2.187 1.457 L13.965 1.457 C14.366
+					1.457 14.694 1.784 14.694 2.186 L14.694 77.746 C14.694 78.147 14.367 78.475
+					13.965 78.475 L8.482 78.475 C8.08 78.475 7.753 78.148 7.753 77.746 L7.753
+					10.013 L2.187 10.013 C1.785 10.013 1.458 9.686 1.458 9.284 z"
+				 style="fill:url(#XMLID_4_)"/>
+			<path
+				d="M70.472 10.624 L24.656 10.624 L24.656 61.874 C24.656 61.874 27.669 61.874 28.927
+					61.874 C28.927 63.956 28.927 68.864 28.927 68.864 L32.033 68.864 L32.033 58.77
+					C32.033 58.77 29.02 58.77 27.762 58.77 C27.762 55.957 27.762 16.542 27.762
+					13.73 C30.549 13.73 66.132 13.73 68.918 13.73 C68.918 16.26 68.918 29.648
+					68.918 29.648 L98.428 29.648 C98.428 29.648 98.428 16.634 98.428 14.118
+					C100.814 14.118 111.959 14.118 114.346 14.118 C114.346 16.928 114.346 55.96
+					114.346 58.769 C111.436 58.769 65.813 58.769 65.813 58.769 L65.813 68.864
+					L68.918 68.864 C68.918 68.864 68.918 63.956 68.918 61.874 C71.829 61.874 117.453
+					61.874 117.453 61.874 L117.453 11.012 L95.322 11.012 C95.322 11.012 95.322
+					24.026 95.322 26.543 C92.742 26.543 74.605 26.543 72.025 26.543 C72.025
+					24.013 72.025 10.624 72.025 10.624 z"
+				 style="opacity:0.75;fill:rgb(255,255,255)"/>
+			<path
+				d="M60.376 19.166 L31.256 19.166 L31.256 56.051 C31.256 56.051 33.586 56.051 34.362
+					56.051 C34.362 58.408 34.362 66.535 34.362 66.535 L37.468 66.535 L37.468 52.945
+					C37.468 52.945 35.138 52.945 34.362 52.945 C34.362 50.254 34.362 24.962
+					34.362 22.271 C36.963 22.271 56.222 22.271 58.823 22.271 C58.823 24.861 58.823
+					40.131 58.823 40.131 C58.823 40.131 105.606 40.131 108.522 40.131 C108.522
+					41.805 108.522 44.282 108.522 45.956 C105.589 45.956 54.164 45.956 54.164
+					45.956 L54.164 68.088 L57.27 68.088 C57.27 68.088 57.27 51.717 57.27 49.061
+					C60.202 49.061 111.627 49.061 111.627 49.061 L111.627 37.026 C111.627
+					37.026 64.845 37.026 61.93 37.026 C61.93 34.435 61.93 19.166 61.93 19.166
+					z"
+				 style="opacity:0.75;fill:rgb(255,255,255)"/>
+			<path
+				d="M51.447 27.708 L35.916 27.708 L35.916 44.014 C35.916 44.014 40.381 44.014 42.128
+					44.014 C42.128 46.75 42.128 67.699 42.128 67.699 L45.234 67.699 L45.234 40.909
+					C45.234 40.909 40.769 40.909 39.021 40.909 C39.021 38.814 39.021 32.91
+					39.021 30.815 C41.168 30.815 47.745 30.815 49.892 30.815 C49.892 33.672 49.892
+					67.312 49.892 67.312 L53 67.312 L53 27.708 z"
+				 style="opacity:0.75;fill:rgb(255,255,255)"/>
+			<g>
+				<linearGradient id="XMLID_5_" gradientUnits="userSpaceOnUse" x1="81.7788"
+					y1="17.5586" x2="108.18" y2="35.4185">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(140,140,140)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#8C8C8C"/>
+				</linearGradient>
+				<path
+					d="M105.804 24.376 L105.804 22.272 L88.333 22.272 L88.333 33.532 L90.438 33.532 L90.438
+						24.377 L105.804 24.377 z"
+					 style="fill:url(#XMLID_5_)"/>
+				<linearGradient id="XMLID_6_" gradientUnits="userSpaceOnUse" x1="81.6235"
+					y1="17.7935" x2="108.024" y2="35.6526">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(0,0,0)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path d="M105.804 24.376 L90.438 24.376 L90.438 33.531 L105.804 33.531 z"
+					 style="fill:url(#XMLID_6_)"/>
+			</g>
+			<g>
+				<linearGradient id="XMLID_7_" gradientUnits="userSpaceOnUse" x1="81.7788"
+					y1="35.0308" x2="108.18" y2="52.8907">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(140,140,140)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#8C8C8C"/>
+				</linearGradient>
+				<path
+					d="M105.804 41.848 L105.804 39.744 L88.333 39.744 L88.333 51.003 L90.438 51.003 L90.438
+						41.848 z"
+					 style="fill:url(#XMLID_7_)"/>
+				<linearGradient id="XMLID_8_" gradientUnits="userSpaceOnUse" x1="81.6245"
+					y1="35.2656" x2="108.024" y2="53.1238">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(0,0,0)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path d="M105.804 41.848 L90.438 41.848 L90.438 51.003 L105.804 51.003 z"
+					 style="fill:url(#XMLID_8_)"/>
+			</g>
+			<g>
+				<linearGradient id="XMLID_9_" gradientUnits="userSpaceOnUse" x1="43.7998"
+					y1="39.5449" x2="61.4207" y2="51.4649">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(140,140,140)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#8C8C8C"/>
+				</linearGradient>
+				<path
+					d="M60.304 43.4 L60.304 41.296 L49.117 41.296 L49.117 52.556 L51.222 52.556 L51.222
+						43.4 z"
+					 style="fill:url(#XMLID_9_)"/>
+				<linearGradient id="XMLID_10_" gradientUnits="userSpaceOnUse" x1="44.0747"
+					y1="40.0713" x2="62.78" y2="52.7249">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(0,0,0)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path d="M60.304 43.4 L51.221 43.4 L51.221 52.555 L60.304 52.555 z"
+					 style="fill:url(#XMLID_10_)"/>
+			</g>
+			<g>
+				<linearGradient id="XMLID_11_" gradientUnits="userSpaceOnUse" x1="57.002"
+					y1="6.9321" x2="74.6212" y2="18.851">
+					<stop offset="0" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="1" style="stop-color:rgb(140,140,140)"/>
+					<a:midPointStop offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop offset="1" style="stop-color:#8C8C8C"/>
+				</linearGradient>
+				<path
+					d="M73.505 10.787 L73.505 8.683 L62.319 8.683 L62.319 19.943 L64.423 19.943 L64.423
+						10.787 z"
+					 style="fill:url(#XMLID_11_)"/>
+				<linearGradient id="XMLID_12_" gradientUnits="userSpaceOnUse" x1="57.2744"
+					y1="7.4565" x2="75.9811" y2="20.1111">
+					<stop offset="5.74713%" style="stop-color:rgb(255,255,255)"/>
+					<stop offset="100%" style="stop-opacity:0;stop-color:rgb(255,255,255)"/>
+				</linearGradient>
+				<path d="M73.505 10.787 L64.422 10.787 L64.422 19.943 L73.505 19.943 z"
+					 style="fill:url(#XMLID_12_)"/>
+			</g>
+			<path d="M70.647 71.994 L22.327 71.994 L22.327 62.739 L70.647 62.739 z"
+				 style="fill:rgb(255,255,154)"/>
+			<path d="M31.935 71.994 L28.842 71.994 L28.842 62.739 L31.935 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M37.341 71.994 L34.249 71.994 L34.249 62.739 L37.341 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M45.105 71.994 L42.012 71.994 L42.012 62.739 L45.105 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M52.939 71.994 L49.846 71.994 L49.846 62.739 L52.939 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M57.306 71.994 L54.214 71.994 L54.214 62.739 L57.306 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M68.882 71.994 L65.79 71.994 L65.79 62.739 L68.882 62.739 z"
+				 style="fill:rgb(255,210,86)"/>
+			<path d="M31.063 52.556 L27.762 52.556 L27.762 42.073 L31.063 42.073 z"
+				 style="fill:rgb(255,73,0)"/>
+			<path d="M56.106 19.044 L38.634 19.044 L38.634 14.239 L56.106 14.239 z"
+				 style="fill:rgb(255,73,0)"/>
+			<path d="M79.401 57.992 L70.86 57.992 L70.86 49.84 L79.401 49.84 z"
+				 style="fill:rgb(63,114,255)"/>
+			<linearGradient id="XMLID_13_" gradientUnits="userSpaceOnUse" x1="72.2739"
+				y1="-0.251" x2="72.2739" y2="51.809">
+				<stop offset="0%" style="stop-color:rgb(255,255,255)"/>
+				<stop offset="100%" style="stop-opacity:0;stop-color:rgb(255,255,255)"/>
+			</linearGradient>
+			<path a:adobe-blending-mode="screen"
+				d="M118.314 8.696 L26.232 8.696 C25.12 8.696 24.215 9.6 24.215 10.713 L24.215 37.79
+					C35.463 41.096 48.354 42.975 62.056 42.975 C85.093 42.975 105.833 37.663 120.331
+					29.186 L120.331 10.712 C120.333 9.6 119.426 8.696 118.314 8.696 z"
+				 style="fill:url(#XMLID_13_)"/>
+		</g>
+	</g>
+</svg>

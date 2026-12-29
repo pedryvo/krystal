@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="iso-8859-1"?>
+<!-- Generator: Adobe Illustrator 10.0.3, SVG Export Plug-In . SVG Version: 3.0.0 Build 77)  -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.0//EN"    "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd" [
+	<!ENTITY ns_flows "http://ns.adobe.com/Flows/1.0/">
+	<!ENTITY ns_svg "http://www.w3.org/2000/svg">
+	<!ENTITY ns_xlink "http://www.w3.org/1999/xlink">
+]>
+<svg  xmlns="&ns_svg;" xmlns:xlink="&ns_xlink;" xmlns:a="http://ns.adobe.com/AdobeSVGViewerExtensions/3.0/"
+	 width="128" height="128" viewBox="0 0 128 128" overflow="visible" enable-background="new 0 0 128 128" xml:space="preserve">
+	<g id="Layer_1">
+		<g>
+			<g>
+				<linearGradient id="XMLID_1_" gradientUnits="userSpaceOnUse" x1="97.6562" y1="75.416" x2="97.6562" y2="-28.3772">
+					<stop  offset="0" style="stop-color:#FFFFFF"/>
+					<stop  offset="1" style="stop-color:#000000"/>
+					<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path fill="url(#XMLID_1_)"  a:adobe-blending-mode="multiply" d="M126.007,63.998c0,24.271-12.694,43.941-28.351,43.941
+					c-15.66,0-28.35-19.67-28.35-43.941c0-24.273,12.689-43.938,28.35-43.938C113.312,20.061,126.007,39.725,126.007,63.998z"/>
+				<linearGradient id="XMLID_2_" gradientUnits="userSpaceOnUse" x1="97.6562" y1="49.1221" x2="97.6562" y2="91.3332">
+					<stop  offset="0" style="stop-color:#FFFFFF"/>
+					<stop  offset="1" style="stop-color:#E8E8E8"/>
+					<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="1" style="stop-color:#E8E8E8"/>
+				</linearGradient>
+				<path fill="url(#XMLID_2_)" d="M121.541,63.998c0,20.442-10.696,37.028-23.885,37.028c-13.194,0-23.886-16.586-23.886-37.028
+					c0-20.453,10.691-37.026,23.886-37.026C110.845,26.972,121.541,43.545,121.541,63.998z"/>
+				<g>
+					<path d="M91.717,45.438c-9.282,0-16.836,7.546-16.836,16.829c0,9.283,7.554,16.829,16.836,16.829
+						c9.281,0,16.831-7.546,16.831-16.829C108.548,52.985,100.998,45.438,91.717,45.438z M91.717,78.337
+						c-8.879,0-16.068-7.193-16.068-16.069c0-8.877,7.189-16.069,16.068-16.069c8.871,0,16.069,7.191,16.069,16.069
+						C107.786,71.144,100.588,78.337,91.717,78.337z"/>
+					<radialGradient id="XMLID_3_" cx="89.043" cy="75.332" r="27.8493" fx="89.043" fy="75.332" gradientUnits="userSpaceOnUse">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</radialGradient>
+					<path fill-rule="evenodd" clip-rule="evenodd" fill="url(#XMLID_3_)" d="M91.717,46.199c-8.879,0-16.068,7.191-16.068,16.069
+						c0,8.876,7.189,16.069,16.068,16.069c8.871,0,16.069-7.193,16.069-16.069C107.786,53.39,100.588,46.199,91.717,46.199z
+						 M91.717,77.566c-8.439,0-15.306-6.865-15.306-15.299c0-8.434,6.866-15.305,15.306-15.305c8.436,0,15.301,6.871,15.301,15.305
+						C107.018,70.701,100.152,77.566,91.717,77.566z"/>
+					
+						<radialGradient id="XMLID_4_" cx="91.4395" cy="79.0781" r="32.0482" fx="91.4395" fy="79.0781" gradientUnits="userSpaceOnUse">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="0.7528" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.7528" style="stop-color:#000000"/>
+					</radialGradient>
+					<path fill-rule="evenodd" clip-rule="evenodd" fill="url(#XMLID_4_)" d="M91.717,77.566c-8.439,0-15.306-6.865-15.306-15.299
+						c0-8.434,6.866-15.305,15.306-15.305c8.436,0,15.301,6.871,15.301,15.305C107.018,70.701,100.152,77.566,91.717,77.566z"/>
+					<linearGradient id="XMLID_5_" gradientUnits="userSpaceOnUse" x1="90.9531" y1="47.437" x2="90.9531" y2="63.6655">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</linearGradient>
+					<path fill="url(#XMLID_5_)"  a:adobe-blending-mode="screen" d="M91.512,62.783c6.076-4.569,11.79-6.119,14.297-6.608
+						c-2.416-5.535-7.856-9.392-14.19-9.392c-8.571,0-15.521,7.073-15.521,15.786c0,1.372,0.176,2.702,0.499,3.972
+						C79.108,67.015,85.255,67.49,91.512,62.783z"/>
+					<linearGradient id="XMLID_6_" gradientUnits="userSpaceOnUse" x1="91.6445" y1="81.1992" x2="91.6445" y2="66.2148">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</linearGradient>
+					<path opacity="0.8" fill="url(#XMLID_6_)"  a:adobe-blending-mode="screen" d="M91.645,73.282
+						c-7.356,0-13.478-4.396-14.034-11.269c-0.031,0.342-0.05,0.682-0.05,1.031c0,7.344,6.362,13.328,14.084,13.328
+						c7.778,0,14.085-5.984,14.085-13.328c0-0.349-0.02-0.689-0.045-1.031C105.127,68.886,99.055,73.282,91.645,73.282z"/>
+				</g>
+			</g>
+			<g>
+				<linearGradient id="XMLID_7_" gradientUnits="userSpaceOnUse" x1="30.3433" y1="75.416" x2="30.3433" y2="-28.3772">
+					<stop  offset="0" style="stop-color:#FFFFFF"/>
+					<stop  offset="1" style="stop-color:#000000"/>
+					<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="1" style="stop-color:#000000"/>
+				</linearGradient>
+				<path fill="url(#XMLID_7_)"  a:adobe-blending-mode="multiply" d="M58.694,63.998c0,24.271-12.694,43.941-28.351,43.941
+					c-15.66,0-28.35-19.67-28.35-43.941c0-24.273,12.69-43.938,28.35-43.938C46,20.061,58.694,39.725,58.694,63.998z"/>
+				<linearGradient id="XMLID_8_" gradientUnits="userSpaceOnUse" x1="30.3423" y1="49.1221" x2="30.3423" y2="91.3332">
+					<stop  offset="0" style="stop-color:#FFFFFF"/>
+					<stop  offset="1" style="stop-color:#E8E8E8"/>
+					<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+					<a:midPointStop  offset="1" style="stop-color:#E8E8E8"/>
+				</linearGradient>
+				<path fill="url(#XMLID_8_)" d="M54.228,63.998c0,20.442-10.695,37.028-23.884,37.028c-13.194,0-23.886-16.586-23.886-37.028
+					c0-20.453,10.692-37.026,23.886-37.026C43.532,26.972,54.228,43.545,54.228,63.998z"/>
+				<g>
+					<path d="M36.087,45.438c-9.282,0-16.835,7.546-16.835,16.829c0,9.283,7.553,16.829,16.835,16.829
+						c9.282,0,16.831-7.546,16.831-16.829C52.918,52.985,45.369,45.438,36.087,45.438z M36.087,78.337
+						c-8.879,0-16.068-7.193-16.068-16.069c0-8.877,7.189-16.069,16.068-16.069c8.872,0,16.069,7.191,16.069,16.069
+						C52.156,71.144,44.958,78.337,36.087,78.337z"/>
+					<radialGradient id="XMLID_9_" cx="33.4136" cy="75.332" r="27.8486" fx="33.4136" fy="75.332" gradientUnits="userSpaceOnUse">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</radialGradient>
+					<path fill-rule="evenodd" clip-rule="evenodd" fill="url(#XMLID_9_)" d="M36.087,46.199c-8.879,0-16.068,7.191-16.068,16.069
+						c0,8.876,7.189,16.069,16.068,16.069c8.872,0,16.069-7.193,16.069-16.069C52.156,53.39,44.958,46.199,36.087,46.199z
+						 M36.087,77.566c-8.439,0-15.305-6.865-15.305-15.299c0-8.434,6.866-15.305,15.305-15.305c8.436,0,15.301,6.871,15.301,15.305
+						C51.388,70.701,44.523,77.566,36.087,77.566z"/>
+					
+						<radialGradient id="XMLID_10_" cx="35.8096" cy="79.0781" r="32.0482" fx="35.8096" fy="79.0781" gradientUnits="userSpaceOnUse">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="0.7528" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.7528" style="stop-color:#000000"/>
+					</radialGradient>
+					<path fill-rule="evenodd" clip-rule="evenodd" fill="url(#XMLID_10_)" d="M36.087,77.566c-8.439,0-15.305-6.865-15.305-15.299
+						c0-8.434,6.866-15.305,15.305-15.305c8.436,0,15.301,6.871,15.301,15.305C51.388,70.701,44.523,77.566,36.087,77.566z"/>
+					<linearGradient id="XMLID_11_" gradientUnits="userSpaceOnUse" x1="35.3237" y1="47.437" x2="35.3237" y2="63.6655">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</linearGradient>
+					<path fill="url(#XMLID_11_)"  a:adobe-blending-mode="screen" d="M35.882,62.783c6.076-4.569,11.79-6.119,14.297-6.608
+						c-2.416-5.535-7.857-9.392-14.191-9.392c-8.571,0-15.52,7.073-15.52,15.786c0,1.372,0.176,2.702,0.499,3.972
+						C23.479,67.015,29.625,67.49,35.882,62.783z"/>
+					<linearGradient id="XMLID_12_" gradientUnits="userSpaceOnUse" x1="36.0156" y1="81.1992" x2="36.0156" y2="66.2148">
+						<stop  offset="0" style="stop-color:#FFFFFF"/>
+						<stop  offset="1" style="stop-color:#000000"/>
+						<a:midPointStop  offset="0" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="0.5" style="stop-color:#FFFFFF"/>
+						<a:midPointStop  offset="1" style="stop-color:#000000"/>
+					</linearGradient>
+					<path opacity="0.8" fill="url(#XMLID_12_)"  a:adobe-blending-mode="screen" d="M36.015,73.282
+						c-7.356,0-13.478-4.396-14.035-11.269c-0.031,0.342-0.049,0.682-0.049,1.031c0,7.344,6.362,13.328,14.084,13.328
+						c7.778,0,14.085-5.984,14.085-13.328c0-0.349-0.02-0.689-0.045-1.031C49.498,68.886,43.425,73.282,36.015,73.282z"/>
+				</g>
+			</g>
+		</g>
+		<path fill="none" d="M128,128H0V0h128V128z"/>
+	</g>
+</svg>
