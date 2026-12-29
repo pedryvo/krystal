@@ -1,0 +1,5 @@
+//! `kde35-rs` Wayland compositor library crate.
+
+pub mod backend_winit;
+pub mod ipc;
+pub mod state;
