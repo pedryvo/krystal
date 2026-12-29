@@ -130,6 +130,7 @@ pub struct LiveCompositorRuntime {
     applied_theme_revision: u64,
     switcher_buffer: Option<MemoryRenderBuffer>,
     lock_buffer: Option<MemoryRenderBuffer>,
+    wallpaper_buffer: Option<(u32, u32, String, MemoryRenderBuffer)>,
     last_vitral_blur_schedule: Option<VitralBlurFrameSchedule>,
 }
 
@@ -174,6 +175,7 @@ impl LiveCompositorRuntime {
             applied_theme_revision: 1,
             switcher_buffer: None,
             lock_buffer: None,
+            wallpaper_buffer: None,
             last_vitral_blur_schedule: None,
         })
     }
@@ -1019,6 +1021,48 @@ impl LiveCompositorRuntime {
                 elements.push(LiveRenderElements::Memory(elem));
             }
         } else {
+            // Render cached procedural Krystal wallpaper behind all windows & panels.
+            let phys_w = self.output_size.w.max(1) as u32;
+            let phys_h = self.output_size.h.max(1) as u32;
+            let theme_id = state.theme.id.clone();
+            let needs_wallpaper = !matches!(
+                &self.wallpaper_buffer,
+                Some((w, h, id, _)) if *w == phys_w && *h == phys_h && id == &theme_id
+            );
+            if needs_wallpaper
+                && let Ok(pixmap) = theme_engine::WallpaperGenerator::rasterize_wallpaper(
+                    &state.theme,
+                    phys_w,
+                    phys_h,
+                )
+            {
+                let buf = MemoryRenderBuffer::from_slice(
+                    pixmap.data(),
+                    smithay::backend::allocator::Fourcc::Abgr8888,
+                    (phys_w as i32, phys_h as i32),
+                    1,
+                    Transform::Normal,
+                    None,
+                );
+                self.wallpaper_buffer = Some((phys_w, phys_h, theme_id, buf));
+            }
+            if let Some((_, _, _, ref wp_buf)) = self.wallpaper_buffer
+                && let Ok(wp_elem) = MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    Point::from((0.0, 0.0)),
+                    wp_buf,
+                    None,
+                    None,
+                    Some(Size::from((
+                        ((phys_w as f64) / scale_f).round().max(1.0) as i32,
+                        ((phys_h as f64) / scale_f).round().max(1.0) as i32,
+                    ))),
+                    Kind::Unspecified,
+                )
+            {
+                elements.push(LiveRenderElements::Memory(wp_elem));
+            }
+
             let ssd_infos = self.prepare_ssd_for_windows(state)?;
             for info in ssd_infos {
                 if let Ok(frame_elem) = MemoryRenderBufferRenderElement::from_buffer(

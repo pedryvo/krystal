@@ -1233,8 +1233,32 @@ impl CursorThemeManager {
                 ((size / 2) as i32, (size / 2) as i32)
             }
             _ => {
-                draw_classic_kde_arrow_cursor(&mut rgba, size);
-                (1, 1)
+                let preset_id =
+                    std::env::var("XCURSOR_THEME").unwrap_or_else(|_| "krystal-aero".to_string());
+                let preset = theme_engine::CursorPreset::from_id(&preset_id);
+                let sprite = theme_engine::render_cursor_sprite(
+                    preset,
+                    self.base_logical_size,
+                    scale.as_f32() as f64,
+                );
+                let buffer = MemoryRenderBuffer::from_slice(
+                    &sprite.pixels,
+                    Fourcc::Abgr8888,
+                    (sprite.width as i32, sprite.height as i32),
+                    1,
+                    Transform::Normal,
+                    None,
+                );
+                return CursorBuffer {
+                    shape,
+                    width: sprite.width,
+                    height: sprite.height,
+                    hotspot_x: sprite.hotspot_x as i32,
+                    hotspot_y: sprite.hotspot_y as i32,
+                    scale_120: scale.to_wp_fractional(),
+                    rgba: sprite.pixels,
+                    buffer,
+                };
             }
         };
 
@@ -1294,65 +1318,6 @@ fn draw_thick_segment(
             }
         }
     }
-}
-
-fn draw_classic_kde_arrow_cursor(buf: &mut [u8], size: u32) {
-    let s = size as f32;
-    let tip = (1.0, 1.0);
-    let left_bottom = (1.0, s * 0.78);
-    let notch_left = (s * 0.25, s * 0.58);
-    let tail_bottom = (s * 0.42, s * 0.88);
-    let tail_right = (s * 0.54, s * 0.82);
-    let notch_right = (s * 0.38, s * 0.53);
-    let right_wing = (s * 0.64, s * 0.52);
-
-    let poly = [
-        tip,
-        left_bottom,
-        notch_left,
-        tail_bottom,
-        tail_right,
-        notch_right,
-        right_wing,
-    ];
-
-    for y in 0..size as i32 {
-        for x in 0..size as i32 {
-            if point_in_polygon(x as f32 + 0.5, y as f32 + 0.5, &poly) {
-                for dy in -1..=1 {
-                    for dx in -1..=1 {
-                        let nx = x + dx;
-                        let ny = y + dy;
-                        if nx >= 0
-                            && ny >= 0
-                            && (nx as u32) < size
-                            && (ny as u32) < size
-                            && !point_in_polygon(nx as f32 + 0.5, ny as f32 + 0.5, &poly)
-                        {
-                            put_pixel_outlined(buf, size, nx, ny, CURSOR_OUTLINE);
-                        }
-                    }
-                }
-                put_pixel_outlined(buf, size, x, y, CURSOR_FILL);
-            }
-        }
-    }
-}
-
-fn point_in_polygon(px: f32, py: f32, poly: &[(f32, f32)]) -> bool {
-    let mut inside = false;
-    let mut j = poly.len() - 1;
-    for i in 0..poly.len() {
-        let (xi, yi) = poly[i];
-        let (xj, yj) = poly[j];
-        let intersects =
-            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-6) + xi);
-        if intersects {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
 }
 
 fn draw_ibeam_cursor(buf: &mut [u8], size: u32) {
