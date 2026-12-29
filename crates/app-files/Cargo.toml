@@ -7,3 +7,9 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+walkdir = { workspace = true }
+notify = { workspace = true }
+trash = { workspace = true }
+tokio = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
