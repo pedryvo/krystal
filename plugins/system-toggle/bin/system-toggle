@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""system-toggle: KRunner provider plugin for Wi-Fi, Bluetooth, brightness, night-light, and theme-switch."""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+PLUGIN_ID = "org.kde35.system-toggle"
+
+ACTIONS: list[dict[str, Any]] = [
+    {
+        "id": "wifi:toggle",
+        "category": "wifi",
+        "title": "Toggle Wi-Fi",
+        "subtitle": "Enable or disable wireless networking (nmcli radio wifi)",
+        "icon": "network-wireless",
+        "keywords": ["wifi", "wi-fi", "wireless", "network"],
+        "command": ["nmcli", "radio", "wifi"],
+    },
+    {
+        "id": "bluetooth:toggle",
+        "category": "bluetooth",
+        "title": "Toggle Bluetooth",
+        "subtitle": "Power Bluetooth adapter on or off (bluetoothctl)",
+        "icon": "preferences-system-bluetooth",
+        "keywords": ["bluetooth", "bt", "wireless"],
+        "command": ["bluetoothctl", "power"],
+    },
+    {
+        "id": "brightness:up",
+        "category": "brightness",
+        "title": "Brightness +10%",
+        "subtitle": "Increase display backlight brightness",
+        "icon": "display-brightness-symbolic",
+        "keywords": ["brightness", "backlight", "screen", "dim", "bright"],
+        "command": ["brightnessctl", "set", "+10%"],
+    },
+    {
+        "id": "brightness:down",
+        "category": "brightness",
+        "title": "Brightness -10%",
+        "subtitle": "Decrease display backlight brightness",
+        "icon": "display-brightness-symbolic",
+        "keywords": ["brightness", "backlight", "screen", "dim"],
+        "command": ["brightnessctl", "set", "10%-"],
+    },
+    {
+        "id": "night-light:toggle",
+        "category": "night_light",
+        "title": "Toggle Night Light",
+        "subtitle": "Toggle warm color temperature filter (gammastep / wlsunset)",
+        "icon": "night-light-symbolic",
+        "keywords": ["night", "night-light", "nightlight", "warm", "redshift", "blue"],
+        "command": ["busctl", "--user", "call", "org.kde35.Compositor", "/org/kde35/Compositor", "org.kde35.Compositor1", "ToggleNightLight"],
+    },
+    {
+        "id": "theme-switch:plastik",
+        "category": "theme_switch",
+        "title": "Switch Theme: Plastik (KDE 3.5)",
+        "subtitle": "Apply classic KDE 3.5 Plastik theme via theme-engine",
+        "icon": "preferences-desktop-theme",
+        "keywords": ["theme", "plastik", "kde", "style"],
+        "ipc": {"service": "theme-engine", "method": "theme.set", "params": {"theme_id": "plastik", "sync_external": True}},
+    },
+    {
+        "id": "theme-switch:liquid-glass",
+        "category": "theme_switch",
+        "title": "Switch Theme: Liquid Glass",
+        "subtitle": "Apply Liquid Glass theme via theme-engine",
+        "icon": "preferences-desktop-theme",
+        "keywords": ["theme", "liquid", "glass", "style"],
+        "ipc": {"service": "theme-engine", "method": "theme.set", "params": {"theme_id": "liquid-glass", "sync_external": True}},
+    },
+    {
+        "id": "theme-switch:aqua-fruit-2000",
+        "category": "theme_switch",
+        "title": "Switch Theme: Aqua Fruit 2000",
+        "subtitle": "Apply Aqua Fruit 2000 theme via theme-engine",
+        "icon": "preferences-desktop-theme",
+        "keywords": ["theme", "aqua", "fruit", "2000", "style"],
+        "ipc": {"service": "theme-engine", "method": "theme.set", "params": {"theme_id": "aqua-fruit-2000", "sync_external": True}},
+    },
+    {
+        "id": "theme-switch:frutiger-aero",
+        "category": "theme_switch",
+        "title": "Switch Theme: Frutiger Aero",
+        "subtitle": "Apply Frutiger Aero theme via theme-engine",
+        "icon": "preferences-desktop-theme",
+        "keywords": ["theme", "frutiger", "aero", "style"],
+        "ipc": {"service": "theme-engine", "method": "theme.set", "params": {"theme_id": "frutiger-aero", "sync_external": True}},
+    },
+]
+
+
+def query_actions(query: str) -> list[dict[str, Any]]:
+    q = query.strip().lower()
+    matches: list[dict[str, Any]] = []
+    for action in ACTIONS:
+        if not q or q in action["title"].lower() or q in action["subtitle"].lower() or any(q in kw for kw in action["keywords"]):
+            matches.append(
+                {
+                    "id": action["id"],
+                    "category": action["category"],
+                    "title": action["title"],
+                    "subtitle": action["subtitle"],
+                    "icon": action["icon"],
+                    "score": 0.95 if q else 0.7,
+                }
+            )
+    return matches
+
+
+def run_action(action_id: str, params: dict[str, Any]) -> dict[str, Any] | None:
+    for action in ACTIONS:
+        if action["id"] == action_id:
+            result: dict[str, Any] = {
+                "executed": True,
+                "action_id": action_id,
+                "category": action["category"],
+                "title": action["title"],
+                "dry_run": bool(params.get("dry_run", True)),
+            }
+            if "command" in action:
+                result["command"] = action["command"]
+            if "ipc" in action:
+                result["ipc"] = action["ipc"]
+            return result
+    return None
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method == "krunner.query":
+        query = str(params.get("query", ""))
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"matches": query_actions(query)}}
+
+    if method == "krunner.run":
+        action_id = str(params.get("action_id", "")).strip()
+        if not action_id:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: action_id is required"},
+            }
+        res = run_action(action_id, params)
+        if res is None:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32002, "message": f"Unknown system-toggle action: {action_id}"},
+            }
+        return {"jsonrpc": "2.0", "id": req_id, "result": res}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

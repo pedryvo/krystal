@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""auto-playlist-mood: Amarok panel plugin proposing mood-based playlist queries for ai-hub/app-amarok."""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+PLUGIN_ID = "org.kde35.auto-playlist-mood"
+
+MOOD_PROFILES: dict[str, dict[str, Any]] = {
+    "chill": {
+        "tags": ["ambient", "downtempo", "lo-fi", "chillout"],
+        "queries": ["ambient", "lo-fi", "downtempo", "acoustic"],
+        "bpm_range": [65, 95],
+    },
+    "focus": {
+        "tags": ["instrumental", "post-rock", "classical", "minimal"],
+        "queries": ["instrumental", "soundtrack", "piano", "minimal"],
+        "bpm_range": [75, 115],
+    },
+    "energetic": {
+        "tags": ["electronic", "synthwave", "rock", "upbeat"],
+        "queries": ["synthwave", "electronic", "indie rock", "dance"],
+        "bpm_range": [115, 145],
+    },
+    "melancholy": {
+        "tags": ["shoegaze", "acoustic", "indie", "ballad"],
+        "queries": ["shoegaze", "slowcore", "acoustic", "indie"],
+        "bpm_range": [60, 90],
+    },
+    "late-night": {
+        "tags": ["jazz", "trip-hop", "deep-house", "nocturne"],
+        "queries": ["jazz", "trip-hop", "nocturne", "lounge"],
+        "bpm_range": [70, 105],
+    },
+}
+
+
+def propose_mood_playlist(mood: str, max_tracks: int, replace_queue: bool) -> dict[str, Any]:
+    normalized = mood.strip().lower() or "chill"
+    profile = MOOD_PROFILES.get(
+        normalized,
+        {
+            "tags": [normalized],
+            "queries": [normalized],
+            "bpm_range": [80, 120],
+        },
+    )
+
+    return {
+        "mood": normalized,
+        "max_tracks": max_tracks,
+        "replace_queue": replace_queue,
+        "tags": profile["tags"],
+        "bpm_range": profile["bpm_range"],
+        "library_queries": [{"method": "amarok.library.search", "params": {"query": q, "limit": max_tracks}} for q in profile["queries"]],
+        "ai_hub_tool_call": {
+            "name": "app_amarok.playlist.queue_mood",
+            "arguments": {
+                "mood": normalized,
+                "max_tracks": max_tracks,
+                "replace_queue": replace_queue,
+            },
+        },
+    }
+
+
+def build_widget_node(selected_mood: str = "chill") -> dict[str, Any]:
+    return {
+        "type": "column",
+        "spacing": "normal",
+        "children": [
+            {
+                "type": "row",
+                "spacing": "compact",
+                "children": [
+                    {"type": "icon", "name": "media-playlist-shuffle", "size": "medium"},
+                    {"type": "label", "text": "Auto Playlist Mood", "muted": False, "monospace": False},
+                    {"type": "spacer", "flex": 1},
+                    {
+                        "type": "button",
+                        "id": f"mood:queue:{selected_mood}",
+                        "label": f"Queue {selected_mood.title()}",
+                        "enabled": True,
+                        "primary": True,
+                    },
+                ],
+            },
+            {
+                "type": "row",
+                "spacing": "compact",
+                "children": [
+                    {"type": "button", "id": "mood:select:chill", "label": "Chill", "enabled": True, "primary": False},
+                    {"type": "button", "id": "mood:select:focus", "label": "Focus", "enabled": True, "primary": False},
+                    {"type": "button", "id": "mood:select:energetic", "label": "Energetic", "enabled": True, "primary": False},
+                    {"type": "button", "id": "mood:select:late-night", "label": "Late Night", "enabled": True, "primary": False},
+                ],
+            },
+        ],
+    }
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method == "amarok.playlist.propose_mood":
+        mood = str(params.get("mood", "")).strip()
+        if not mood:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: mood is required"},
+            }
+        max_tracks = int(params.get("max_tracks", 20))
+        replace_queue = bool(params.get("replace_queue", False))
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": propose_mood_playlist(mood, max_tracks, replace_queue),
+        }
+
+    if method in {"amarok.panel.render", "render_widget"}:
+        mood = str(params.get("mood", "chill"))
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"widget": build_widget_node(mood)}}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

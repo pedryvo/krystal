@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.lyrics-story"
+name = "Lyrics & Track Story"
+version = "0.1.0"
+icon = "view-media-lyrics"
+description = "Returns lyrics and track trivia WidgetNode trees for the Amarok Context pane"
+
+[extension]
+slot = "amarok_panel"
+runtime = "process"
+entrypoint = "./bin/lyrics-story"
+
+[permissions]
+network = true
+filesystem = false
+ipc = true

@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.clipboard-history"
+name = "Clipboard History"
+version = "0.1.0"
+icon = "edit-paste"
+description = "Ring-buffer clipboard history with search filter for Kicker"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.py"
+
+[permissions]
+network = false
+filesystem = ["/tmp/kde35-clipboard-history"]
+ipc = true

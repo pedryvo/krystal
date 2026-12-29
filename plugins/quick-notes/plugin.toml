@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.quick-notes"
+name = "Quick Notes"
+version = "0.1.0"
+icon = "knotes"
+description = "Appends timestamped Markdown notes from KRunner using 'nota: ...'"
+
+[extension]
+slot = "krunner_provider"
+runtime = "process"
+entrypoint = "./bin/quick-notes"
+
+[permissions]
+network = false
+filesystem = ["~/.local/share/kde35"]
+ipc = false

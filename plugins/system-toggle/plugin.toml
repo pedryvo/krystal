@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.system-toggle"
+name = "System Toggles"
+version = "0.1.0"
+icon = "preferences-system"
+description = "Exposes Wi-Fi, Bluetooth, brightness, night-light, and theme-switch actions"
+
+[extension]
+slot = "krunner_provider"
+runtime = "process"
+entrypoint = "./bin/system-toggle"
+
+[permissions]
+network = false
+filesystem = false
+ipc = true

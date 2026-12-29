@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.media-mini-control"
+name = "Media Mini Control"
+version = "0.1.0"
+icon = "multimedia-player"
+description = "Compact MPRIS and Amarok playback controls for Kicker"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.py"
+
+[permissions]
+network = false
+filesystem = false
+ipc = true

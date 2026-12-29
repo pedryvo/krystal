@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""calc-convert: KRunner provider plugin for math & unit/currency conversions."""
+
+from __future__ import annotations
+
+import ast
+import json
+import math
+import operator
+import re
+import sys
+from typing import Any
+
+PLUGIN_ID = "org.kde35.calc-convert"
+
+_BIN_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+
+_UNARY_OPS = {
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+_SAFE_FUNCS = {
+    "abs": abs,
+    "round": round,
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "log": math.log10,
+    "ln": math.log,
+    "pow": pow,
+    "floor": math.floor,
+    "ceil": math.ceil,
+}
+
+_SAFE_CONSTS = {
+    "pi": math.pi,
+    "e": math.e,
+    "tau": math.tau,
+}
+
+# Base unit is meters (length), grams (mass), bytes (data), seconds (time)
+_UNIT_FACTORS: dict[str, tuple[str, float]] = {
+    "mm": ("length", 0.001),
+    "cm": ("length", 0.01),
+    "m": ("length", 1.0),
+    "km": ("length", 1000.0),
+    "in": ("length", 0.0254),
+    "ft": ("length", 0.3048),
+    "yd": ("length", 0.9144),
+    "mi": ("length", 1609.344),
+    "mg": ("mass", 0.001),
+    "g": ("mass", 1.0),
+    "kg": ("mass", 1000.0),
+    "oz": ("mass", 28.349523125),
+    "lb": ("mass", 453.59237),
+    "b": ("data", 1.0),
+    "kb": ("data", 1024.0),
+    "mb": ("data", 1024.0**2),
+    "gb": ("data", 1024.0**3),
+    "tb": ("data", 1024.0**4),
+    "s": ("time", 1.0),
+    "sec": ("time", 1.0),
+    "min": ("time", 60.0),
+    "h": ("time", 3600.0),
+    "hr": ("time", 3600.0),
+    "d": ("time", 86400.0),
+}
+
+# Offline reference rates relative to 1 USD
+_CURRENCY_USD_RATES: dict[str, float] = {
+    "usd": 1.0,
+    "brl": 5.75,
+    "eur": 0.92,
+    "gbp": 0.79,
+    "jpy": 154.0,
+    "cad": 1.39,
+    "aud": 1.53,
+    "chf": 0.88,
+}
+
+_CONV_RE = re.compile(
+    r"^\s*([-+]?\d+(?:[.,]\d+)?)\s*([a-zA-Z°]+)\s+(?:to|in|em|->)\s+([a-zA-Z°]+)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _eval_ast(node: ast.AST) -> float:
+    if isinstance(node, ast.Expression):
+        return _eval_ast(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return float(node.value)
+    if isinstance(node, ast.Name):
+        key = node.id.lower()
+        if key in _SAFE_CONSTS:
+            return _SAFE_CONSTS[key]
+        raise ValueError(f"Unknown symbol: {node.id}")
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
+        return _UNARY_OPS[type(node.op)](_eval_ast(node.operand))
+    if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+        left = _eval_ast(node.left)
+        right = _eval_ast(node.right)
+        return _BIN_OPS[type(node.op)](left, right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        fn_name = node.func.id.lower()
+        if fn_name in _SAFE_FUNCS and not node.keywords:
+            args = [_eval_ast(a) for a in node.args]
+            return float(_SAFE_FUNCS[fn_name](*args))
+    raise ValueError("Unsupported expression")
+
+
+def _format_num(value: float) -> str:
+    if math.isfinite(value) and abs(value - round(value)) < 1e-12:
+        return str(int(round(value)))
+    return f"{value:.6g}"
+
+
+def _convert_temp(val: float, src: str, dst: str) -> float | None:
+    s = src.lstrip("°").lower()
+    d = dst.lstrip("°").lower()
+    if s not in {"c", "f", "k"} or d not in {"c", "f", "k"}:
+        return None
+    if s == "c":
+        celsius = val
+    elif s == "f":
+        celsius = (val - 32.0) * 5.0 / 9.0
+    else:
+        celsius = val - 273.15
+
+    if d == "c":
+        return celsius
+    if d == "f":
+        return celsius * 9.0 / 5.0 + 32.0
+    return celsius + 273.15
+
+
+def evaluate_query(query: str) -> list[dict[str, Any]]:
+    q = query.strip()
+    if not q:
+        return []
+
+    m = _CONV_RE.match(q)
+    if m:
+        amount = float(m.group(1).replace(",", "."))
+        src = m.group(2).lower()
+        dst = m.group(3).lower()
+
+        temp_res = _convert_temp(amount, src, dst)
+        if temp_res is not None:
+            formatted = _format_num(temp_res)
+            return [
+                {
+                    "id": f"conv:{q}",
+                    "title": f"{formatted} {dst.upper()}",
+                    "subtitle": f"Temperature conversion: {_format_num(amount)} {src.upper()} -> {formatted} {dst.upper()}",
+                    "icon": "accessories-calculator",
+                    "score": 0.98,
+                    "copy_text": formatted,
+                }
+            ]
+
+        if src in _UNIT_FACTORS and dst in _UNIT_FACTORS:
+            src_cat, src_factor = _UNIT_FACTORS[src]
+            dst_cat, dst_factor = _UNIT_FACTORS[dst]
+            if src_cat == dst_cat:
+                res = amount * src_factor / dst_factor
+                formatted = _format_num(res)
+                return [
+                    {
+                        "id": f"conv:{q}",
+                        "title": f"{formatted} {dst}",
+                        "subtitle": f"Unit conversion ({src_cat}): {_format_num(amount)} {src} = {formatted} {dst}",
+                        "icon": "accessories-calculator",
+                        "score": 0.98,
+                        "copy_text": formatted,
+                    }
+                ]
+
+        if src in _CURRENCY_USD_RATES and dst in _CURRENCY_USD_RATES:
+            usd_val = amount / _CURRENCY_USD_RATES[src]
+            res = usd_val * _CURRENCY_USD_RATES[dst]
+            formatted = f"{res:.2f}"
+            return [
+                {
+                    "id": f"currency:{q}",
+                    "title": f"{formatted} {dst.upper()}",
+                    "subtitle": f"Offline reference rate: {_format_num(amount)} {src.upper()} -> {formatted} {dst.upper()}",
+                    "icon": "accessories-calculator",
+                    "score": 0.95,
+                    "copy_text": formatted,
+                }
+            ]
+
+    # Try math expression
+    expr = q.lstrip("=").strip().replace("^", "**")
+    if not expr:
+        return []
+    try:
+        tree = ast.parse(expr, mode="eval")
+        val = _eval_ast(tree)
+        formatted = _format_num(val)
+        return [
+            {
+                "id": f"math:{expr}",
+                "title": formatted,
+                "subtitle": f"= {expr}",
+                "icon": "accessories-calculator",
+                "score": 0.99,
+                "copy_text": formatted,
+            }
+        ]
+    except Exception:
+        return []
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method == "krunner.query":
+        query = str(params.get("query", ""))
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"matches": evaluate_query(query)}}
+
+    if method == "krunner.run":
+        query = str(params.get("query", ""))
+        matches = evaluate_query(query) if query else []
+        copied = matches[0]["copy_text"] if matches else str(params.get("match_id", ""))
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {"executed": True, "copied_text": copied},
+        }
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Parse error: {exc}"},
+            }
+            print(json.dumps(resp), flush=True)
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            resp = {
+                "jsonrpc": "2.0",
+                "id": req.get("id") if isinstance(req, dict) else None,
+                "error": {"code": -32600, "message": "Invalid Request"},
+            }
+            print(json.dumps(resp), flush=True)
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

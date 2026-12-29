@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.weather-glass"
+name = "Weather Glass"
+version = "0.1.0"
+icon = "weather-clear"
+description = "Compact weather indicator with expandable forecast action for Kicker"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.py"
+
+[permissions]
+network = true
+filesystem = ["/tmp/weather-glass-cache"]
+ipc = false

@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""quick-notes: KRunner provider plugin that appends timestamped Markdown notes."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+from typing import Any
+
+PLUGIN_ID = "org.kde35.quick-notes"
+DEFAULT_NOTES_PATH = "~/.local/share/kde35/notes.md"
+
+
+def resolve_notes_path(cli_path: str | None) -> Path:
+    raw = cli_path or os.environ.get("KDE35_NOTES_FILE") or DEFAULT_NOTES_PATH
+    return Path(os.path.expanduser(raw))
+
+
+def extract_note_text(query: str) -> str | None:
+    stripped = query.strip()
+    lower = stripped.lower()
+    for prefix in ("nota:", "note:"):
+        if lower.startswith(prefix):
+            return stripped[len(prefix) :].strip()
+    return None
+
+
+def append_note(notes_path: Path, text: str) -> dict[str, Any]:
+    notes_path.parent.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    entry = f"- [{ts}] {text}\n"
+    if not notes_path.exists():
+        notes_path.write_text("# Quick Notes\n\n" + entry, encoding="utf-8")
+    else:
+        with notes_path.open("a", encoding="utf-8") as fh:
+            fh.write(entry)
+    return {"saved": True, "path": str(notes_path), "entry": entry.rstrip("\n")}
+
+
+def handle_request(req: dict[str, Any], notes_path: Path) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {"status": "ok", "plugin_id": PLUGIN_ID, "notes_path": str(notes_path)},
+        }
+
+    if method == "krunner.query":
+        query = str(params.get("query", ""))
+        note_text = extract_note_text(query)
+        if not note_text:
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"matches": []}}
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "matches": [
+                    {
+                        "id": "quick-notes:append",
+                        "title": f"Save note: {note_text}",
+                        "subtitle": f"Append timestamped Markdown entry to {notes_path}",
+                        "icon": "knotes",
+                        "score": 0.99,
+                        "note_text": note_text,
+                    }
+                ]
+            },
+        }
+
+    if method == "krunner.run":
+        raw_text = params.get("text")
+        if raw_text is None:
+            raw_text = extract_note_text(str(params.get("query", "")))
+        note_text = str(raw_text).strip() if raw_text is not None else ""
+        if not note_text:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: non-empty note text required"},
+            }
+        saved = append_note(notes_path, note_text)
+        return {"jsonrpc": "2.0", "id": req_id, "result": saved}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--notes-file", default=None)
+    args, _ = parser.parse_known_args()
+    notes_path = resolve_notes_path(args.notes_file)
+
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32700, "message": f"Parse error: {exc}"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req, notes_path)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.sysmon-mini"
+name = "SysMon Mini"
+version = "0.1.0"
+icon = "utilities-system-monitor"
+description = "Compact CPU, memory, and thermal monitor applet for Kicker"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.py"
+
+[permissions]
+network = false
+filesystem = ["/proc/stat", "/proc/meminfo", "/sys/class/thermal"]
+ipc = false
