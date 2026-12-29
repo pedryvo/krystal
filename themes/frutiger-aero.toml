@@ -6,6 +6,7 @@ name = "Frutiger Aero"
 author = "krystal"
 preset = "frutiger-aero"
 window_button_layout = "right"
+window_button_style = "aero_glass"
 
 [colors]
 titlebar_active = "#1673b2cc"

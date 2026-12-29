@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
     IconCache, RenderContext, RenderRect, ScaledMetrics, SemanticSurface, TextEngine, TextStyle,
-    ThemeError, ThemeManifest, VectorThemeRenderer, WindowApp, WindowKeyEvent, WindowKeyState,
-    WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+    ThemeError, ThemeManifest, VectorThemeRenderer, WindowApp, WindowButtonStyle, WindowKeyEvent,
+    WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use tiny_skia::{Color, Pixmap};
 
@@ -465,6 +465,7 @@ fn wobbly_preset_label(value: &str) -> &'static str {
 pub struct ControlCenterConfig {
     // Appearance
     pub theme_preset: ThemePreset,
+    pub window_button_style: WindowButtonStyle,
     pub icon_theme: String,
     pub external_sync_generator: bool,
     pub hinting: FontHintingMode,
@@ -504,6 +505,7 @@ impl Default for ControlCenterConfig {
     fn default() -> Self {
         Self {
             theme_preset: ThemePreset::Plastik,
+            window_button_style: WindowButtonStyle::PlastikBevel,
             icon_theme: "Krystal".to_string(),
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
@@ -849,6 +851,7 @@ pub enum ControlAction {
     FocusSearch,
     SelectCategory(ControlCategory),
     CycleThemePreset,
+    CycleWindowButtonStyle,
     CycleIconTheme,
     ToggleExternalSync,
     CycleHinting,
@@ -1056,6 +1059,7 @@ impl ControlCenterApp {
     }
 
     fn apply_fonts_to_manifest(&mut self) {
+        self.manifest.window_button_style = self.config.window_button_style;
         self.manifest.text.font_family = self.config.ui_font.clone();
         self.manifest.text.mono_family = self.config.mono_font.clone();
         self.renderer = VectorThemeRenderer::new(self.manifest.clone());
@@ -1075,6 +1079,11 @@ impl ControlCenterApp {
             }
             ControlAction::CycleThemePreset => {
                 self.config.theme_preset = self.config.theme_preset.next();
+                self.mark_modified();
+            }
+            ControlAction::CycleWindowButtonStyle => {
+                self.config.window_button_style = self.config.window_button_style.next();
+                self.apply_fonts_to_manifest();
                 self.mark_modified();
             }
             ControlAction::CycleIconTheme => {
@@ -1503,6 +1512,11 @@ impl ControlCenterApp {
                     "Theme Preset",
                     cfg.theme_preset.as_str(),
                     ControlAction::CycleThemePreset,
+                ),
+                SettingRow::interactive(
+                    "Window Button Style",
+                    cfg.window_button_style.label(),
+                    ControlAction::CycleWindowButtonStyle,
                 ),
                 SettingRow::interactive(
                     "Icon Theme (XDG)",

@@ -6,6 +6,7 @@ name = "Plastik (Krystal)"
 author = "krystal"
 preset = "plastik"
 window_button_layout = "right"
+window_button_style = "plastik_bevel"
 
 [colors]
 titlebar_active = "#418edc"

@@ -11,7 +11,7 @@ use resvg::tiny_skia::{
 use resvg::usvg;
 
 use crate::error::ThemeError;
-use crate::manifest::{ThemeManifest, WindowButtonLayout};
+use crate::manifest::{ThemeManifest, WindowButtonLayout, WindowButtonStyle};
 use crate::renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
@@ -713,9 +713,86 @@ pub fn draw_aero_glass_highlight(
     Ok(())
 }
 
-/// Draws titlebar window control buttons respecting `manifest.window_button_layout`:
-/// - `WindowButtonLayout::Left`: Aqua-style traffic lights on the left edge
-/// - `WindowButtonLayout::Right`: Classic Krystal Plastik bevelled buttons on the right edge
+#[derive(Clone, Copy)]
+enum WindowBtnKind {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+fn draw_window_btn_glyph(
+    pixmap: &mut Pixmap,
+    kind: WindowBtnKind,
+    rect: Rect,
+    glyph_color: Color,
+    stroke_w: f32,
+) {
+    let mx = rect.width() * 0.28;
+    let my = rect.height() * 0.28;
+    let left = rect.x() + mx;
+    let right = rect.x() + rect.width() - mx;
+    let top = rect.y() + my;
+    let bottom = rect.y() + rect.height() - my;
+
+    match kind {
+        WindowBtnKind::Minimize => {
+            stroke_line(pixmap, left, bottom, right, bottom, glyph_color, stroke_w);
+        }
+        WindowBtnKind::Maximize => {
+            if let Some(box_rect) =
+                Rect::from_ltrb(left, top, right.max(left + 1.0), bottom.max(top + 1.0))
+            {
+                let path = PathBuilder::from_rect(box_rect);
+                let mut paint = Paint::default();
+                paint.set_color(glyph_color);
+                paint.anti_alias = true;
+                let stroke = Stroke {
+                    width: stroke_w,
+                    ..Stroke::default()
+                };
+                pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+            }
+        }
+        WindowBtnKind::Close => {
+            stroke_line(pixmap, left, top, right, bottom, glyph_color, stroke_w);
+            stroke_line(pixmap, right, top, left, bottom, glyph_color, stroke_w);
+        }
+    }
+}
+
+fn fill_rounded_rect_with_border(
+    pixmap: &mut Pixmap,
+    rect: Rect,
+    radius: f32,
+    fill_color: Color,
+    border_color: Color,
+    border_width: f32,
+) {
+    let Some(path) =
+        build_rounded_rect_path(rect.x(), rect.y(), rect.width(), rect.height(), radius)
+    else {
+        return;
+    };
+    let mut fill = Paint::default();
+    fill.set_color(fill_color);
+    fill.anti_alias = true;
+    pixmap.fill_path(&path, &fill, FillRule::Winding, Transform::identity(), None);
+
+    if border_width > 0.0 {
+        let mut stroke_paint = Paint::default();
+        stroke_paint.set_color(border_color);
+        stroke_paint.anti_alias = true;
+        let stroke = Stroke {
+            width: border_width,
+            ..Stroke::default()
+        };
+        pixmap.stroke_path(&path, &stroke_paint, &stroke, Transform::identity(), None);
+    }
+}
+
+/// Draws titlebar window control buttons respecting `manifest.window_button_layout`
+/// (`Left` or `Right`) and `manifest.window_button_style` (`PlastikBevel`, `AquaDots`,
+/// `AeroGlass`, `LiquidOrb`, `LonghornTabs`, `MinimalPill`).
 pub fn draw_window_buttons(
     pixmap: &mut Pixmap,
     titlebar_rect: RenderRect,
@@ -730,7 +807,9 @@ pub fn draw_window_buttons(
     let surface = parse_hex_color(&manifest.colors.surface)?;
     let panel = parse_hex_color(&manifest.colors.panel)?;
     let border = parse_hex_color(&manifest.colors.border)?;
+    let shadow = parse_hex_color(&manifest.colors.shadow)?;
     let text = parse_hex_color(&manifest.colors.text)?;
+    let text_on_titlebar = parse_hex_color(&manifest.colors.text_on_titlebar)?;
 
     let pad = ctx.scale_px(manifest.metrics.padding).max(2.0);
     let h = titlebar_rect.height as f32;
@@ -738,10 +817,209 @@ pub fn draw_window_buttons(
     let gap = ctx.scale_px(4.0).max(2.0);
     let y_center = titlebar_rect.y as f32 + h * 0.5;
     let y_top = y_center - btn_size * 0.5;
+    let stroke_w = ctx.scale_px(1.25).max(1.0);
 
-    match manifest.window_button_layout {
-        WindowButtonLayout::Left => {
-            // Three traffic-light circles derived from manifest tokens (dimmed when inactive).
+    let (kinds, start_x, step_x) = match manifest.window_button_layout {
+        WindowButtonLayout::Left => (
+            [
+                WindowBtnKind::Close,
+                WindowBtnKind::Minimize,
+                WindowBtnKind::Maximize,
+            ],
+            titlebar_rect.x as f32 + pad,
+            btn_size + gap,
+        ),
+        WindowButtonLayout::Right => {
+            let total_w = 3.0 * btn_size + 2.0 * gap;
+            (
+                [
+                    WindowBtnKind::Minimize,
+                    WindowBtnKind::Maximize,
+                    WindowBtnKind::Close,
+                ],
+                (titlebar_rect.x as f32 + titlebar_rect.width as f32 - pad - total_w)
+                    .max(titlebar_rect.x as f32 + 2.0),
+                btn_size + gap,
+            )
+        }
+    };
+
+    match manifest.window_button_style {
+        WindowButtonStyle::PlastikBevel => {
+            let glyph_color = if active { text } else { with_alpha(text, 0.55) };
+            for (idx, kind) in kinds.iter().enumerate() {
+                let bx = start_x + idx as f32 * step_x;
+                let btn_rect = RenderRect {
+                    x: bx.round() as i32,
+                    y: y_top.round() as i32,
+                    width: btn_size.round().max(4.0) as u32,
+                    height: btn_size.round().max(4.0) as u32,
+                };
+                draw_plastik_bevel(pixmap, btn_rect, manifest, ctx, false)?;
+                if let Some(glyph_rect) = Rect::from_xywh(bx, y_top, btn_size, btn_size) {
+                    draw_window_btn_glyph(pixmap, *kind, glyph_rect, glyph_color, stroke_w);
+                }
+            }
+        }
+        WindowButtonStyle::AquaDots => {
+            // macOS Aqua traffic lights: Close (#ED6A5F), Minimize (#F6BE50), Maximize (#61C555).
+            let inactive_dot = parse_hex_color("#D1D0D2")?;
+            let r = btn_size * 0.5;
+            for (idx, kind) in kinds.iter().enumerate() {
+                let cx = start_x + r + idx as f32 * step_x;
+                let (top_c, bot_c, rim_c) = if active {
+                    match kind {
+                        WindowBtnKind::Close => (
+                            parse_hex_color("#ED6A5F")?,
+                            parse_hex_color("#D33F31")?,
+                            parse_hex_color("#A14239")?,
+                        ),
+                        WindowBtnKind::Minimize => (
+                            parse_hex_color("#F6BE50")?,
+                            parse_hex_color("#D99B26")?,
+                            parse_hex_color("#A67F36")?,
+                        ),
+                        WindowBtnKind::Maximize => (
+                            parse_hex_color("#61C555")?,
+                            parse_hex_color("#359B2E")?,
+                            parse_hex_color("#428234")?,
+                        ),
+                    }
+                } else {
+                    (inactive_dot, scale_rgb(inactive_dot, 0.88), border)
+                };
+
+                if let Some(circle) = PathBuilder::from_circle(cx, y_center, r) {
+                    let mut fill = Paint {
+                        anti_alias: true,
+                        ..Paint::default()
+                    };
+                    if let Some(shader) = LinearGradient::new(
+                        Point::from_xy(cx, y_center - r),
+                        Point::from_xy(cx, y_center + r),
+                        vec![GradientStop::new(0.0, top_c), GradientStop::new(1.0, bot_c)],
+                        SpreadMode::Pad,
+                        Transform::identity(),
+                    ) {
+                        fill.shader = shader;
+                    } else {
+                        fill.set_color(top_c);
+                    }
+                    pixmap.fill_path(
+                        &circle,
+                        &fill,
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
+
+                    let mut rim_paint = Paint::default();
+                    rim_paint.set_color(rim_c);
+                    rim_paint.anti_alias = true;
+                    let rim = Stroke {
+                        width: 1.0,
+                        ..Stroke::default()
+                    };
+                    pixmap.stroke_path(&circle, &rim_paint, &rim, Transform::identity(), None);
+                }
+
+                // Specular dome highlight in upper half.
+                if let Some(spec) = PathBuilder::from_circle(cx, y_center - r * 0.34, r * 0.40) {
+                    let mut spec_paint = Paint::default();
+                    spec_paint.set_color(with_alpha(highlight, if active { 0.72 } else { 0.42 }));
+                    spec_paint.anti_alias = true;
+                    pixmap.fill_path(
+                        &spec,
+                        &spec_paint,
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
+        }
+        WindowButtonStyle::AeroGlass => {
+            // Connected Windows Vista/7 Aero Glass pills with glowing red Close highlight.
+            let close_top = parse_hex_color("#E85D4E")?;
+            let close_bot = parse_hex_color("#B7261C")?;
+            let glyph_color = if active {
+                text_on_titlebar
+            } else {
+                with_alpha(text_on_titlebar, 0.55)
+            };
+            let btn_w = (btn_size * 1.18).max(ctx.scale_px(12.0));
+            let tight_gap = ctx.scale_px(1.5).max(1.0);
+            let group_w = 3.0 * btn_w + 2.0 * tight_gap;
+            let group_x = match manifest.window_button_layout {
+                WindowButtonLayout::Left => titlebar_rect.x as f32 + pad,
+                WindowButtonLayout::Right => {
+                    (titlebar_rect.x as f32 + titlebar_rect.width as f32 - pad - group_w)
+                        .max(titlebar_rect.x as f32 + 2.0)
+                }
+            };
+            let btn_h = (btn_size * 0.90).max(ctx.scale_px(10.0));
+            let by = y_center - btn_h * 0.5;
+            let radius = ctx.scale_px(3.5).max(2.0);
+
+            for (idx, kind) in kinds.iter().enumerate() {
+                let bx = group_x + idx as f32 * (btn_w + tight_gap);
+                let Some(rect) = Rect::from_xywh(bx, by, btn_w, btn_h) else {
+                    continue;
+                };
+                let is_close = matches!(kind, WindowBtnKind::Close);
+                let base_fill = if !active {
+                    with_alpha(panel, 0.45)
+                } else if is_close {
+                    blend_color(close_top, close_bot, 0.35)
+                } else {
+                    with_alpha(blend_color(surface, accent, 0.30), 0.62)
+                };
+                fill_rounded_rect_with_border(
+                    pixmap,
+                    rect,
+                    radius,
+                    base_fill,
+                    with_alpha(shadow, 0.65),
+                    1.0,
+                );
+                // Inner 1px bright glass rim.
+                if let Some(inner_rect) = Rect::from_xywh(
+                    bx + 1.0,
+                    by + 1.0,
+                    (btn_w - 2.0).max(1.0),
+                    (btn_h - 2.0).max(1.0),
+                ) {
+                    fill_rounded_rect_with_border(
+                        pixmap,
+                        inner_rect,
+                        (radius - 1.0).max(0.5),
+                        Color::TRANSPARENT,
+                        with_alpha(highlight, if active { 0.68 } else { 0.32 }),
+                        1.0,
+                    );
+                }
+                // Top-half glossy reflection band.
+                if let Some(gloss_rect) = Rect::from_xywh(
+                    bx + 1.0,
+                    by + 1.0,
+                    (btn_w - 2.0).max(1.0),
+                    (btn_h * 0.48).max(1.0),
+                ) {
+                    fill_rounded_rect_with_border(
+                        pixmap,
+                        gloss_rect,
+                        (radius - 1.0).max(0.5),
+                        with_alpha(highlight, if active { 0.44 } else { 0.22 }),
+                        Color::TRANSPARENT,
+                        0.0,
+                    );
+                }
+                draw_window_btn_glyph(pixmap, *kind, rect, glyph_color, stroke_w);
+            }
+        }
+        WindowButtonStyle::LiquidOrb => {
+            // Theme-tinted translucent gel orbs with double specular highlight (Mosfet Liquid).
+            let r = btn_size * 0.5;
             let tints = if active {
                 [
                     blend_color(accent, highlight, 0.15),
@@ -751,10 +1029,8 @@ pub fn draw_window_buttons(
             } else {
                 [panel, panel, panel]
             };
-
-            let r = btn_size * 0.5;
             for (idx, tint) in tints.iter().enumerate() {
-                let cx = titlebar_rect.x as f32 + pad + r + idx as f32 * (btn_size + gap);
+                let cx = start_x + r + idx as f32 * step_x;
                 if let Some(circle) = PathBuilder::from_circle(cx, y_center, r) {
                     let mut fill = Paint::default();
                     fill.set_color(*tint);
@@ -796,56 +1072,67 @@ pub fn draw_window_buttons(
                 }
             }
         }
-        WindowButtonLayout::Right => {
-            // Classic Krystal right-aligned minimize, maximize, close bevelled buttons.
-            let total_w = 3.0 * btn_size + 2.0 * gap;
-            let start_x = (titlebar_rect.x as f32 + titlebar_rect.width as f32 - pad - total_w)
-                .max(titlebar_rect.x as f32 + 2.0);
-            let glyph_color = if active { text } else { with_alpha(text, 0.55) };
-
-            for idx in 0..3 {
-                let bx = start_x + idx as f32 * (btn_size + gap);
-                let btn_rect = RenderRect {
-                    x: bx.round() as i32,
-                    y: y_top.round() as i32,
-                    width: btn_size.round().max(4.0) as u32,
-                    height: btn_size.round().max(4.0) as u32,
+        WindowButtonStyle::LonghornTabs => {
+            // Frosted rounded tabs anchored flush with the upper titlebar edge.
+            let tab_h = (btn_size * 0.96).max(ctx.scale_px(10.0));
+            let tab_y = titlebar_rect.y as f32 + 1.0;
+            let tab_w = btn_size;
+            let radius = ctx.scale_px(4.0).max(2.0);
+            let close_tint = parse_hex_color("#D84A3E")?;
+            let glyph_color = if active {
+                text_on_titlebar
+            } else {
+                with_alpha(text_on_titlebar, 0.5)
+            };
+            for (idx, kind) in kinds.iter().enumerate() {
+                let bx = start_x + idx as f32 * step_x;
+                let Some(rect) = Rect::from_xywh(bx, tab_y, tab_w, tab_h) else {
+                    continue;
                 };
-                draw_plastik_bevel(pixmap, btn_rect, manifest, ctx, false)?;
-
-                let m = btn_size * 0.28;
-                let left = bx + m;
-                let right = bx + btn_size - m;
-                let top = y_top + m;
-                let bottom = y_top + btn_size - m;
-                let stroke_w = ctx.scale_px(1.25).max(1.0);
-
-                match idx {
-                    0 => {
-                        // Minimize glyph
-                        stroke_line(pixmap, left, bottom, right, bottom, glyph_color, stroke_w);
-                    }
-                    1 => {
-                        // Maximize glyph
-                        if let Some(box_rect) =
-                            Rect::from_ltrb(left, top, right.max(left + 1.0), bottom.max(top + 1.0))
-                        {
-                            let path = PathBuilder::from_rect(box_rect);
-                            let mut paint = Paint::default();
-                            paint.set_color(glyph_color);
-                            paint.anti_alias = true;
-                            let stroke = Stroke {
-                                width: stroke_w,
-                                ..Stroke::default()
-                            };
-                            pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
-                        }
-                    }
-                    _ => {
-                        // Close glyph
-                        stroke_line(pixmap, left, top, right, bottom, glyph_color, stroke_w);
-                        stroke_line(pixmap, right, top, left, bottom, glyph_color, stroke_w);
-                    }
+                let is_close = matches!(kind, WindowBtnKind::Close);
+                let fill_color = if !active {
+                    with_alpha(panel, 0.5)
+                } else if is_close {
+                    with_alpha(close_tint, 0.85)
+                } else {
+                    with_alpha(blend_color(panel, highlight, 0.25), 0.72)
+                };
+                fill_rounded_rect_with_border(
+                    pixmap,
+                    rect,
+                    radius,
+                    fill_color,
+                    with_alpha(highlight, 0.6),
+                    1.0,
+                );
+                draw_window_btn_glyph(pixmap, *kind, rect, glyph_color, stroke_w);
+            }
+        }
+        WindowButtonStyle::MinimalPill => {
+            // Single sleek translucent glass capsule housing thin crisp glyphs.
+            let capsule_h = (btn_size * 0.92).max(ctx.scale_px(10.0));
+            let capsule_y = y_center - capsule_h * 0.5;
+            let capsule_w = 3.0 * btn_size + 2.0 * gap;
+            if let Some(capsule) = Rect::from_xywh(start_x, capsule_y, capsule_w, capsule_h) {
+                fill_rounded_rect_with_border(
+                    pixmap,
+                    capsule,
+                    capsule_h * 0.5,
+                    with_alpha(if active { surface } else { panel }, 0.34),
+                    with_alpha(highlight, 0.55),
+                    1.0,
+                );
+            }
+            let glyph_color = if active {
+                text_on_titlebar
+            } else {
+                with_alpha(text_on_titlebar, 0.5)
+            };
+            let thin_stroke = ctx.scale_px(1.0).max(1.0);
+            for (idx, kind) in kinds.iter().enumerate() {
+                let bx = start_x + idx as f32 * step_x;
+                if let Some(glyph_rect) = Rect::from_xywh(bx, capsule_y, btn_size, capsule_h) {
+                    draw_window_btn_glyph(pixmap, *kind, glyph_rect, glyph_color, thin_stroke);
                 }
             }
         }

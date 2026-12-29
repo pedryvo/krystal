@@ -6,6 +6,7 @@ name = "Aqua Fruit 2000"
 author = "krystal"
 preset = "aqua-fruit-2000"
 window_button_layout = "left"
+window_button_style = "aqua_dots"
 
 [colors]
 titlebar_active = "#00728f"

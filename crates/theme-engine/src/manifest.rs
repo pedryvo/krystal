@@ -13,6 +13,75 @@ pub enum WindowButtonLayout {
     Right,
 }
 
+/// Visual style for titlebar window control buttons (close, maximize, minimize).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowButtonStyle {
+    /// Classic bevelled square buttons with crisp glyphs.
+    #[default]
+    PlastikBevel,
+    /// Translucent macOS Aqua traffic-light orbs with top specular dome.
+    AquaDots,
+    /// Connected Windows Vista/7 Aero Glass pills with glowing red close highlight.
+    AeroGlass,
+    /// Translucent theme-tinted orbs with double specular gloss (Mosfet Liquid).
+    LiquidOrb,
+    /// Rounded frosted tabs anchored along the upper titlebar chrome (Longhorn Plex/Slate).
+    LonghornTabs,
+    /// Minimal translucent capsule with crisp geometric strokes.
+    MinimalPill,
+}
+
+impl WindowButtonStyle {
+    /// Returns all supported button styles in UI cycle order.
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::PlastikBevel,
+            Self::AquaDots,
+            Self::AeroGlass,
+            Self::LiquidOrb,
+            Self::LonghornTabs,
+            Self::MinimalPill,
+        ]
+    }
+
+    /// Returns the canonical snake_case TOML identifier.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PlastikBevel => "plastik_bevel",
+            Self::AquaDots => "aqua_dots",
+            Self::AeroGlass => "aero_glass",
+            Self::LiquidOrb => "liquid_orb",
+            Self::LonghornTabs => "longhorn_tabs",
+            Self::MinimalPill => "minimal_pill",
+        }
+    }
+
+    /// Returns the human-readable display label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::PlastikBevel => "Plastik Bevel",
+            Self::AquaDots => "Aqua Dots",
+            Self::AeroGlass => "Aero Glass",
+            Self::LiquidOrb => "Liquid Orb",
+            Self::LonghornTabs => "Longhorn Tabs",
+            Self::MinimalPill => "Minimal Pill",
+        }
+    }
+
+    /// Returns the next style in UI cycle order.
+    pub const fn next(self) -> Self {
+        match self {
+            Self::PlastikBevel => Self::AquaDots,
+            Self::AquaDots => Self::AeroGlass,
+            Self::AeroGlass => Self::LiquidOrb,
+            Self::LiquidOrb => Self::LonghornTabs,
+            Self::LonghornTabs => Self::MinimalPill,
+            Self::MinimalPill => Self::PlastikBevel,
+        }
+    }
+}
+
 /// Hinting strategy passed to `cosmic-text` for glyph rasterization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -347,6 +416,8 @@ pub struct ThemeManifest {
     pub preset: String,
     #[serde(default)]
     pub window_button_layout: WindowButtonLayout,
+    #[serde(default)]
+    pub window_button_style: WindowButtonStyle,
     pub colors: ColorTokens,
     pub metrics: MetricTokens,
     pub text: TextConfig,
@@ -381,6 +452,7 @@ impl ThemeManifest {
             author: "krystal".to_string(),
             preset: "plastik".to_string(),
             window_button_layout: WindowButtonLayout::Right,
+            window_button_style: WindowButtonStyle::PlastikBevel,
             colors: ColorTokens::default(),
             metrics: MetricTokens::default(),
             text: TextConfig::default(),
