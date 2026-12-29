@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -210,3 +212,62 @@ jobs:
             release-bundles/apt-repo.tar.gz
             release-bundles/rpm-repo.tar.gz
           generate_release_notes: true
+
+  deploy-pages:
+    name: Publish Package Repos to GitHub Pages
+    needs: [package-arch, package-deb, package-rpm]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download repo artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: public-src
+
+      - name: Assemble GitHub Pages repository layout
+        run: |
+          mkdir -p public/arch public/apt public/rpm
+          cp -r public-src/arch-repo/. public/arch/
+          cp -r public-src/apt-repo/. public/apt/
+          cp -r public-src/rpm-repo/. public/rpm/
+          cat > public/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>Krystal Package Repositories</title>
+            <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1rem;line-height:1.5}pre{background:#111827;color:#e5e7eb;padding:1rem;border-radius:8px;overflow:auto}</style>
+          </head>
+          <body>
+            <h1>Krystal Linux Package Repositories</h1>
+            <p>Install <strong>krystal</strong> on Arch Linux, Debian/Ubuntu, or Fedora:</p>
+            <h2>Arch Linux (pacman)</h2>
+            <pre>echo -e "\n[krystal]\nSigLevel = Optional TrustAll\nServer = https://pedryvo.github.io/krystal/arch" | sudo tee -a /etc/pacman.conf
+          sudo pacman -Syu krystal</pre>
+            <h2>Debian / Ubuntu (APT)</h2>
+            <pre>echo "deb [trusted=yes] https://pedryvo.github.io/krystal/apt ./" | sudo tee /etc/apt/sources.list.d/krystal.list
+          sudo apt update && sudo apt install krystal</pre>
+            <h2>Fedora / RHEL (DNF)</h2>
+            <pre>sudo tee /etc/yum.repos.d/krystal.repo &lt;&lt;'REPO'
+          [krystal]
+          name=Krystal
+          baseurl=https://pedryvo.github.io/krystal/rpm
+          enabled=1
+          gpgcheck=0
+          REPO
+          sudo dnf install krystal</pre>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

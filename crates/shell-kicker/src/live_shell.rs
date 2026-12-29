@@ -16,9 +16,7 @@ use theme_engine::{
 use tiny_skia::{Pixmap, PixmapPaint, PremultipliedColorU8, Transform};
 use tracing::{debug, info, warn};
 
-use crate::menu::{
-    CascadeMenu, IconResolver, MenuCategory, PowerMenuAction, PowerUserMenu,
-};
+use crate::menu::{CascadeMenu, IconResolver, MenuCategory, PowerMenuAction, PowerUserMenu};
 use crate::panel::{AppletSlotItem, KickerPanelState, SlotKind, TaskbarItem};
 use crate::tasks::{
     ForeignToplevelEvent, TaskbarAction, TaskbarLayoutConfig, TaskbarModel, WorkspacePager,
@@ -101,9 +99,7 @@ impl Default for KickerShellConfig {
             themes_dir: PathBuf::from("themes"),
             plugins_dir: PathBuf::from("plugins"),
             sync_base_dir,
-            icon_manifest_path: icon_manifest_path
-                .exists()
-                .then_some(icon_manifest_path),
+            icon_manifest_path: icon_manifest_path.exists().then_some(icon_manifest_path),
             workspace_count: 4,
             rpc_timeout: Duration::from_millis(500),
         }
@@ -215,11 +211,7 @@ impl AppletPluginManager {
                                 params,
                             } => {
                                 let outcome = dispatch_with_respawn(
-                                    &mut host,
-                                    &applets,
-                                    &plugin_id,
-                                    &action,
-                                    params,
+                                    &mut host, &applets, &plugin_id, &action, params,
                                 )
                                 .await;
                                 let _ = outcome_tx.send(outcome);
@@ -313,7 +305,10 @@ async fn dispatch_with_respawn(
         }
     }
 
-    match host.call(plugin_id, "on_action", Value::Object(payload)).await {
+    match host
+        .call(plugin_id, "on_action", Value::Object(payload))
+        .await
+    {
         Ok(resp) => AppletRpcOutcome {
             plugin_id: plugin_id.to_string(),
             action: action.to_string(),
@@ -511,7 +506,11 @@ impl KickerShellController {
     }
 
     /// Hit-tests the Applet Dock at logical coordinates, returning the matching index and item.
-    pub fn hit_test_applet(&self, logical_x: f64, logical_y: f64) -> Option<(usize, AppletSlotItem)> {
+    pub fn hit_test_applet(
+        &self,
+        logical_x: f64,
+        logical_y: f64,
+    ) -> Option<(usize, AppletSlotItem)> {
         let ctx = self.panel.render_context();
         let layout = self.panel.compute_layout(&ctx);
         let px = (logical_x * self.panel.scale_factor() as f64).round() as i32;
@@ -662,20 +661,18 @@ impl KickerShellController {
     fn activate_power_menu_selected(&mut self) -> Option<ShellActionEvent> {
         match self.power_menu.activate_selected() {
             None => Some(ShellActionEvent::PowerMenuNavigated),
-            Some(PowerMenuAction::SwitchTheme { theme_id }) => {
-                match self.switch_theme(&theme_id) {
-                    Ok(report) => Some(ShellActionEvent::ThemeSwitched {
-                        theme_id: report.theme_id,
-                        synced_files: report.files.len(),
-                    }),
-                    Err(err) => {
-                        warn!(%theme_id, error = %err, "failed to switch theme from PowerUserMenu");
-                        Some(ShellActionEvent::PowerMenuAction(
-                            PowerMenuAction::SwitchTheme { theme_id },
-                        ))
-                    }
+            Some(PowerMenuAction::SwitchTheme { theme_id }) => match self.switch_theme(&theme_id) {
+                Ok(report) => Some(ShellActionEvent::ThemeSwitched {
+                    theme_id: report.theme_id,
+                    synced_files: report.files.len(),
+                }),
+                Err(err) => {
+                    warn!(%theme_id, error = %err, "failed to switch theme from PowerUserMenu");
+                    Some(ShellActionEvent::PowerMenuAction(
+                        PowerMenuAction::SwitchTheme { theme_id },
+                    ))
                 }
-            }
+            },
             Some(other) => Some(ShellActionEvent::PowerMenuAction(other)),
         }
     }
@@ -702,11 +699,15 @@ impl KickerShellController {
             );
             let metrics = self.renderer.scaled_metrics(&ctx);
             let pad = metrics.padding.round().max(4.0) as u32;
-            let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let header_h = (metrics.base_font_px + metrics.padding * 2.0)
+                .round()
+                .max(24.0) as u32;
             let sep_y = pad as i32 + header_h as i32 + (pad / 2) as i32;
             let sep_h = metrics.border_width.round().max(2.0) as u32;
             let list_y = sep_y + sep_h as i32 + pad as i32;
-            let row_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let row_h = (metrics.base_font_px + metrics.padding * 2.0)
+                .round()
+                .max(24.0) as u32;
             let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
             let stride = (row_h + row_gap) as i32;
 
@@ -731,10 +732,14 @@ impl KickerShellController {
             );
             let metrics = self.renderer.scaled_metrics(&ctx);
             let pad = metrics.padding.round().max(4.0) as u32;
-            let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+            let header_h = (metrics.base_font_px + metrics.padding * 2.0)
+                .round()
+                .max(24.0) as u32;
             let body_y = pad as i32 + header_h as i32 + pad as i32;
             let col_w = (ctx.physical_width.saturating_sub(pad * 3) / 2).max(1) as i32;
-            let row_h = (metrics.base_font_px + metrics.padding * 1.5).round().max(20.0) as u32;
+            let row_h = (metrics.base_font_px + metrics.padding * 1.5)
+                .round()
+                .max(20.0) as u32;
             let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
             let stride = (row_h + row_gap) as i32;
 
@@ -782,7 +787,11 @@ impl KickerShellController {
         } else if theme_id == "plastik" {
             ThemeManifest::plastik_2026()
         } else {
-            anyhow::bail!("theme preset '{}' not found at {}", theme_id, candidate.display());
+            anyhow::bail!(
+                "theme preset '{}' not found at {}",
+                theme_id,
+                candidate.display()
+            );
         };
 
         self.apply_manifest(manifest)
@@ -849,7 +858,9 @@ impl KickerShellController {
             .render_surface_to_pixmap(&ctx, SemanticSurface::Menu, bounds)
             .context("failed to render CascadeMenu surface")?;
 
-        let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+        let header_h = (metrics.base_font_px + metrics.padding * 2.0)
+            .round()
+            .max(24.0) as u32;
         let header_rect = RenderRect {
             x: pad as i32,
             y: pad as i32,
@@ -884,7 +895,9 @@ impl KickerShellController {
             .saturating_sub(body_y as u32 + pad)
             .max(1);
         let col_w = (ctx.physical_width.saturating_sub(pad * 3) / 2).max(1);
-        let row_h = (metrics.base_font_px + metrics.padding * 1.5).round().max(20.0) as u32;
+        let row_h = (metrics.base_font_px + metrics.padding * 1.5)
+            .round()
+            .max(20.0) as u32;
         let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
 
         let active_cat = self.cascade_menu.active_category();
@@ -1000,7 +1013,9 @@ impl KickerShellController {
         } else {
             format!("Power User Menu > {}", breadcrumbs.join(" > "))
         };
-        let header_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+        let header_h = (metrics.base_font_px + metrics.padding * 2.0)
+            .round()
+            .max(24.0) as u32;
         let header_rect = RenderRect {
             x: pad as i32,
             y: pad as i32,
@@ -1020,12 +1035,9 @@ impl KickerShellController {
             .context("failed to render PowerUserMenu header")?;
         composite_pixmap(&mut pixmap, &header_widget, header_rect.x, header_rect.y);
 
-        let title_raster = self.text_engine.rasterize_text(
-            &title,
-            scale,
-            manifest.text.hinting_mode,
-            text_rgba,
-        );
+        let title_raster =
+            self.text_engine
+                .rasterize_text(&title, scale, manifest.text.hinting_mode, text_rgba);
         composite_left_centered_text(&mut pixmap, &title_raster, header_rect, pad);
 
         let sep_y = header_rect.y + header_rect.height as i32 + (pad / 2) as i32;
@@ -1042,7 +1054,9 @@ impl KickerShellController {
         composite_pixmap(&mut pixmap, &sep_pixmap, sep_rect.x, sep_rect.y);
 
         let list_y = sep_rect.y + sep_rect.height as i32 + pad as i32;
-        let row_h = (metrics.base_font_px + metrics.padding * 2.0).round().max(24.0) as u32;
+        let row_h = (metrics.base_font_px + metrics.padding * 2.0)
+            .round()
+            .max(24.0) as u32;
         let row_gap = (metrics.padding * 0.5).round().max(2.0) as u32;
         let selected_idx = self.power_menu.selected_index();
 
@@ -1153,7 +1167,18 @@ fn spawn_desktop_exec(exec: &str) {
         .filter(|tok| {
             !matches!(
                 *tok,
-                "%f" | "%F" | "%u" | "%U" | "%d" | "%D" | "%n" | "%N" | "%i" | "%c" | "%k" | "%v" | "%m"
+                "%f" | "%F"
+                    | "%u"
+                    | "%U"
+                    | "%d"
+                    | "%D"
+                    | "%n"
+                    | "%N"
+                    | "%i"
+                    | "%c"
+                    | "%k"
+                    | "%v"
+                    | "%m"
             )
         })
         .collect();
@@ -1281,7 +1306,11 @@ mod tests {
 
         assert!(!ctrl.cascade_menu().is_open());
         assert!(!ctrl.panel().is_k_menu_open());
-        assert!(ctrl.render_cascade_menu_offscreen().expect("render").is_none());
+        assert!(
+            ctrl.render_cascade_menu_offscreen()
+                .expect("render")
+                .is_none()
+        );
 
         let ctx = ctrl.panel().render_context();
         let layout = ctrl.panel().compute_layout(&ctx);
@@ -1312,7 +1341,12 @@ mod tests {
         let root = repo_root();
         let sync_dir = temp_dir("theme-sync");
         let watch_themes_dir = temp_dir("watch-themes");
-        for file in ["plastik.toml", "liquid-glass.toml", "aqua-fruit-2000.toml", "frutiger-aero.toml"] {
+        for file in [
+            "plastik.toml",
+            "liquid-glass.toml",
+            "aqua-fruit-2000.toml",
+            "frutiger-aero.toml",
+        ] {
             std::fs::copy(root.join("themes").join(file), watch_themes_dir.join(file))
                 .expect("copy theme preset");
         }
@@ -1369,7 +1403,10 @@ mod tests {
         // Hot-reload test: modify liquid-glass.toml on disk and poll ThemeWatcher
         let lg_path = watch_themes_dir.join("liquid-glass.toml");
         let original = std::fs::read_to_string(&lg_path).expect("read lg");
-        let updated = original.replace("name = \"Liquid Glass\"", "name = \"Liquid Glass Reloaded\"");
+        let updated = original.replace(
+            "name = \"Liquid Glass\"",
+            "name = \"Liquid Glass Reloaded\"",
+        );
         std::fs::write(&lg_path, updated).expect("write updated lg");
 
         let mut reloaded = false;
@@ -1382,7 +1419,10 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(25));
         }
-        assert!(reloaded, "expected ThemeWatcher to hot-reload modified theme");
+        assert!(
+            reloaded,
+            "expected ThemeWatcher to hot-reload modified theme"
+        );
 
         let _ = std::fs::remove_dir_all(&sync_dir);
         let _ = std::fs::remove_dir_all(&watch_themes_dir);

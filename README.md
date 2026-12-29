@@ -33,6 +33,30 @@
 
 ---
 
+## 📦 Install from Package Repositories
+
+When a release is tagged, GitHub Actions builds and publishes signed-ready package repositories for Arch Linux, Debian/Ubuntu, and Fedora to **GitHub Pages** (`https://pedryvo.github.io/krystal/`):
+
+```bash
+# Arch Linux (pacman)
+echo -e "\n[krystal]\nSigLevel = Optional TrustAll\nServer = https://pedryvo.github.io/krystal/arch" | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu krystal
+
+# Debian / Ubuntu (APT)
+echo "deb [trusted=yes] https://pedryvo.github.io/krystal/apt ./" | sudo tee /etc/apt/sources.list.d/krystal.list
+sudo apt update && sudo apt install krystal
+
+# Fedora / RHEL (DNF)
+sudo tee /etc/yum.repos.d/krystal.repo <<'EOF'
+[krystal]
+name=Krystal
+baseurl=https://pedryvo.github.io/krystal/rpm
+enabled=1
+gpgcheck=0
+EOF
+sudo dnf install krystal
+```
+
 ## ⚡ 1-Minute Quick Start
 
 Try **Krystal** inside a nested Wayland window (`winit`) or install directly from our Arch, Debian/Ubuntu, or Fedora repositories:

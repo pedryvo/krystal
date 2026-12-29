@@ -87,9 +87,8 @@ fn main() -> Result<()> {
         .unwrap_or_else(DisplayConfigManager::default_config_path);
 
     let manager = if cfg_path.exists() {
-        DisplayConfigManager::load_from_path(&cfg_path).unwrap_or_else(|_| {
-            DisplayConfigManager::demo_dual_setup()
-        })
+        DisplayConfigManager::load_from_path(&cfg_path)
+            .unwrap_or_else(|_| DisplayConfigManager::demo_dual_setup())
     } else {
         DisplayConfigManager::demo_dual_setup()
     };

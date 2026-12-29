@@ -11,7 +11,6 @@ pub use live::{
 };
 
 pub use ui::{
-    AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget,
-    FileItem, FileManagerLayout, FileManagerRenderer, FileManagerState, FileTab, TreeNode,
-    ViewMode,
+    AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget, FileItem,
+    FileManagerLayout, FileManagerRenderer, FileManagerState, FileTab, TreeNode, ViewMode,
 };

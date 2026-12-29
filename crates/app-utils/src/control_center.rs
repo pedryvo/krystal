@@ -108,7 +108,9 @@ impl ControlCategory {
             }
             Self::Plugins => "plugins extensions toggle enable disable modules",
             Self::Input => "input keyboard shortcuts layout br abnt2 us keybindings",
-            Self::Session => "session lock power idle timeout donotdisturb notifications snapshot rollback",
+            Self::Session => {
+                "session lock power idle timeout donotdisturb notifications snapshot rollback"
+            }
             Self::System => "system about krystal wayland os gplv3 version",
         }
     }
@@ -552,8 +554,8 @@ impl ControlCenterConfig {
     pub fn load_from_path(path: &Path) -> Result<Self, String> {
         let raw = fs::read_to_string(path)
             .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-        let mut parsed: Self = toml::from_str(&raw)
-            .map_err(|e| format!("failed to parse {}: {e}", path.display()))?;
+        let mut parsed: Self =
+            toml::from_str(&raw).map_err(|e| format!("failed to parse {}: {e}", path.display()))?;
         parsed.virtual_desktop_count = parsed.virtual_desktop_count.clamp(1, 8);
         parsed.master_volume = parsed.master_volume.min(100);
         if !WINDOW_DRAG_EFFECTS.contains(&parsed.window_drag_effect.as_str()) {
@@ -576,8 +578,7 @@ impl ControlCenterConfig {
         }
         let serialized = toml::to_string_pretty(self)
             .map_err(|e| format!("failed to serialize control center config: {e}"))?;
-        fs::write(path, serialized)
-            .map_err(|e| format!("failed to write {}: {e}", path.display()))
+        fs::write(path, serialized).map_err(|e| format!("failed to write {}: {e}", path.display()))
     }
 }
 
@@ -593,7 +594,9 @@ pub fn default_config_path() -> PathBuf {
 /// Returns the default compositor IPC socket path (`$XDG_RUNTIME_DIR/kde35/compositor.sock`).
 pub fn default_compositor_socket_path() -> PathBuf {
     if let Ok(runtime_dir) = env::var("XDG_RUNTIME_DIR") {
-        PathBuf::from(runtime_dir).join("kde35").join("compositor.sock")
+        PathBuf::from(runtime_dir)
+            .join("kde35")
+            .join("compositor.sock")
     } else {
         PathBuf::from("/tmp/kde35-compositor.sock")
     }
@@ -998,11 +1001,9 @@ impl ControlCenterApp {
         metrics: &ScaledMetrics,
         pane_rect: RenderRect,
     ) -> Result<(), ThemeError> {
-        let panel_px = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            pane_rect,
-        )?;
+        let panel_px =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, pane_rect)?;
         composite_pixmap(pixmap, &panel_px, pane_rect.x, pane_rect.y);
 
         let pad = (metrics.padding * 0.75).round().max(4.0) as i32;
@@ -1063,7 +1064,8 @@ impl ControlCenterApp {
             text_rgba
         };
         let text_offset_x = search_rect.x + pad + (metrics.icon_small.round() as i32);
-        let text_y = search_rect.y + ((search_h as i32 - metrics.base_font_px.round() as i32) / 2).max(0);
+        let text_y =
+            search_rect.y + ((search_h as i32 - metrics.base_font_px.round() as i32) / 2).max(0);
         draw_text(
             pixmap,
             &mut self.text_engine,
@@ -1168,11 +1170,9 @@ impl ControlCenterApp {
         metrics: &ScaledMetrics,
         pane_rect: RenderRect,
     ) -> Result<(), ThemeError> {
-        let panel_px = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            pane_rect,
-        )?;
+        let panel_px =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, pane_rect)?;
         composite_pixmap(pixmap, &panel_px, pane_rect.x, pane_rect.y);
 
         let pad = metrics.padding.round().max(6.0) as i32;
@@ -1180,7 +1180,13 @@ impl ControlCenterApp {
         let inner_w = (pane_rect.width as i32 - pad * 2).max(1) as u32;
         let cat = self.selected_category;
 
-        let icon_med_logical = self.manifest.metrics.icon_sizes.medium.round().clamp(16.0, 96.0) as u32;
+        let icon_med_logical = self
+            .manifest
+            .metrics
+            .icon_sizes
+            .medium
+            .round()
+            .clamp(16.0, 96.0) as u32;
         let mut header_text_x = inner_x;
         let header_y = pane_rect.y + pad;
         if let Ok(cat_icon) =
@@ -1221,7 +1227,8 @@ impl ControlCenterApp {
 
         let footer_h = (metrics.base_font_px * 2.4).round().max(30.0) as i32;
         let footer_y = pane_rect.y + pane_rect.height as i32 - pad - footer_h;
-        let mut cur_y = header_y + (metrics.icon_medium.max(metrics.base_font_px * 2.8)).round() as i32 + pad;
+        let mut cur_y =
+            header_y + (metrics.icon_medium.max(metrics.base_font_px * 2.8)).round() as i32 + pad;
         let row_h = (metrics.base_font_px * 2.6).round().max(30.0) as i32;
         let row_gap = (pad / 2).max(4);
 
@@ -1240,7 +1247,15 @@ impl ControlCenterApp {
             cur_y += row_h + row_gap;
         }
 
-        self.render_footer(pixmap, ctx, metrics, inner_x, footer_y, inner_w, footer_h as u32)?;
+        self.render_footer(
+            pixmap,
+            ctx,
+            metrics,
+            inner_x,
+            footer_y,
+            inner_w,
+            footer_h as u32,
+        )?;
         Ok(())
     }
 
@@ -1263,11 +1278,7 @@ impl ControlCenterApp {
                     cfg.hinting.as_str(),
                     ControlAction::CycleHinting,
                 ),
-                SettingRow::interactive(
-                    "UI Font",
-                    &cfg.ui_font,
-                    ControlAction::CycleUiFont,
-                ),
+                SettingRow::interactive("UI Font", &cfg.ui_font, ControlAction::CycleUiFont),
                 SettingRow::interactive(
                     "Monospace Font",
                     &cfg.mono_font,
@@ -1310,7 +1321,11 @@ impl ControlCenterApp {
                     wobbly_preset_label(&cfg.wobbly_preset),
                     ControlAction::CycleWobblyPreset,
                 ),
-                SettingRow::action_button("Display Configuration", "Launch kde35-displays", ControlAction::LaunchDisplays),
+                SettingRow::action_button(
+                    "Display Configuration",
+                    "Launch kde35-displays",
+                    ControlAction::LaunchDisplays,
+                ),
             ],
             ControlCategory::Sound => vec![
                 SettingRow::interactive(
@@ -1328,7 +1343,11 @@ impl ControlCenterApp {
                     cfg.eq_preset.as_str(),
                     ControlAction::CycleEqPreset,
                 ),
-                SettingRow::action_button("Audio Mixer", "Launch kde35-audio", ControlAction::LaunchAudio),
+                SettingRow::action_button(
+                    "Audio Mixer",
+                    "Launch kde35-audio",
+                    ControlAction::LaunchAudio,
+                ),
             ],
             ControlCategory::VoiceAi => vec![
                 SettingRow::interactive(
@@ -1346,7 +1365,10 @@ impl ControlCenterApp {
                     cfg.voice_language.as_str(),
                     ControlAction::CycleVoiceLanguage,
                 ),
-                SettingRow::info("Push-to-Talk Shortcut", "Super+D (Global AI Hub & Dictation)"),
+                SettingRow::info(
+                    "Push-to-Talk Shortcut",
+                    "Super+D (Global AI Hub & Dictation)",
+                ),
             ],
             ControlCategory::Plugins => cfg
                 .plugins
@@ -1355,7 +1377,11 @@ impl ControlCenterApp {
                 .map(|(idx, plugin)| {
                     SettingRow::interactive(
                         &plugin.name,
-                        if plugin.enabled { "Enabled" } else { "Disabled" },
+                        if plugin.enabled {
+                            "Enabled"
+                        } else {
+                            "Disabled"
+                        },
                         ControlAction::TogglePlugin(idx),
                     )
                 })
@@ -1442,7 +1468,8 @@ impl ControlCenterApp {
         );
 
         let pad = (metrics.padding * 0.75).round().max(4.0) as i32;
-        let label_y = row_rect.y + ((row_rect.height as i32 - metrics.base_font_px.round() as i32) / 2).max(0);
+        let label_y = row_rect.y
+            + ((row_rect.height as i32 - metrics.base_font_px.round() as i32) / 2).max(0);
         draw_text(
             pixmap,
             &mut self.text_engine,
@@ -1923,7 +1950,8 @@ mod tests {
     #[test]
     fn interactive_value_toggling_and_apply_reset() {
         let path = temp_config_path("toggle");
-        let mut app = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+        let mut app =
+            ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
 
         app.trigger_action(ControlAction::CycleThemePreset);
         assert_eq!(app.config().theme_preset, ThemePreset::LiquidGlass);
@@ -1958,7 +1986,8 @@ mod tests {
     #[test]
     fn ui_and_mono_font_cycling_and_persistence() {
         let path = temp_config_path("fonts");
-        let mut app = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+        let mut app =
+            ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
 
         assert_eq!(app.config().ui_font, "Noto Sans");
         assert_eq!(app.config().mono_font, "JetBrains Mono");
@@ -1980,7 +2009,8 @@ mod tests {
 
         // Apply and reload from disk to verify persistence & manifest application.
         app.trigger_action(ControlAction::Apply);
-        let reloaded = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+        let reloaded =
+            ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
         assert_eq!(reloaded.config().ui_font, "Liberation Sans");
         assert_eq!(reloaded.config().mono_font, "Fira Code");
         assert_eq!(reloaded.manifest().text.font_family, "Liberation Sans");
@@ -2056,7 +2086,8 @@ mod tests {
     #[test]
     fn compiz_window_effects_toggling_cycling_and_persistence() {
         let path = temp_config_path("compiz-effects");
-        let mut app = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+        let mut app =
+            ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
 
         assert!(app.config().wobbly_enabled);
         assert_eq!(app.config().window_drag_effect, "wobbly");
@@ -2105,8 +2136,11 @@ mod tests {
 
         // Backwards-compatibility: older TOML without effect fields uses defaults.
         let legacy_path = temp_config_path("compiz-legacy");
-        fs::write(&legacy_path, "theme_preset = \"plastik\"\nvirtual_desktop_count = 4\n")
-            .expect("write legacy TOML");
+        fs::write(
+            &legacy_path,
+            "theme_preset = \"plastik\"\nvirtual_desktop_count = 4\n",
+        )
+        .expect("write legacy TOML");
         let legacy = ControlCenterConfig::load_from_path(&legacy_path).expect("load legacy TOML");
         assert!(legacy.wobbly_enabled);
         assert_eq!(legacy.window_drag_effect, "wobbly");
@@ -2156,7 +2190,10 @@ mod tests {
         assert_eq!(parsed["method"], "compositor.effects.set");
         assert_eq!(parsed["params"]["wobbly_enabled"], false);
         assert_eq!(parsed["params"]["window_drag_effect"], "jelly_bounce");
-        assert_eq!(parsed["params"]["window_open_close_effect"], "burn_dissolve");
+        assert_eq!(
+            parsed["params"]["window_open_close_effect"],
+            "burn_dissolve"
+        );
         assert_eq!(parsed["params"]["wobbly_preset"], "super_jelly");
 
         let _ = fs::remove_file(&sock_path);

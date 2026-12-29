@@ -65,10 +65,30 @@ ipc = false
     #[test]
     fn plugin_manifest_slots_and_runtimes() {
         let cases = [
-            ("krunner_provider", "wasm", PluginSlot::KRunnerProvider, PluginRuntime::Wasm),
-            ("files_action", "dbus", PluginSlot::FilesAction, PluginRuntime::Dbus),
-            ("amarok_panel", "process", PluginSlot::AmarokPanel, PluginRuntime::Process),
-            ("ai_tool", "process", PluginSlot::AiTool, PluginRuntime::Process),
+            (
+                "krunner_provider",
+                "wasm",
+                PluginSlot::KRunnerProvider,
+                PluginRuntime::Wasm,
+            ),
+            (
+                "files_action",
+                "dbus",
+                PluginSlot::FilesAction,
+                PluginRuntime::Dbus,
+            ),
+            (
+                "amarok_panel",
+                "process",
+                PluginSlot::AmarokPanel,
+                PluginRuntime::Process,
+            ),
+            (
+                "ai_tool",
+                "process",
+                PluginSlot::AiTool,
+                PluginRuntime::Process,
+            ),
         ];
 
         for (slot_str, runtime_str, expected_slot, expected_runtime) in cases {
@@ -265,12 +285,11 @@ ipc = true
         let weather = registry.get("org.kde35.weather").expect("weather plugin");
         assert!(weather.manifest.permissions.network);
         assert!(!weather.manifest.permissions.ipc);
+        assert_eq!(registry.list_by_slot(PluginSlot::AmarokPanel).len(), 1);
         assert_eq!(
-            registry.list_by_slot(PluginSlot::AmarokPanel).len(),
-            1
-        );
-        assert_eq!(
-            registry.resolve_entrypoint("org.kde35.weather").expect("entrypoint"),
+            registry
+                .resolve_entrypoint("org.kde35.weather")
+                .expect("entrypoint"),
             p1.join("./run.sh")
         );
     }
@@ -357,10 +376,8 @@ ipc = false
             .expect("render_widget RPC");
 
         let manifest = theme_engine::ThemeManifest::plastik_2026();
-        let bridge_1x = WidgetBridge::new(
-            &manifest,
-            theme_engine::RenderContext::new(1.0, 1920, 1080),
-        );
+        let bridge_1x =
+            WidgetBridge::new(&manifest, theme_engine::RenderContext::new(1.0, 1920, 1080));
         let bridged_1x = bridge_1x.layout(
             &widget_tree,
             theme_engine::RenderRect {
@@ -398,10 +415,8 @@ ipc = false
         assert_eq!(bridged_1x[2].action_id.as_deref(), Some("refresh"));
 
         // Verify HiDPI scale_factor = 2.0 doubles icon & spacing metrics.
-        let bridge_2x = WidgetBridge::new(
-            &manifest,
-            theme_engine::RenderContext::new(2.0, 3840, 2160),
-        );
+        let bridge_2x =
+            WidgetBridge::new(&manifest, theme_engine::RenderContext::new(2.0, 3840, 2160));
         assert_eq!(bridge_2x.icon_size_px(SemanticIconSize::Small), 32);
         assert_eq!(
             bridge_2x.spacing_px(SemanticSpacing::Normal),
@@ -472,7 +487,10 @@ entrypoint = "./crasher.sh"
             matches!(result, Err(PluginError::ProcessCrashed { .. })),
             "expected ProcessCrashed, got {result:?}"
         );
-        assert_eq!(host.status("org.kde35.crasher"), Some(PluginStatus::Crashed));
+        assert_eq!(
+            host.status("org.kde35.crasher"),
+            Some(PluginStatus::Crashed)
+        );
         assert!(host.pid("org.kde35.crasher").is_none());
         assert!(host.last_error("org.kde35.crasher").is_some());
 

@@ -232,7 +232,9 @@ where
 
 fn parse_theme(args: &[String]) -> Result<ThemeCommand, CliParseError> {
     let Some(sub) = args.first().map(String::as_str) else {
-        return Err(CliParseError::MissingArgument("theme subcommand (list|set)"));
+        return Err(CliParseError::MissingArgument(
+            "theme subcommand (list|set)",
+        ));
     };
     match sub {
         "list" => {
@@ -324,11 +326,13 @@ fn parse_window(args: &[String]) -> Result<WindowCommand, CliParseError> {
                         let val = args
                             .get(i + 1)
                             .ok_or(CliParseError::MissingArgument("--workspace <n>"))?;
-                        let parsed = val.parse::<u32>().map_err(|e| CliParseError::InvalidValue {
-                            flag: "--workspace",
-                            value: val.clone(),
-                            reason: e.to_string(),
-                        })?;
+                        let parsed =
+                            val.parse::<u32>()
+                                .map_err(|e| CliParseError::InvalidValue {
+                                    flag: "--workspace",
+                                    value: val.clone(),
+                                    reason: e.to_string(),
+                                })?;
                         workspace = Some(parsed);
                         i += 2;
                     }
@@ -580,11 +584,13 @@ fn parse_workspace(args: &[String]) -> Result<WorkspaceCommand, CliParseError> {
             let Some(ws_str) = args.get(1) else {
                 return Err(CliParseError::MissingArgument("<desktop>"));
             };
-            let workspace = ws_str.parse::<u32>().map_err(|_| CliParseError::InvalidValue {
-                flag: "workspace",
-                value: ws_str.clone(),
-                reason: "expected positive integer desktop number".to_string(),
-            })?;
+            let workspace = ws_str
+                .parse::<u32>()
+                .map_err(|_| CliParseError::InvalidValue {
+                    flag: "workspace",
+                    value: ws_str.clone(),
+                    reason: "expected positive integer desktop number".to_string(),
+                })?;
             ensure_no_extra(&args[2..])?;
             Ok(WorkspaceCommand::Switch { workspace })
         }
@@ -638,8 +644,7 @@ mod tests {
             })
         );
 
-        let outcome_with_args =
-            parse_args(["--json", "dispatch", "workspace", "3"]).unwrap();
+        let outcome_with_args = parse_args(["--json", "dispatch", "workspace", "3"]).unwrap();
         assert_eq!(
             outcome_with_args,
             ParseOutcome::Run(CliArgs {

@@ -69,7 +69,12 @@ pub struct DrmScanoutPlan {
 impl DrmScanoutPlan {
     /// Creates a new scanout plan in [`DpmsState::On`] with full initial damage.
     #[must_use]
-    pub fn new(connector_name: impl Into<String>, width: i32, height: i32, refresh_mhz: i32) -> Self {
+    pub fn new(
+        connector_name: impl Into<String>,
+        width: i32,
+        height: i32,
+        refresh_mhz: i32,
+    ) -> Self {
         let initial_damage = if width > 0 && height > 0 {
             vec![Rectangle::from_size(Size::from((width, height)))]
         } else {
@@ -467,10 +472,7 @@ impl OutputLayout {
 
 /// Computes the rounded logical size from a physical pixel size and scale factor.
 #[must_use]
-pub fn logical_size_for(
-    physical: Size<i32, Physical>,
-    scale_factor: f64,
-) -> Size<i32, Logical> {
+pub fn logical_size_for(physical: Size<i32, Physical>, scale_factor: f64) -> Size<i32, Logical> {
     let w = (f64::from(physical.w) / scale_factor).round().max(1.0) as i32;
     let h = (f64::from(physical.h) / scale_factor).round().max(1.0) as i32;
     Size::from((w, h))
@@ -659,14 +661,9 @@ impl LibinputEventBridge {
 
                     let input_key = keysym_to_input_key(sym);
                     let typed_char = sym.key_char();
-                    match runtime.handle_key_event(
-                        comp_state,
-                        mods,
-                        input_key,
-                        pressed,
-                        typed_char,
-                        now,
-                    ) {
+                    match runtime
+                        .handle_key_event(comp_state, mods, input_key, pressed, typed_char, now)
+                    {
                         LiveKeyOutcome::GlobalShortcut(shortcut) => {
                             runtime.execute_global_shortcut(comp_state, shortcut);
                             FilterResult::Intercept(())
@@ -689,14 +686,11 @@ impl LibinputEventBridge {
         pos: Point<f64, Logical>,
         time_msec: u32,
     ) {
-        let surface_under = state
-            .space
-            .element_under(pos)
-            .and_then(|(window, loc)| {
-                window
-                    .surface_under(pos - loc.to_f64(), WindowSurfaceType::ALL)
-                    .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
-            });
+        let surface_under = state.space.element_under(pos).and_then(|(window, loc)| {
+            window
+                .surface_under(pos - loc.to_f64(), WindowSurfaceType::ALL)
+                .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+        });
 
         if let Some(pointer) = state.pointer.clone() {
             let serial = SERIAL_COUNTER.next_serial();
@@ -719,7 +713,9 @@ impl LibinputEventBridge {
         &mut self,
         state: &mut CompositorState,
         runtime: &mut LiveCompositorRuntime,
-        event: smithay::backend::input::InputEvent<smithay::backend::libinput::LibinputInputBackend>,
+        event: smithay::backend::input::InputEvent<
+            smithay::backend::libinput::LibinputInputBackend,
+        >,
     ) {
         use smithay::backend::input::{
             AbsolutePositionEvent, Event as InputEventTrait, InputEvent, KeyboardKeyEvent,
@@ -785,7 +781,12 @@ pub fn create_drm_runtime(
     output_size: Size<i32, Physical>,
     scale_factor: f64,
 ) -> Result<LiveCompositorRuntime> {
-    LiveCompositorRuntime::new(state.theme.clone(), output_size, scale_factor, Instant::now())
+    LiveCompositorRuntime::new(
+        state.theme.clone(),
+        output_size,
+        scale_factor,
+        Instant::now(),
+    )
 }
 
 /// Advances idle evaluation, animations, and prepares SSD/lockscreen buffers for a DRM/KMS frame.
@@ -825,7 +826,12 @@ pub fn run_drm_with_config(
     config: DrmSessionConfig,
     ipc_socket_path: Option<PathBuf>,
 ) -> Result<()> {
-    use std::{collections::HashMap, path::Path, sync::Arc, time::{Duration, Instant}};
+    use std::{
+        collections::HashMap,
+        path::Path,
+        sync::Arc,
+        time::{Duration, Instant},
+    };
 
     use anyhow::Context;
     use smithay::{
@@ -912,7 +918,11 @@ pub fn run_drm_with_config(
                 };
                 let mut plan =
                     DrmScanoutPlan::new(name.clone(), i32::from(w), i32::from(h), refresh_mhz);
-                let dpms = self.dpms_states.get(&name).copied().unwrap_or(DpmsState::On);
+                let dpms = self
+                    .dpms_states
+                    .get(&name)
+                    .copied()
+                    .unwrap_or(DpmsState::On);
                 plan.set_dpms(dpms);
                 // Bind the GBM allocator readiness check so scanout surfaces and buffer allocation stay coupled.
                 let _ = smithay::backend::allocator::Allocator::create_buffer(
@@ -1030,7 +1040,10 @@ pub fn run_drm_with_config(
                             "failed to apply DRM VRR_ENABLED property"
                         );
                     } else {
-                        info!(output = connector_name, enabled, "applied DRM VRR_ENABLED property");
+                        info!(
+                            output = connector_name,
+                            enabled, "applied DRM VRR_ENABLED property"
+                        );
                     }
                     return;
                 }
@@ -1038,10 +1051,7 @@ pub fn run_drm_with_config(
         }
     }
 
-    fn scan_drm_connectors(
-        drm: &DrmDevice,
-        config: &DrmSessionConfig,
-    ) -> Vec<OutputConfig> {
+    fn scan_drm_connectors(drm: &DrmDevice, config: &DrmSessionConfig) -> Vec<OutputConfig> {
         let Ok(res_handles) = drm.resource_handles() else {
             return Vec::new();
         };
@@ -1105,11 +1115,7 @@ pub fn run_drm_with_config(
             gpu.ensure_scanout_surfaces(&data.config);
             for (name, enabled) in vrr_targets {
                 apply_connector_vrr_property(&gpu.drm, &name, enabled);
-                let dpms = gpu
-                    .dpms_states
-                    .get(&name)
-                    .copied()
-                    .unwrap_or(DpmsState::On);
+                let dpms = gpu.dpms_states.get(&name).copied().unwrap_or(DpmsState::On);
                 let _ = gpu.set_connector_dpms(&name, dpms);
             }
             let old_names = std::mem::replace(&mut gpu.connector_names, new_names.clone());
@@ -1157,16 +1163,17 @@ pub fn run_drm_with_config(
         };
         let allocator = GbmAllocator::new(gbm, GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT);
 
-        if let Err(err) = data.loop_handle.insert_source(notifier, move |event, _meta, state_data| {
-            match event {
-                DrmEvent::VBlank(_crtc) => {
-                    state_data.state.send_frames(0);
-                }
-                DrmEvent::Error(err) => {
-                    warn!(?err, "DRM device event error");
-                }
-            }
-        }) {
+        if let Err(err) =
+            data.loop_handle
+                .insert_source(notifier, move |event, _meta, state_data| match event {
+                    DrmEvent::VBlank(_crtc) => {
+                        state_data.state.send_frames(0);
+                    }
+                    DrmEvent::Error(err) => {
+                        warn!(?err, "DRM device event error");
+                    }
+                })
+        {
             warn!(path = %path.display(), ?err, "failed to register DrmDeviceNotifier in calloop");
         }
 
@@ -1216,8 +1223,7 @@ pub fn run_drm_with_config(
         .map_err(|()| anyhow!("assign libinput seat '{seat_name}'"))?;
     let libinput_backend = LibinputInputBackend::new(libinput_context.clone());
 
-    let mut display: Display<CompositorState> =
-        Display::new().context("create Wayland display")?;
+    let mut display: Display<CompositorState> = Display::new().context("create Wayland display")?;
     let dh = display.handle();
     let mut state = CompositorState::new(&dh);
 
@@ -1245,7 +1251,11 @@ pub fn run_drm_with_config(
         .first()
         .map(|o| o.physical_size)
         .unwrap_or_else(|| Size::from((1920, 1080)));
-    let primary_scale = layout.outputs().first().map(|o| o.scale_factor).unwrap_or(1.0);
+    let primary_scale = layout
+        .outputs()
+        .first()
+        .map(|o| o.scale_factor)
+        .unwrap_or(1.0);
     let runtime = create_drm_runtime(&state, primary_size, primary_scale)?;
 
     let mut data = DrmLoopData {
@@ -1400,11 +1410,15 @@ mod tests {
         assert_eq!(bounds.size, Size::from((3840, 1080)));
 
         assert_eq!(
-            layout.output_at(Point::from((960, 540))).map(|o| o.name.as_str()),
+            layout
+                .output_at(Point::from((960, 540)))
+                .map(|o| o.name.as_str()),
             Some("DP-1")
         );
         assert_eq!(
-            layout.output_at(Point::from((2400, 540))).map(|o| o.name.as_str()),
+            layout
+                .output_at(Point::from((2400, 540)))
+                .map(|o| o.name.as_str()),
             Some("HDMI-A-1")
         );
         assert!(layout.output_at(Point::from((4000, 540))).is_none());
@@ -1412,10 +1426,20 @@ mod tests {
 
     #[test]
     fn output_layout_rejects_invalid_scale_or_size() {
-        let bad_scale = vec![OutputConfig::new("DP-1", Size::from((1920, 1080)), 60_000, 0.0)];
+        let bad_scale = vec![OutputConfig::new(
+            "DP-1",
+            Size::from((1920, 1080)),
+            60_000,
+            0.0,
+        )];
         assert!(OutputLayout::from_configs(&bad_scale).is_err());
 
-        let bad_size = vec![OutputConfig::new("DP-1", Size::from((0, 1080)), 60_000, 1.0)];
+        let bad_size = vec![OutputConfig::new(
+            "DP-1",
+            Size::from((0, 1080)),
+            60_000,
+            1.0,
+        )];
         assert!(OutputLayout::from_configs(&bad_size).is_err());
     }
 

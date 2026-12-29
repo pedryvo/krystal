@@ -450,7 +450,8 @@ impl WindowApp for NotesApp {
 
         if let Some(note) = self.notes.get(self.selected_index) {
             let title_style = TextStyle::from_manifest(&self.manifest).with_size_multiplier(
-                self.manifest.text.type_scale.subtitle_pt / self.manifest.text.base_size_pt.max(1.0),
+                self.manifest.text.type_scale.subtitle_pt
+                    / self.manifest.text.base_size_pt.max(1.0),
             );
             let title_str = if self.focus == EditorFocus::Title {
                 format!("{}|", note.title)
@@ -735,8 +736,7 @@ mod tests {
         }
 
         // Reload from disk in a fresh instance.
-        let mut reloaded =
-            NotesApp::with_storage_path(ThemeManifest::plastik_2026(), path.clone());
+        let mut reloaded = NotesApp::with_storage_path(ThemeManifest::plastik_2026(), path.clone());
         assert_eq!(reloaded.notes().len(), 2);
         assert_eq!(reloaded.notes()[1].title, "Shopping");
         assert_eq!(reloaded.notes()[1].body, "- Milk\n- Coffee");
@@ -755,12 +755,11 @@ mod tests {
         let mut app = NotesApp::with_storage_path(ThemeManifest::plastik_2026(), path.clone());
         app.add_note("Design", "## Theme tokens\n- Plastik 2026");
 
-        let px_1x = WindowHost::render_once_headless(&mut app, 640, 440, 1.0)
-            .expect("render 1.0x");
+        let px_1x = WindowHost::render_once_headless(&mut app, 640, 440, 1.0).expect("render 1.0x");
         assert_eq!((px_1x.width(), px_1x.height()), (640, 440));
 
-        let px_15x = WindowHost::render_once_headless(&mut app, 640, 440, 1.5)
-            .expect("render 1.5x");
+        let px_15x =
+            WindowHost::render_once_headless(&mut app, 640, 440, 1.5).expect("render 1.5x");
         assert_eq!((px_15x.width(), px_15x.height()), (960, 660));
 
         let _ = fs::remove_file(path);

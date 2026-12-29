@@ -197,7 +197,10 @@ impl fmt::Display for SessionLockError {
             Self::AlreadyLocked => write!(f, "session is already locking or locked"),
             Self::NotLocked => write!(f, "session is not locked"),
             Self::InvalidStateTransition { from, action } => {
-                write!(f, "invalid session lock transition '{action}' from {from:?}")
+                write!(
+                    f,
+                    "invalid session lock transition '{action}' from {from:?}"
+                )
             }
             Self::InvalidUsername(msg) => write!(f, "invalid username: {msg}"),
             Self::VerifierUnavailable(msg) => write!(f, "password verifier unavailable: {msg}"),
@@ -531,9 +534,7 @@ impl PasswordVerifier for UnixChkpwdVerifier {
         }
 
         let status = child.wait().map_err(|err| {
-            SessionLockError::VerifierUnavailable(format!(
-                "failed waiting for unix_chkpwd: {err}"
-            ))
+            SessionLockError::VerifierUnavailable(format!("failed waiting for unix_chkpwd: {err}"))
         })?;
 
         Ok(status.success())
@@ -650,7 +651,13 @@ impl LockScreenRenderer {
         let backdrop_top = color_to_premul_rgba8(&self.manifest.colors.titlebar_inactive)?;
         let backdrop_bottom = color_to_premul_rgba8(&self.manifest.colors.shadow)?;
         let mut frame = vec![0u8; (physical_width * physical_height * 4) as usize];
-        fill_vertical_gradient(&mut frame, physical_width, physical_height, backdrop_top, backdrop_bottom);
+        fill_vertical_gradient(
+            &mut frame,
+            physical_width,
+            physical_height,
+            backdrop_top,
+            backdrop_bottom,
+        );
 
         // Centered classic KDE 3.5 dialog dimensions scaled by physical `scale_factor`.
         let dialog_w = scale
@@ -1065,8 +1072,8 @@ fn composite_premul_onto_premul(
             }
             let inv_a = 1.0 - (f32::from(sa) / 255.0);
             for ch in 0..4 {
-                let blended = f32::from(src_premul[s_idx + ch])
-                    + f32::from(dst_premul[d_idx + ch]) * inv_a;
+                let blended =
+                    f32::from(src_premul[s_idx + ch]) + f32::from(dst_premul[d_idx + ch]) * inv_a;
                 dst_premul[d_idx + ch] = blended.round().clamp(0.0, 255.0) as u8;
             }
         }
@@ -1214,9 +1221,7 @@ mod tests {
             Err(SessionLockError::AlreadyLocked)
         );
 
-        lock_mgr
-            .commit_lock_surface()
-            .expect("commit lock surface");
+        lock_mgr.commit_lock_surface().expect("commit lock surface");
         assert_eq!(lock_mgr.state(), LockState::Locked);
 
         // Failed password keeps session locked and records failure.

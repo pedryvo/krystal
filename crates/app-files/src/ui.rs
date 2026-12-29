@@ -34,7 +34,12 @@ pub struct FileItem {
 
 impl FileItem {
     /// Creates a `FileItem` with an automatically resolved Crystal SVG icon ID.
-    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>, is_dir: bool, size_bytes: u64) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        path: impl Into<PathBuf>,
+        is_dir: bool,
+        size_bytes: u64,
+    ) -> Self {
         let name = name.into();
         let path = path.into();
         let icon_id = resolve_icon_id(&name, is_dir, None);
@@ -250,8 +255,8 @@ fn collect_visible_nodes(node: &TreeNode, depth: usize, out: &mut Vec<VisibleTre
 
 fn read_dir_children(dir: &Path) -> Result<Vec<TreeNode>> {
     let mut children = Vec::new();
-    let entries = fs::read_dir(dir)
-        .with_context(|| format!("failed to read directory {}", dir.display()))?;
+    let entries =
+        fs::read_dir(dir).with_context(|| format!("failed to read directory {}", dir.display()))?;
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -268,12 +273,15 @@ fn read_dir_children(dir: &Path) -> Result<Vec<TreeNode>> {
 
 fn read_dir_items(dir: &Path) -> Result<Vec<FileItem>> {
     let mut items = Vec::new();
-    let entries = fs::read_dir(dir)
-        .with_context(|| format!("failed to read directory {}", dir.display()))?;
+    let entries =
+        fs::read_dir(dir).with_context(|| format!("failed to read directory {}", dir.display()))?;
     for entry in entries.flatten() {
         let path = entry.path();
         let meta = entry.metadata().ok();
-        let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or_else(|| path.is_dir());
+        let is_dir = meta
+            .as_ref()
+            .map(|m| m.is_dir())
+            .unwrap_or_else(|| path.is_dir());
         let size_bytes = if is_dir {
             0
         } else {
@@ -811,10 +819,7 @@ fn hit_test_drop_target(
 }
 
 fn rect_contains(rect: RenderRect, x: i32, y: i32) -> bool {
-    x >= rect.x
-        && y >= rect.y
-        && x < rect.x + rect.width as i32
-        && y < rect.y + rect.height as i32
+    x >= rect.x && y >= rect.y && x < rect.x + rect.width as i32 && y < rect.y + rect.height as i32
 }
 
 /// Physical-pixel layout geometry for a directory tree row.
@@ -918,7 +923,9 @@ pub fn compute_layout(
 
     // 2. Address bar (breadcrumbs on left, path input on right)
     let addr_y = toolbar_bounds.height as i32;
-    let addr_h = (metrics.titlebar_height + metrics.padding * 0.5).round().max(1.0) as u32;
+    let addr_h = (metrics.titlebar_height + metrics.padding * 0.5)
+        .round()
+        .max(1.0) as u32;
     let address_bar_bounds = RenderRect {
         x: 0,
         y: addr_y,
@@ -969,7 +976,9 @@ pub fn compute_layout(
     let tab_count = state.tabs().len().max(1) as u32;
     let max_tab_w = (metrics.icon_large * 5.0).round() as u32;
     let avail_tab_w = total_w.saturating_sub(pad_u * 2);
-    let tab_w = (avail_tab_w / tab_count).min(max_tab_w).max(metrics.icon_large as u32);
+    let tab_w = (avail_tab_w / tab_count)
+        .min(max_tab_w)
+        .max(metrics.icon_large as u32);
     let mut tab_rects = Vec::with_capacity(state.tabs().len());
     let mut tx = pad;
     for tab in state.tabs() {
@@ -1276,9 +1285,12 @@ impl FileManagerRenderer {
                 *rect,
             )?;
             composite_pixmap(&mut dst, &btn_pix, rect.x, rect.y);
-            let raster = self
-                .text_engine
-                .rasterize_text(action.label(), ctx.scale_factor, hinting, text_rgba);
+            let raster = self.text_engine.rasterize_text(
+                action.label(),
+                ctx.scale_factor,
+                hinting,
+                text_rgba,
+            );
             composite_centered_text(&mut dst, &raster, *rect);
         }
 
@@ -1591,8 +1603,12 @@ pub fn render_empty_folder_state(
 
     let manifest = renderer.manifest();
     let text_rgba = parse_text_rgba(manifest)?;
-    let surface_color = parse_hex_color(&manifest.colors.surface)
-        .with_context(|| format!("invalid manifest surface color '{}'", manifest.colors.surface))?;
+    let surface_color = parse_hex_color(&manifest.colors.surface).with_context(|| {
+        format!(
+            "invalid manifest surface color '{}'",
+            manifest.colors.surface
+        )
+    })?;
     let surf_u8 = surface_color.to_color_u8();
     let muted_rgba = [
         ((text_rgba[0] as f32 * 0.65) + (surf_u8.red() as f32 * 0.35)).round() as u8,
@@ -1604,17 +1620,15 @@ pub fn render_empty_folder_state(
 
     let icon_logical = manifest.metrics.icon_sizes.large.round().max(32.0) as u32;
     let icon_pix = if let Ok(mut cache) = renderer.icon_cache().lock() {
-        cache.get_or_load_icon("folder", icon_logical, ctx.scale_factor).ok()
+        cache
+            .get_or_load_icon("folder", icon_logical, ctx.scale_factor)
+            .ok()
     } else {
         None
     };
 
-    let title_raster = text_engine.rasterize_text(
-        "This folder is empty",
-        ctx.scale_factor,
-        hinting,
-        text_rgba,
-    );
+    let title_raster =
+        text_engine.rasterize_text("This folder is empty", ctx.scale_factor, hinting, text_rgba);
     let hint_raster = text_engine.rasterize_text(
         "Drop files here or use New Folder to add items.",
         ctx.scale_factor,
@@ -1624,7 +1638,8 @@ pub fn render_empty_folder_state(
 
     let pad = metrics.padding.round().max(6.0) as i32;
     let icon_h = icon_pix.as_ref().map(|p| p.height() as i32).unwrap_or(0);
-    let total_h = icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + hint_raster.height as i32;
+    let total_h =
+        icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + hint_raster.height as i32;
     let mut cursor_y = bounds.y + ((bounds.height as i32 - total_h) / 2).max(0);
 
     if let Some(icon) = icon_pix {
@@ -1661,8 +1676,13 @@ fn parse_text_rgba(manifest: &ThemeManifest) -> Result<[u8; 4]> {
 }
 
 fn with_alpha(color: Color, alpha: f32) -> Color {
-    Color::from_rgba(color.red(), color.green(), color.blue(), alpha.clamp(0.0, 1.0))
-        .unwrap_or(color)
+    Color::from_rgba(
+        color.red(),
+        color.green(),
+        color.blue(),
+        alpha.clamp(0.0, 1.0),
+    )
+    .unwrap_or(color)
 }
 
 fn build_rounded_rect(rect: RenderRect, radius: f32) -> Option<tiny_skia::Path> {
@@ -1699,7 +1719,13 @@ fn fill_rounded_rect(dst: &mut Pixmap, rect: RenderRect, color: Color, radius: f
     let mut paint = Paint::default();
     paint.set_color(color);
     paint.anti_alias = true;
-    dst.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+    dst.fill_path(
+        &path,
+        &paint,
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
 }
 
 fn stroke_rect_outline(

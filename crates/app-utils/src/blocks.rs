@@ -189,10 +189,7 @@ impl BlocksApp {
         refill_bag(&mut bag, &mut rng);
         let first_kind = bag.pop().unwrap_or(TetrominoKind::T);
         let next_kind = bag.pop().unwrap_or(TetrominoKind::I);
-        let high_score = high_score_path
-            .as_deref()
-            .map(load_high_score)
-            .unwrap_or(0);
+        let high_score = high_score_path.as_deref().map(load_high_score).unwrap_or(0);
 
         let renderer = VectorThemeRenderer::new(manifest.clone());
         let text_engine = TextEngine::from_manifest(&manifest);
@@ -259,7 +256,12 @@ impl BlocksApp {
 
     /// Sets a board cell directly (for deterministic unit tests).
     #[cfg(test)]
-    pub(crate) fn set_cell_for_test(&mut self, col: usize, row: usize, kind: Option<TetrominoKind>) {
+    pub(crate) fn set_cell_for_test(
+        &mut self,
+        col: usize,
+        row: usize,
+        kind: Option<TetrominoKind>,
+    ) {
         if col < BOARD_COLS && row < BOARD_ROWS {
             self.board[row][col] = kind;
         }
@@ -597,18 +599,12 @@ impl WindowApp for BlocksApp {
         )?;
 
         let (bx, by, cell, sidebar_x) = self.board_geometry();
-        let board_phys = LogicalRect::new(
-            bx,
-            by,
-            cell * BOARD_COLS as f32,
-            cell * BOARD_ROWS as f32,
-        )
-        .to_physical(s);
-        let panel_px = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            board_phys,
-        )?;
+        let board_phys =
+            LogicalRect::new(bx, by, cell * BOARD_COLS as f32, cell * BOARD_ROWS as f32)
+                .to_physical(s);
+        let panel_px =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, board_phys)?;
         canvas.draw_pixmap(
             board_phys.x,
             board_phys.y,
@@ -682,11 +678,9 @@ impl WindowApp for BlocksApp {
 
         // Sidebar: Next preview & stats
         let next_box = LogicalRect::new(sidebar_x, by, 128.0, 96.0).to_physical(s);
-        let next_panel = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            next_box,
-        )?;
+        let next_panel =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, next_box)?;
         canvas.draw_pixmap(
             next_box.x,
             next_box.y,
@@ -950,7 +944,11 @@ fn default_high_score_path() -> Option<PathBuf> {
     if let Ok(xdg) = std::env::var("XDG_DATA_HOME")
         && !xdg.is_empty()
     {
-        return Some(PathBuf::from(xdg).join("kde35-rs").join("blocks_highscore.json"));
+        return Some(
+            PathBuf::from(xdg)
+                .join("kde35-rs")
+                .join("blocks_highscore.json"),
+        );
     }
     if let Ok(home) = std::env::var("HOME")
         && !home.is_empty()
@@ -1062,13 +1060,13 @@ mod tests {
     #[test]
     fn headless_render_1x_and_15x() {
         let mut app = BlocksApp::new_with_seed_and_path(5, None);
-        let pm_1x = WindowHost::render_once_headless(&mut app, 460, 540, 1.0)
-            .expect("render blocks 1.0x");
+        let pm_1x =
+            WindowHost::render_once_headless(&mut app, 460, 540, 1.0).expect("render blocks 1.0x");
         assert_eq!(pm_1x.width(), 460);
         assert_eq!(pm_1x.height(), 540);
 
-        let pm_15x = WindowHost::render_once_headless(&mut app, 460, 540, 1.5)
-            .expect("render blocks 1.5x");
+        let pm_15x =
+            WindowHost::render_once_headless(&mut app, 460, 540, 1.5).expect("render blocks 1.5x");
         assert_eq!(pm_15x.width(), 690);
         assert_eq!(pm_15x.height(), 810);
     }

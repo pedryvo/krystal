@@ -110,14 +110,8 @@ mod tests {
     #[test]
     fn parse_help_and_list() {
         assert_eq!(parse_args(vec_args(&[])).unwrap(), CliCommand::Help);
-        assert_eq!(
-            parse_args(vec_args(&["--help"])).unwrap(),
-            CliCommand::Help
-        );
-        assert_eq!(
-            parse_args(vec_args(&["--list"])).unwrap(),
-            CliCommand::List
-        );
+        assert_eq!(parse_args(vec_args(&["--help"])).unwrap(), CliCommand::Help);
+        assert_eq!(parse_args(vec_args(&["--list"])).unwrap(), CliCommand::List);
         assert_eq!(parse_args(vec_args(&["-l"])).unwrap(), CliCommand::List);
     }
 

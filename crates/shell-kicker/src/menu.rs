@@ -59,9 +59,7 @@ impl MenuCategory {
     }
 
     /// Maps a list of Freedesktop `Categories=` tokens to a [`MenuCategory`].
-    pub fn from_freedesktop_categories<'a>(
-        categories: impl IntoIterator<Item = &'a str>,
-    ) -> Self {
+    pub fn from_freedesktop_categories<'a>(categories: impl IntoIterator<Item = &'a str>) -> Self {
         let mut fallback = None;
 
         for raw in categories {
@@ -189,14 +187,7 @@ impl IconResolver {
 
         // Priority order when resolving bare names without a category prefix.
         let category_priority = [
-            "app",
-            "category",
-            "filesys",
-            "device",
-            "action",
-            "actions",
-            "system",
-            "mime",
+            "app", "category", "filesys", "device", "action", "actions", "system", "mime",
         ];
 
         for category in category_priority {
@@ -241,7 +232,12 @@ impl IconResolver {
 
         // 1. Direct Crystal SVG ID (e.g. "app/kmenu", "category/applications-internet").
         if let Some(paths) = self.by_id.get(&normalized) {
-            return Some(Self::build_resolved(trimmed, normalized, paths, preferred_size));
+            return Some(Self::build_resolved(
+                trimmed,
+                normalized,
+                paths,
+                preferred_size,
+            ));
         }
 
         // 2. Essential alias match.
@@ -635,9 +631,11 @@ impl CascadeMenu {
             .collect();
 
         scored.sort_by(|(score_a, a), (score_b, b)| {
-            score_b
-                .cmp(score_a)
-                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+            score_b.cmp(score_a).then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
         });
 
         scored.into_iter().map(|(_, entry)| entry).collect()
@@ -1128,7 +1126,9 @@ impl PowerUserMenu {
         let selected_id = visible.get(self.selected_index)?.id.clone();
 
         let current_items = self.current_level_items();
-        let real_index = current_items.iter().position(|item| item.id == selected_id)?;
+        let real_index = current_items
+            .iter()
+            .position(|item| item.id == selected_id)?;
         let item = &current_items[real_index];
 
         if !item.children.is_empty() {
@@ -1171,10 +1171,8 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .expect("system clock after epoch")
                 .as_nanos();
-            let dir = std::env::temp_dir().join(format!(
-                "kde35_rs_{prefix}_{}_{nanos}",
-                std::process::id()
-            ));
+            let dir = std::env::temp_dir()
+                .join(format!("kde35_rs_{prefix}_{}_{nanos}", std::process::id()));
             std::fs::create_dir_all(&dir).expect("create temp dir");
             Self { path: dir }
         }
@@ -1294,11 +1292,7 @@ mod tests {
 
         // Hidden entry is excluded.
         assert_eq!(menu.all_entries().len(), 6);
-        assert!(
-            menu.all_entries()
-                .iter()
-                .all(|e| e.name != "Hidden Helper")
-        );
+        assert!(menu.all_entries().iter().all(|e| e.name != "Hidden Helper"));
 
         // Verify all 6 standard categories are populated.
         assert_eq!(
@@ -1326,10 +1320,7 @@ mod tests {
         let kwrite = &menu.entries_in_category(MenuCategory::Utilities)[0];
         assert_eq!(kwrite.name, "KWrite");
         assert_eq!(
-            kwrite
-                .resolved_icon
-                .as_ref()
-                .map(|i| i.crystal_id.as_str()),
+            kwrite.resolved_icon.as_ref().map(|i| i.crystal_id.as_str()),
             Some("app/kwrite")
         );
     }
@@ -1431,7 +1422,12 @@ mod tests {
             .collect();
         assert_eq!(
             theme_labels,
-            vec!["plastik", "liquid-glass", "aqua-fruit-2000", "frutiger-aero"]
+            vec![
+                "plastik",
+                "liquid-glass",
+                "aqua-fruit-2000",
+                "frutiger-aero"
+            ]
         );
         power.select_next(); // liquid-glass
         let theme_action = power.activate_selected();
@@ -1467,10 +1463,10 @@ mod tests {
 
     #[test]
     fn real_repo_manifest_loads_and_resolves_icons() {
-        let manifest_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/manifest.json");
-        let resolver =
-            IconResolver::from_manifest_file(&manifest_path).expect("load repo assets/manifest.json");
+        let manifest_path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/manifest.json");
+        let resolver = IconResolver::from_manifest_file(&manifest_path)
+            .expect("load repo assets/manifest.json");
 
         let kmenu = resolver.resolve("kmenu", 32).expect("resolve kmenu");
         assert_eq!(kmenu.crystal_id, "app/kmenu");

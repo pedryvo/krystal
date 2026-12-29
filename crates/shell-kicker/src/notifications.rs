@@ -12,8 +12,8 @@ use anyhow::{Context, Result};
 use kde35_protocol::{NotificationSignal, NotificationUrgency};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
-    IconCache, RasterizedText, RenderContext, RenderRect, SemanticSurface,
-    SemanticWidget, TextEngine, ThemeManifest, ThemeRenderer, VectorThemeRenderer,
+    IconCache, RasterizedText, RenderContext, RenderRect, SemanticSurface, SemanticWidget,
+    TextEngine, ThemeManifest, ThemeRenderer, VectorThemeRenderer,
 };
 use tiny_skia::{Color, Paint, Pixmap, PixmapPaint, PremultipliedColorU8, Rect, Transform};
 use tokio::sync::{RwLock, broadcast};
@@ -289,7 +289,8 @@ impl NotificationCenter {
             self.allocate_id()
         };
 
-        let timeout_ms = resolve_timeout_ms(req.urgency, req.expire_timeout, self.default_timeout_ms);
+        let timeout_ms =
+            resolve_timeout_ms(req.urgency, req.expire_timeout, self.default_timeout_ms);
         let expires_at = timeout_ms.map(|ms| now + Duration::from_millis(u64::from(ms)));
 
         let notification = Notification {
@@ -726,7 +727,14 @@ impl NotificationToastRenderer {
         };
         let urgency_color = parse_hex_color(urgency_hex)
             .context("failed to parse urgency color from theme manifest")?;
-        fill_rect(&mut pixmap, 0.0, 0.0, stripe_w, height as f32, urgency_color);
+        fill_rect(
+            &mut pixmap,
+            0.0,
+            0.0,
+            stripe_w,
+            height as f32,
+            urgency_color,
+        );
 
         // Header label (app_name)
         let header_title = if notification.app_name.is_empty() {
@@ -825,7 +833,8 @@ impl NotificationToastRenderer {
                     )
                     .context("failed to render notification action button")?;
                 composite_pixmap(&mut pixmap, &btn_pixmap, btn_bounds.x, btn_bounds.y);
-                let label_x = btn_bounds.x + ((btn_bounds.width as i32 - label_raster.width as i32) / 2);
+                let label_x =
+                    btn_bounds.x + ((btn_bounds.width as i32 - label_raster.width as i32) / 2);
                 let label_y =
                     btn_bounds.y + ((btn_bounds.height as i32 - label_raster.height as i32) / 2);
                 composite_raster_text(&mut pixmap, &label_raster, label_x, label_y);
@@ -838,7 +847,10 @@ impl NotificationToastRenderer {
 
     /// Renders a vertical stack of visible notification toasts into a single `Pixmap`.
     /// Returns `Ok(None)` if `notifications` is empty (e.g. when Do-Not-Disturb is active).
-    pub fn render_toast_stack(&mut self, notifications: &[&Notification]) -> Result<Option<Pixmap>> {
+    pub fn render_toast_stack(
+        &mut self,
+        notifications: &[&Notification],
+    ) -> Result<Option<Pixmap>> {
         if notifications.is_empty() {
             return Ok(None);
         }

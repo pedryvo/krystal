@@ -74,7 +74,13 @@ pub fn draw_rounded_box(
     let mut paint = Paint::default();
     paint.set_color(fill);
     paint.anti_alias = true;
-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+    pixmap.fill_path(
+        &path,
+        &paint,
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
 
     if let Some((stroke_color, stroke_w)) = stroke
         && stroke_w > 0.0
@@ -142,14 +148,11 @@ pub fn render_window_chrome(
     composite_pixmap(pixmap, &titlebar, 0, 0);
 
     let title_rgba = parse_rgba_bytes(&manifest.colors.text_on_titlebar)?;
-    let title_style = TextStyle::from_manifest(manifest)
-        .with_size_multiplier(manifest.text.type_scale.subtitle_pt / manifest.text.base_size_pt.max(1.0));
-    let title_raster = text_engine.rasterize_text_with_style(
-        title,
-        &title_style,
-        ctx.scale_factor,
-        title_rgba,
+    let title_style = TextStyle::from_manifest(manifest).with_size_multiplier(
+        manifest.text.type_scale.subtitle_pt / manifest.text.base_size_pt.max(1.0),
     );
+    let title_raster =
+        text_engine.rasterize_text_with_style(title, &title_style, ctx.scale_factor, title_rgba);
     if title_raster.width > 0 && title_raster.height > 0 {
         let pad = metrics.padding.round() as i32;
         let tx = pad;
@@ -270,7 +273,14 @@ pub fn draw_text(
     if raster.width == 0 || raster.height == 0 {
         return;
     }
-    blit_rgba_over(pixmap, &raster.pixels, raster.width, raster.height, dst_x, dst_y);
+    blit_rgba_over(
+        pixmap,
+        &raster.pixels,
+        raster.width,
+        raster.height,
+        dst_x,
+        dst_y,
+    );
 }
 
 /// Draws text centered within `bounds` in physical pixels.
@@ -333,7 +343,8 @@ pub fn blit_rgba_over(
                 (sg + (dst_data[d_idx + 1] as u32 * inv_a + 127) / 255).min(255) as u8;
             dst_data[d_idx + 2] =
                 (sb + (dst_data[d_idx + 2] as u32 * inv_a + 127) / 255).min(255) as u8;
-            dst_data[d_idx + 3] = (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
+            dst_data[d_idx + 3] =
+                (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
         }
     }
 }

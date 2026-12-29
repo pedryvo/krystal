@@ -81,7 +81,11 @@ fn load_and_render_kicker_plugin(
     );
     let resp = invoke_plugin(&plugin_dir, &manifest.extension.entrypoint, &req, envs);
     assert_eq!(resp.id, RpcId::Number(1));
-    assert!(resp.error.is_none(), "unexpected RPC error: {:?}", resp.error);
+    assert!(
+        resp.error.is_none(),
+        "unexpected RPC error: {:?}",
+        resp.error
+    );
 
     let result = resp.result.expect("missing RPC result");
     let widget: WidgetNode = serde_json::from_value(result).expect("deserialize WidgetNode");
@@ -118,8 +122,16 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     match weather_widget {
         WidgetNode::Tooltip { child, .. } => match *child {
             WidgetNode::Row { children, .. } => {
-                assert!(children.iter().any(|n| matches!(n, WidgetNode::Icon { .. })));
-                assert!(children.iter().any(|n| matches!(n, WidgetNode::Label { .. })));
+                assert!(
+                    children
+                        .iter()
+                        .any(|n| matches!(n, WidgetNode::Icon { .. }))
+                );
+                assert!(
+                    children
+                        .iter()
+                        .any(|n| matches!(n, WidgetNode::Label { .. }))
+                );
                 assert!(children.iter().any(|n| matches!(
                     n,
                     WidgetNode::Button { id, .. } if id == "toggle_forecast"
@@ -134,10 +146,8 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     // 3. clipboard-history (isolated state dir)
     let clip_dir = std::env::temp_dir().join("kde35-test-clipboard-history");
     let _ = fs::remove_dir_all(&clip_dir);
-    let (clip_manifest, clip_widget) = load_and_render_kicker_plugin(
-        "clipboard-history",
-        &[("CLIPBOARD_HISTORY_DIR", &clip_dir)],
-    );
+    let (clip_manifest, clip_widget) =
+        load_and_render_kicker_plugin("clipboard-history", &[("CLIPBOARD_HISTORY_DIR", &clip_dir)]);
     assert_eq!(clip_manifest.plugin.id, "org.kde35.clipboard-history");
     match clip_widget {
         WidgetNode::Column { children, .. } => {
@@ -173,8 +183,7 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     let _ = fs::remove_dir_all(&clip_dir);
 
     // 4. media-mini-control
-    let (media_manifest, media_widget) =
-        load_and_render_kicker_plugin("media-mini-control", &[]);
+    let (media_manifest, media_widget) = load_and_render_kicker_plugin("media-mini-control", &[]);
     assert_eq!(media_manifest.plugin.id, "org.kde35.media-mini-control");
     match media_widget {
         WidgetNode::Row { children, .. } => {
@@ -186,7 +195,11 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
                 n,
                 WidgetNode::Button { id, .. } if id == "next"
             )));
-            assert!(children.iter().any(|n| matches!(n, WidgetNode::Label { .. })));
+            assert!(
+                children
+                    .iter()
+                    .any(|n| matches!(n, WidgetNode::Label { .. }))
+            );
         }
         other => panic!("expected Row root for media-mini-control, got {other:?}"),
     }

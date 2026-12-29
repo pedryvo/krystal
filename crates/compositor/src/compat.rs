@@ -276,11 +276,9 @@ impl XwaylandManager {
 
         let socket_name = display_socket_name(&x11_display);
         let socket_path = self.config.socket_dir.join(socket_name);
-        if let Err(err) = wait_for_socket_ready(
-            &mut child,
-            &socket_path,
-            self.config.readiness_timeout,
-        ) {
+        if let Err(err) =
+            wait_for_socket_ready(&mut child, &socket_path, self.config.readiness_timeout)
+        {
             let _ = child.kill();
             let _ = child.wait();
             let reason = format!("Xwayland readiness check failed for {x11_display}: {err}");

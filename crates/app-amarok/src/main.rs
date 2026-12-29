@@ -34,7 +34,9 @@ fn parse_args() -> Result<CliArgs> {
     let mut ipc_only = false;
     let mut music_dir = None;
     let mut db_path = None;
-    let mut plugins_dir = Path::new("plugins").is_dir().then(|| PathBuf::from("plugins"));
+    let mut plugins_dir = Path::new("plugins")
+        .is_dir()
+        .then(|| PathBuf::from("plugins"));
     let mut socket_path = default_socket_path();
 
     let mut args = std::env::args().skip(1);

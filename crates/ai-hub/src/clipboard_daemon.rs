@@ -21,8 +21,8 @@ use tracing::{debug, warn};
 
 use crate::providers::{LlmRequest, ProviderError, ProviderKind, ProviderRouter};
 use crate::selection::{
-    ClipboardPayload, ClipboardSource, FormattedResponse, PromptRequest, SavedNote, SelectionAction,
-    SelectionActionMenu, SelectionError, WaylandClipboardSource, format_response,
+    ClipboardPayload, ClipboardSource, FormattedResponse, PromptRequest, SavedNote,
+    SelectionAction, SelectionActionMenu, SelectionError, WaylandClipboardSource, format_response,
 };
 
 /// Canonical KDE / Wayland password manager hint MIME type to exclude from history.
@@ -253,8 +253,9 @@ impl WaylandWatchAdapter {
                 origin: crate::selection::SelectionOrigin::Clipboard,
                 mime_type: hint,
             };
-            return Ok(ClipboardObservation::from_payload(placeholder)
-                .with_offered_mimes(offered_mimes));
+            return Ok(
+                ClipboardObservation::from_payload(placeholder).with_offered_mimes(offered_mimes)
+            );
         }
 
         let payload = self.source.read_clipboard()?;
@@ -633,10 +634,7 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(
-            daemon.entries(),
-            &["beta".to_string(), "alpha".to_string()]
-        );
+        assert_eq!(daemon.entries(), &["beta".to_string(), "alpha".to_string()]);
 
         // Re-copying an older entry moves it to front without duplicating.
         assert!(matches!(
@@ -646,10 +644,7 @@ mod tests {
                 ..
             }
         ));
-        assert_eq!(
-            daemon.entries(),
-            &["alpha".to_string(), "beta".to_string()]
-        );
+        assert_eq!(daemon.entries(), &["alpha".to_string(), "beta".to_string()]);
     }
 
     #[test]

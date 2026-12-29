@@ -159,8 +159,8 @@ impl MemoryApp {
     }
 
     fn create(difficulty: MemoryDifficulty, manifest: ThemeManifest, seed: Option<u64>) -> Self {
-        let icon_cache = IconCache::from_workspace_root(Path::new("."))
-            .unwrap_or_else(|_| IconCache::new());
+        let icon_cache =
+            IconCache::from_workspace_root(Path::new(".")).unwrap_or_else(|_| IconCache::new());
         let renderer = VectorThemeRenderer::with_icon_cache(manifest.clone(), icon_cache);
         let text_engine = TextEngine::from_manifest(&manifest);
         let rng = seed
@@ -348,13 +348,11 @@ impl MemoryApp {
             ToolbarAction::Reset,
         ));
 
-        let avail_w = (self.logical_width as f32 - pad * 2.0 - gap * (self.cols as f32 - 1.0))
-            .max(60.0);
-        let avail_h = (self.logical_height as f32
-            - pad * 2.0
-            - top_bar_h
-            - gap * (self.rows as f32 - 1.0))
-            .max(60.0);
+        let avail_w =
+            (self.logical_width as f32 - pad * 2.0 - gap * (self.cols as f32 - 1.0)).max(60.0);
+        let avail_h =
+            (self.logical_height as f32 - pad * 2.0 - top_bar_h - gap * (self.rows as f32 - 1.0))
+                .max(60.0);
         let card_size = (avail_w / self.cols as f32)
             .min(avail_h / self.rows as f32)
             .clamp(32.0, 108.0)
@@ -440,10 +438,8 @@ impl WindowApp for MemoryApp {
             s,
             color_to_rgba8(palette.text),
         );
-        let hud_x = (ctx.physical_width as i32
-            - hud_raster.width as i32
-            - (pad * s).round() as i32)
-            .max(0);
+        let hud_x =
+            (ctx.physical_width as i32 - hud_raster.width as i32 - (pad * s).round() as i32).max(0);
         let hud_y = ((pad + 6.0) * s).round() as i32;
         blit_rgba_clipped(
             &mut canvas,
@@ -478,7 +474,14 @@ impl WindowApp for MemoryApp {
                 } else {
                     palette.surface
                 };
-                fill_rect(&mut card_pm, 0.0, 0.0, draw_w as f32, phys.height as f32, bg);
+                fill_rect(
+                    &mut card_pm,
+                    0.0,
+                    0.0,
+                    draw_w as f32,
+                    phys.height as f32,
+                    bg,
+                );
                 let border_col = if card.matched {
                     palette.status_success
                 } else {
@@ -526,7 +529,14 @@ impl WindowApp for MemoryApp {
                 } else {
                     crate::game_ui::with_alpha(palette.titlebar_active, 0.65)
                 };
-                fill_rect(&mut card_pm, 1.0, 1.0, (draw_w as f32 - 2.0).max(1.0), (phys.height as f32 - 2.0).max(1.0), tint);
+                fill_rect(
+                    &mut card_pm,
+                    1.0,
+                    1.0,
+                    (draw_w as f32 - 2.0).max(1.0),
+                    (phys.height as f32 - 2.0).max(1.0),
+                    tint,
+                );
                 draw_centered_text(
                     &mut card_pm,
                     &mut self.text_engine,
@@ -762,13 +772,13 @@ mod tests {
         app.flip_card(0);
         app.tick(200.0);
 
-        let pm_1x = WindowHost::render_once_headless(&mut app, 620, 500, 1.0)
-            .expect("render memory 1.0x");
+        let pm_1x =
+            WindowHost::render_once_headless(&mut app, 620, 500, 1.0).expect("render memory 1.0x");
         assert_eq!(pm_1x.width(), 620);
         assert_eq!(pm_1x.height(), 500);
 
-        let pm_15x = WindowHost::render_once_headless(&mut app, 620, 500, 1.5)
-            .expect("render memory 1.5x");
+        let pm_15x =
+            WindowHost::render_once_headless(&mut app, 620, 500, 1.5).expect("render memory 1.5x");
         assert_eq!(pm_15x.width(), 930);
         assert_eq!(pm_15x.height(), 750);
     }

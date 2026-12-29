@@ -280,7 +280,9 @@ impl MusicLibrary {
                 ",
             )?;
             let rows = stmt.query_map([], Self::row_to_track)?;
-            return rows.collect::<std::result::Result<Vec<_>, _>>().map_err(DbError::from);
+            return rows
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(DbError::from);
         }
 
         if let Some(fts_query) = build_fts_query(trimmed) {
@@ -295,7 +297,9 @@ impl MusicLibrary {
                 ",
             )?;
             let rows = stmt.query_map(params![fts_query], Self::row_to_track)?;
-            return rows.collect::<std::result::Result<Vec<_>, _>>().map_err(DbError::from);
+            return rows
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(DbError::from);
         }
 
         Ok(Vec::new())
@@ -781,7 +785,9 @@ mod tests {
         assert_eq!(summary.indexed_tracks, 1);
         assert_eq!(summary.skipped_files, 1);
 
-        let results = lib.search_tracks("Discovery").expect("search fallback album");
+        let results = lib
+            .search_tracks("Discovery")
+            .expect("search fallback album");
         assert_eq!(results.len(), 1);
         let track = &results[0];
         assert_eq!(track.title, "Harder Better Faster Stronger");

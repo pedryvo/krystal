@@ -436,8 +436,9 @@ impl InputRouter {
         if state == ButtonState::Released {
             if let Some(grab) = self.active_grab.take() {
                 let window_id = match grab {
-                    PointerGrab::Move { window_id, .. }
-                    | PointerGrab::Resize { window_id, .. } => window_id,
+                    PointerGrab::Move { window_id, .. } | PointerGrab::Resize { window_id, .. } => {
+                        window_id
+                    }
                 };
                 debug!(window_id, "ended pointer grab");
                 return PointerOutcome::GrabEnded { window_id };
@@ -833,7 +834,10 @@ mod tests {
 
         // Window 2 was added last, so it is focused.
         assert_eq!(router.tiling().focused_window(), Some(2));
-        assert_eq!(router.tiling().workspace_mode(1), WorkspaceLayoutMode::Floating);
+        assert_eq!(
+            router.tiling().workspace_mode(1),
+            WorkspaceLayoutMode::Floating
+        );
 
         let super_mods = KeyModifiers {
             super_key: true,

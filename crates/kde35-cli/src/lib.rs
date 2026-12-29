@@ -155,8 +155,7 @@ mod tests {
             })
         );
 
-        let plugin_list =
-            parse_args(["plugin", "list", "--slot", "kicker-applet"]).unwrap();
+        let plugin_list = parse_args(["plugin", "list", "--slot", "kicker-applet"]).unwrap();
         assert_eq!(
             plugin_list,
             ParseOutcome::Run(CliArgs {
@@ -262,8 +261,8 @@ mod tests {
             serde_json::from_str::<IpcNotification>(line.trim()).expect("parse IpcNotification")
         });
 
-        let out = run(["--json", "theme", "set", "frutiger-aero"], &env.ctx)
-            .expect("theme set succeeds");
+        let out =
+            run(["--json", "theme", "set", "frutiger-aero"], &env.ctx).expect("theme set succeeds");
         let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid JSON output");
         assert_eq!(parsed["kind"], "theme_set");
         assert_eq!(parsed["theme_id"], "frutiger-aero");
@@ -278,10 +277,7 @@ mod tests {
 
         let notif = handle.join().expect("mock listener thread");
         assert_eq!(notif.method, "theme.reloaded");
-        assert_eq!(
-            notif.params.as_ref().unwrap()["theme_id"],
-            "frutiger-aero"
-        );
+        assert_eq!(notif.params.as_ref().unwrap()["theme_id"], "frutiger-aero");
     }
 
     #[test]
@@ -309,11 +305,8 @@ entrypoint = "./clock-applet"
         )
         .unwrap();
 
-        let out = run(
-            ["plugin", "install", valid_src.to_str().unwrap()],
-            &env.ctx,
-        )
-        .expect("valid plugin install succeeds");
+        let out = run(["plugin", "install", valid_src.to_str().unwrap()], &env.ctx)
+            .expect("valid plugin install succeeds");
         assert!(out.contains("org.kde35.clock"));
         assert!(
             env.ctx
@@ -481,7 +474,11 @@ entrypoint = "./broken"
         let val: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(val["dry_run"], true);
         let steps = val["steps"].as_array().unwrap();
-        assert!(steps.iter().any(|s| s["target"] == "theme:plastik-2026" && s["status"] == "planned"));
+        assert!(
+            steps
+                .iter()
+                .any(|s| s["target"] == "theme:plastik-2026" && s["status"] == "planned")
+        );
     }
 
     #[test]
@@ -560,8 +557,8 @@ entrypoint = "./broken"
             .expect("toggle");
         assert!(tog.format_human().contains("phase=recording"));
 
-        let read =
-            commands::execute_dictation_with_client(&DictationCommand::Read, &client).expect("read");
+        let read = commands::execute_dictation_with_client(&DictationCommand::Read, &client)
+            .expect("read");
         assert_eq!(read.format_human(), "hello world");
 
         let tr = commands::execute_dictation_with_client(
@@ -571,7 +568,10 @@ entrypoint = "./broken"
             &client,
         )
         .expect("transcribe");
-        assert_eq!(tr.format_human(), "/tmp/clip.wav: transcribed:/tmp/clip.wav");
+        assert_eq!(
+            tr.format_human(),
+            "/tmp/clip.wav: transcribed:/tmp/clip.wav"
+        );
     }
 
     #[test]
@@ -579,13 +579,16 @@ entrypoint = "./broken"
         use std::io::Write;
         use std::process::{Command as ProcCommand, Stdio};
 
-        let plugin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../plugins/dictation-superwhisper");
+        let plugin_dir =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/dictation-superwhisper");
         let manifest_str =
             fs::read_to_string(plugin_dir.join("plugin.toml")).expect("read plugin.toml");
         let manifest =
             plugin_host::PluginManifest::from_toml_str(&manifest_str).expect("valid plugin.toml");
-        assert_eq!(manifest.extension.slot, plugin_host::PluginSlot::KickerApplet);
+        assert_eq!(
+            manifest.extension.slot,
+            plugin_host::PluginSlot::KickerApplet
+        );
 
         let mut child = ProcCommand::new("python3")
             .arg(plugin_dir.join("run.py"))
@@ -603,7 +606,8 @@ entrypoint = "./broken"
         assert!(output.status.success());
 
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let resp: serde_json::Value = serde_json::from_str(stdout.trim()).expect("jsonrpc response");
+        let resp: serde_json::Value =
+            serde_json::from_str(stdout.trim()).expect("jsonrpc response");
         assert_eq!(resp["id"], 1);
         let widget: plugin_host::WidgetNode =
             serde_json::from_value(resp["result"].clone()).expect("valid WidgetNode");

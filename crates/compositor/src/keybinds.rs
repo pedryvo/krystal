@@ -130,7 +130,10 @@ impl KeybindRegistry {
             KeyCombo::new(super_only, InputKey::KeyC),
             KeybindAction::Exec("kde35-control".to_string()),
         );
-        reg.bind(KeyCombo::new(alt_only, InputKey::F2), KeybindAction::KRunner);
+        reg.bind(
+            KeyCombo::new(alt_only, InputKey::F2),
+            KeybindAction::KRunner,
+        );
         reg.bind(
             KeyCombo::new(super_only, InputKey::Space),
             KeybindAction::KRunner,
@@ -420,8 +423,7 @@ impl KeybindRegistry {
         visited: &mut HashSet<PathBuf>,
         depth: usize,
     ) -> Result<()> {
-        let doc: TomlKeybindFile =
-            toml::from_str(src).context("failed to parse keybinds TOML")?;
+        let doc: TomlKeybindFile = toml::from_str(src).context("failed to parse keybinds TOML")?;
 
         for (k, v) in doc.variables {
             let expanded = expand_vars(&v, vars);
@@ -511,9 +513,7 @@ impl KeybindRegistry {
                 "bindd" => {
                     let parts: Vec<&str> = rhs.splitn(5, ',').collect();
                     if parts.len() < 4 {
-                        bail!(
-                            "line {line_no}: `bindd` requires `MODS, KEY, DESC, ACTION[, ARGS]`"
-                        );
+                        bail!("line {line_no}: `bindd` requires `MODS, KEY, DESC, ACTION[, ARGS]`");
                     }
                     let combo = parse_conf_combo(parts[0], parts[1], vars)
                         .with_context(|| format!("line {line_no}: invalid bindd combo"))?;
@@ -552,10 +552,13 @@ impl KeybindWatcher {
             .map(|p| {
                 p.parent()
                     .and_then(|dir| dir.canonicalize().ok())
-                    .map_or_else(|| p.clone(), |dir| match p.file_name() {
-                        Some(name) => dir.join(name),
-                        None => p.clone(),
-                    })
+                    .map_or_else(
+                        || p.clone(),
+                        |dir| match p.file_name() {
+                            Some(name) => dir.join(name),
+                            None => p.clone(),
+                        },
+                    )
             })
             .collect();
 
@@ -756,8 +759,8 @@ fn parse_toml_combo(
         }
     };
     let key_expanded = expand_vars(key_raw.trim(), vars);
-    let key = InputKey::parse(&key_expanded)
-        .ok_or_else(|| anyhow!("unknown key `{key_expanded}`"))?;
+    let key =
+        InputKey::parse(&key_expanded).ok_or_else(|| anyhow!("unknown key `{key_expanded}`"))?;
     Ok(KeyCombo::new(mods, key))
 }
 
@@ -769,8 +772,8 @@ fn parse_conf_combo(
     let mods_expanded = expand_vars(mods_raw.trim(), vars);
     let mods = parse_mods_str(&mods_expanded)?;
     let key_expanded = expand_vars(key_raw.trim(), vars);
-    let key = InputKey::parse(&key_expanded)
-        .ok_or_else(|| anyhow!("unknown key `{key_expanded}`"))?;
+    let key =
+        InputKey::parse(&key_expanded).ok_or_else(|| anyhow!("unknown key `{key_expanded}`"))?;
     Ok(KeyCombo::new(mods, key))
 }
 
@@ -928,7 +931,9 @@ fn expand_vars(input: &str, vars: &HashMap<String, String>) -> String {
                     break;
                 }
             }
-            if !name.is_empty() && let Some(val) = vars.get(&name) {
+            if !name.is_empty()
+                && let Some(val) = vars.get(&name)
+            {
                 out.push_str(val);
             } else {
                 out.push('$');
@@ -1199,8 +1204,11 @@ key = "F4"
     fn hot_reload_watcher_detects_config_update_in_temp_dir() {
         let dir = make_temp_dir("watcher");
         let conf_path = dir.join("bindings.conf");
-        std::fs::write(&conf_path, "$mainMod = SUPER\nbind = $mainMod, R, krunner\n")
-            .expect("write initial conf");
+        std::fs::write(
+            &conf_path,
+            "$mainMod = SUPER\nbind = $mainMod, R, krunner\n",
+        )
+        .expect("write initial conf");
 
         let watcher = KeybindWatcher::watch(vec![conf_path.clone()]).expect("start watcher");
         assert!(watcher.poll_reload().is_none());

@@ -749,34 +749,35 @@ impl WindowApp for ColorChooserApp {
             }
             WindowPointerKind::Press {
                 button: WindowPointerButton::Left,
-            } => {
-                match self.hit_test(x, y) {
-                    Some(ColorTarget::Slider(slider)) => {
-                        self.dragging_slider = Some(slider);
-                        let l = self.compute_layout();
-                        if let Some((_, rect)) = l.sliders.iter().find(|(s, _)| *s == slider) {
-                            let norm = ((x - rect.x) / rect.w.max(1.0)).clamp(0.0, 1.0);
-                            self.apply_slider_normalized(slider, norm);
-                        }
-                        true
+            } => match self.hit_test(x, y) {
+                Some(ColorTarget::Slider(slider)) => {
+                    self.dragging_slider = Some(slider);
+                    let l = self.compute_layout();
+                    if let Some((_, rect)) = l.sliders.iter().find(|(s, _)| *s == slider) {
+                        let norm = ((x - rect.x) / rect.w.max(1.0)).clamp(0.0, 1.0);
+                        self.apply_slider_normalized(slider, norm);
                     }
-                    Some(ColorTarget::Swatch(idx)) => {
-                        let hex = self.theme_swatches().get(idx).map(|(_, h)| (*h).to_string());
-                        if let Some(hex) = hex
-                            && self.set_hex(&hex)
-                        {
-                            self.status_message = format!("Picked theme swatch {hex}");
-                            return true;
-                        }
-                        false
-                    }
-                    Some(ColorTarget::ToggleContrastTarget) => {
-                        self.compare_against_text = !self.compare_against_text;
-                        true
-                    }
-                    None => false,
+                    true
                 }
-            }
+                Some(ColorTarget::Swatch(idx)) => {
+                    let hex = self
+                        .theme_swatches()
+                        .get(idx)
+                        .map(|(_, h)| (*h).to_string());
+                    if let Some(hex) = hex
+                        && self.set_hex(&hex)
+                    {
+                        self.status_message = format!("Picked theme swatch {hex}");
+                        return true;
+                    }
+                    false
+                }
+                Some(ColorTarget::ToggleContrastTarget) => {
+                    self.compare_against_text = !self.compare_against_text;
+                    true
+                }
+                None => false,
+            },
             WindowPointerKind::Release {
                 button: WindowPointerButton::Left,
             } => self.dragging_slider.take().is_some(),

@@ -334,10 +334,7 @@ impl MinesApp {
         if self.status == MinesStatus::Lost {
             return;
         }
-        let unrevealed_safe = self
-            .cells
-            .iter()
-            .any(|c| !c.has_mine && !c.revealed);
+        let unrevealed_safe = self.cells.iter().any(|c| !c.has_mine && !c.revealed);
         if !unrevealed_safe {
             self.status = MinesStatus::Won;
             for cell in &mut self.cells {
@@ -616,10 +613,8 @@ impl WindowApp for MinesApp {
             s,
             color_to_rgba8(palette.text),
         );
-        let hud_x = (ctx.physical_width as i32
-            - hud_raster.width as i32
-            - (pad * s).round() as i32)
-            .max(0);
+        let hud_x =
+            (ctx.physical_width as i32 - hud_raster.width as i32 - (pad * s).round() as i32).max(0);
         let hud_y = ((pad + 6.0) * s).round() as i32;
         crate::game_ui::blit_rgba_clipped(
             &mut canvas,
@@ -638,11 +633,9 @@ impl WindowApp for MinesApp {
             self.cell_size * self.rows as f32 + 4.0,
         )
         .to_physical(s);
-        let frame_px = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            board_phys,
-        )?;
+        let frame_px =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, board_phys)?;
         canvas.draw_pixmap(
             board_phys.x,
             board_phys.y,
@@ -669,9 +662,10 @@ impl WindowApp for MinesApp {
 
                 if !cell.revealed {
                     let is_hovered = self.hovered_cell == Some((col, row));
-                    let mut tile_pm = Pixmap::new(cell_rect.width, cell_rect.height).ok_or_else(
-                        || ThemeError::Render("failed to allocate mines tile pixmap".to_string()),
-                    )?;
+                    let mut tile_pm =
+                        Pixmap::new(cell_rect.width, cell_rect.height).ok_or_else(|| {
+                            ThemeError::Render("failed to allocate mines tile pixmap".to_string())
+                        })?;
                     draw_plastik_bevel(
                         &mut tile_pm,
                         RenderRect {
@@ -732,7 +726,8 @@ impl WindowApp for MinesApp {
                         Self::draw_mine(&mut canvas, &palette, cell_rect, s);
                     } else if cell.adjacent_mines > 0 {
                         let label = cell.adjacent_mines.to_string();
-                        let col_rgba = color_to_rgba8(Self::number_color(&palette, cell.adjacent_mines));
+                        let col_rgba =
+                            color_to_rgba8(Self::number_color(&palette, cell.adjacent_mines));
                         draw_centered_text(
                             &mut canvas,
                             &mut self.text_engine,
@@ -916,13 +911,13 @@ mod tests {
         app.reveal(3, 3);
         app.toggle_flag(0, 0);
 
-        let pm_1x = WindowHost::render_once_headless(&mut app, 680, 480, 1.0)
-            .expect("render mines 1.0x");
+        let pm_1x =
+            WindowHost::render_once_headless(&mut app, 680, 480, 1.0).expect("render mines 1.0x");
         assert_eq!(pm_1x.width(), 680);
         assert_eq!(pm_1x.height(), 480);
 
-        let pm_15x = WindowHost::render_once_headless(&mut app, 680, 480, 1.5)
-            .expect("render mines 1.5x");
+        let pm_15x =
+            WindowHost::render_once_headless(&mut app, 680, 480, 1.5).expect("render mines 1.5x");
         assert_eq!(pm_15x.width(), 1020);
         assert_eq!(pm_15x.height(), 720);
     }

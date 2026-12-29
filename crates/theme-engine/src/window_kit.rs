@@ -153,7 +153,9 @@ impl WindowHost {
         let conn = Connection::connect_to_env()
             .map_err(|err| ThemeError::Render(format!("failed to connect to Wayland: {err}")))?;
         let (globals, mut event_queue) = registry_queue_init::<WaylandWindowState<_>>(&conn)
-            .map_err(|err| ThemeError::Render(format!("failed to initialize Wayland registry: {err}")))?;
+            .map_err(|err| {
+                ThemeError::Render(format!("failed to initialize Wayland registry: {err}"))
+            })?;
         let qh = event_queue.handle();
 
         let compositor = CompositorState::bind(&globals, &qh)
@@ -175,8 +177,9 @@ impl WindowHost {
         window.commit();
 
         let initial_bytes = (logical_width * logical_height * 4).max(4096) as usize;
-        let pool = SlotPool::new(initial_bytes, &shm)
-            .map_err(|err| ThemeError::Render(format!("failed to create wl_shm SlotPool: {err}")))?;
+        let pool = SlotPool::new(initial_bytes, &shm).map_err(|err| {
+            ThemeError::Render(format!("failed to create wl_shm SlotPool: {err}"))
+        })?;
 
         let mut state = WaylandWindowState {
             registry_state: RegistryState::new(&globals),
@@ -300,21 +303,20 @@ impl<A: WindowApp + 'static> WaylandWindowState<A> {
         let height = pixmap.height() as i32;
         let stride = width * 4;
 
-        let (buffer, canvas) = match self.pool.create_buffer(
-            width,
-            height,
-            stride,
-            wl_shm::Format::Argb8888,
-        ) {
-            Ok(res) => res,
-            Err(err) => {
-                self.last_render_error = Some(ThemeError::Render(format!(
-                    "failed to allocate wl_shm buffer: {err}"
-                )));
-                self.exit = true;
-                return;
-            }
-        };
+        let (buffer, canvas) =
+            match self
+                .pool
+                .create_buffer(width, height, stride, wl_shm::Format::Argb8888)
+            {
+                Ok(res) => res,
+                Err(err) => {
+                    self.last_render_error = Some(ThemeError::Render(format!(
+                        "failed to allocate wl_shm buffer: {err}"
+                    )));
+                    self.exit = true;
+                    return;
+                }
+            };
 
         // tiny-skia stores premultiplied RGBA8; wl_shm::Format::Argb8888 on little-endian is BGRA8.
         for (dst, src) in canvas
@@ -546,7 +548,8 @@ impl<A: WindowApp + 'static> SeatHandler for WaylandWindowState<A> {
         }
     }
 
-    fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {}
+    fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
+    }
 }
 
 impl<A: WindowApp + 'static> PointerHandler for WaylandWindowState<A> {
@@ -761,8 +764,8 @@ mod tests {
         assert_eq!(app.title(), "Mock KDE35 Window");
         assert_eq!(app.initial_size(), (640, 480));
 
-        let pixmap_1x = WindowHost::render_once_headless(&mut app, 400, 300, 1.0)
-            .expect("1x headless render");
+        let pixmap_1x =
+            WindowHost::render_once_headless(&mut app, 400, 300, 1.0).expect("1x headless render");
         assert_eq!(pixmap_1x.width(), 400);
         assert_eq!(pixmap_1x.height(), 300);
 

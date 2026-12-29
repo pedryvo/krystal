@@ -318,7 +318,10 @@ fn check_wayland_ipc_sockets(ctx: &CliContext, probe: &dyn DoctorProbe) -> Docto
             if sock.exists() {
                 format!("WAYLAND_DISPLAY={disp} present")
             } else {
-                format!("WAYLAND_DISPLAY={disp} (socket missing at {})", sock.display())
+                format!(
+                    "WAYLAND_DISPLAY={disp} (socket missing at {})",
+                    sock.display()
+                )
             }
         }
         (Some(xdg), None) => format!("XDG_RUNTIME_DIR={} (WAYLAND_DISPLAY unset)", xdg.display()),
@@ -339,7 +342,10 @@ fn check_wayland_ipc_sockets(ctx: &CliContext, probe: &dyn DoctorProbe) -> Docto
             category: "ipc".to_string(),
             name: "Wayland / IPC Sockets".to_string(),
             status: CheckStatus::Fail,
-            summary: format!("{} IPC socket(s) have permissions wider than 0600", bad_perms.len()),
+            summary: format!(
+                "{} IPC socket(s) have permissions wider than 0600",
+                bad_perms.len()
+            ),
             detail: Some(format!("{} | {wayland_note}", bad_list.join(", "))),
             remediation: Some(fix_cmds.join(" && ")),
         };
@@ -351,9 +357,14 @@ fn check_wayland_ipc_sockets(ctx: &CliContext, probe: &dyn DoctorProbe) -> Docto
             category: "ipc".to_string(),
             name: "Wayland / IPC Sockets".to_string(),
             status: CheckStatus::Warn,
-            summary: format!("no active kde35 IPC sockets in {}", ctx.runtime_dir.display()),
+            summary: format!(
+                "no active kde35 IPC sockets in {}",
+                ctx.runtime_dir.display()
+            ),
             detail: Some(wayland_note),
-            remediation: Some("Start `kde35-session` to bind compositor.sock and events.sock.".to_string()),
+            remediation: Some(
+                "Start `kde35-session` to bind compositor.sock and events.sock.".to_string(),
+            ),
         };
     }
 
@@ -432,7 +443,9 @@ fn check_superwhisper(probe: &dyn DoctorProbe) -> DoctorCheck {
             status: CheckStatus::Warn,
             summary: "superwhisper installed but daemon not ready".to_string(),
             detail: (!out.stderr.is_empty()).then_some(out.stderr),
-            remediation: Some("Run `superwhisper status` or start the Superwhisper service.".to_string()),
+            remediation: Some(
+                "Run `superwhisper status` or start the Superwhisper service.".to_string(),
+            ),
         },
         None => DoctorCheck {
             id: "superwhisper".to_string(),
@@ -441,7 +454,9 @@ fn check_superwhisper(probe: &dyn DoctorProbe) -> DoctorCheck {
             status: CheckStatus::Warn,
             summary: "superwhisper binary not found (optional voice dictation)".to_string(),
             detail: None,
-            remediation: Some("Install `superwhisper` to enable `Super+D` voice dictation.".to_string()),
+            remediation: Some(
+                "Install `superwhisper` to enable `Super+D` voice dictation.".to_string(),
+            ),
         },
     }
 }
@@ -484,7 +499,9 @@ fn check_xdg_desktop_portal(probe: &dyn DoctorProbe) -> DoctorCheck {
             status: CheckStatus::Warn,
             summary: "xdg-desktop-portal is installed but not currently active".to_string(),
             detail: None,
-            remediation: Some("Start with `systemctl --user start xdg-desktop-portal`.".to_string()),
+            remediation: Some(
+                "Start with `systemctl --user start xdg-desktop-portal`.".to_string(),
+            ),
         }
     } else {
         DoctorCheck {
@@ -522,7 +539,10 @@ fn check_fonts(probe: &dyn DoctorProbe) -> DoctorCheck {
             status: CheckStatus::Warn,
             summary: "`fc-list` not found (fontconfig unavailable)".to_string(),
             detail: None,
-            remediation: Some("Install `fontconfig` and open-source fonts (`noto-fonts`, `ttf-liberation`).".to_string()),
+            remediation: Some(
+                "Install `fontconfig` and open-source fonts (`noto-fonts`, `ttf-liberation`)."
+                    .to_string(),
+            ),
         };
     };
 
@@ -534,7 +554,9 @@ fn check_fonts(probe: &dyn DoctorProbe) -> DoctorCheck {
             status: CheckStatus::Fail,
             summary: "no system fonts reported by `fc-list`".to_string(),
             detail: None,
-            remediation: Some("Install `noto-fonts`, `ttf-dejavu`, or `ttf-liberation`.".to_string()),
+            remediation: Some(
+                "Install `noto-fonts`, `ttf-dejavu`, or `ttf-liberation`.".to_string(),
+            ),
         };
     }
 
@@ -551,9 +573,12 @@ fn check_fonts(probe: &dyn DoctorProbe) -> DoctorCheck {
             category: "typography".to_string(),
             name: "Open-Source Fonts".to_string(),
             status: CheckStatus::Warn,
-            summary: "fonts found, but none of the recommended Krystal UI families are installed".to_string(),
+            summary: "fonts found, but none of the recommended Krystal UI families are installed"
+                .to_string(),
             detail: Some(format!("recommended: {}", RECOMMENDED_FONTS.join(", "))),
-            remediation: Some("Install `noto-fonts` / `inter-font` / `jetbrains-mono-nerd`.".to_string()),
+            remediation: Some(
+                "Install `noto-fonts` / `inter-font` / `jetbrains-mono-nerd`.".to_string(),
+            ),
         }
     } else {
         DoctorCheck {
@@ -612,7 +637,11 @@ fn check_drm_kms_deps(probe: &dyn DoctorProbe) -> DoctorCheck {
             category: "build".to_string(),
             name: "DRM/KMS Build Deps".to_string(),
             status: CheckStatus::Warn,
-            summary: format!("missing {} drm-kms build dep(s): {}", missing.len(), missing.join(", ")),
+            summary: format!(
+                "missing {} drm-kms build dep(s): {}",
+                missing.len(),
+                missing.join(", ")
+            ),
             detail: None,
             remediation: Some(format!(
                 "Install {} (e.g. `./scripts/check-arch-deps.sh --install`).",
@@ -770,7 +799,13 @@ mod tests {
             .find(|c| c.id == "wayland_ipc_sockets")
             .unwrap();
         assert_eq!(sock_check.status, CheckStatus::Fail);
-        assert!(sock_check.remediation.as_deref().unwrap().contains("chmod 600"));
+        assert!(
+            sock_check
+                .remediation
+                .as_deref()
+                .unwrap()
+                .contains("chmod 600")
+        );
 
         let human = report.format_human();
         assert!(human.contains("Krystal Doctor"));

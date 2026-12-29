@@ -56,7 +56,10 @@ pub fn parse_proc_stat(content: &str) -> Option<CpuTimes> {
         .find(|l| l.starts_with("cpu ") || l.starts_with("cpu\t"))?;
     let mut parts = line.split_whitespace();
     let _label = parts.next()?;
-    let nums: Vec<u64> = parts.take(8).filter_map(|p| p.parse::<u64>().ok()).collect();
+    let nums: Vec<u64> = parts
+        .take(8)
+        .filter_map(|p| p.parse::<u64>().ok())
+        .collect();
     if nums.len() < 4 {
         return None;
     }
@@ -428,8 +431,12 @@ impl SysMonApp {
         let btn_clear_w = 60.0;
 
         let btn_kill = LogicalRect::new(w - pad * 2.0 - btn_kill_w, btn_y, btn_kill_w, btn_h);
-        let btn_refresh =
-            LogicalRect::new(btn_kill.x - btn_refresh_w - 6.0, btn_y, btn_refresh_w, btn_h);
+        let btn_refresh = LogicalRect::new(
+            btn_kill.x - btn_refresh_w - 6.0,
+            btn_y,
+            btn_refresh_w,
+            btn_h,
+        );
         let btn_clear =
             LogicalRect::new(btn_refresh.x - btn_clear_w - 6.0, btn_y, btn_clear_w, btn_h);
         let filter_w = (btn_clear.x - (pad * 2.0) - 8.0).max(80.0);
@@ -935,7 +942,13 @@ fn draw_sparkline(
             width: ctx.scale_px(1.8).max(1.0),
             ..Stroke::default()
         };
-        pixmap.stroke_path(&line_path, &stroke_paint, &stroke, Transform::identity(), None);
+        pixmap.stroke_path(
+            &line_path,
+            &stroke_paint,
+            &stroke,
+            Transform::identity(),
+            None,
+        );
     }
 }
 

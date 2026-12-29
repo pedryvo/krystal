@@ -14,9 +14,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use theme_engine::{
     RenderContext, RenderRect, SemanticSurface, TextEngine, TextStyle, ThemeError, ThemeManifest,
-    VectorThemeRenderer,
-    motion::Curve,
-    vector::parse_hex_color,
+    VectorThemeRenderer, motion::Curve, vector::parse_hex_color,
 };
 use tiny_skia::{Color, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform};
 
@@ -623,12 +621,9 @@ pub fn render_transition_preview(
     let title_style = TextStyle::from_manifest(manifest).with_size_multiplier(0.9);
 
     // Header label showing animation name & progress
-    let header_text = format!(
-        "{} ({:.0}%)",
-        animation.label(),
-        tf.progress * 100.0
-    );
-    let header_raster = text_engine.rasterize_text_with_style(&header_text, &title_style, s, text_rgba);
+    let header_text = format!("{} ({:.0}%)", animation.label(), tf.progress * 100.0);
+    let header_raster =
+        text_engine.rasterize_text_with_style(&header_text, &title_style, s, text_rgba);
     blit_rgba_clipped(
         &mut canvas,
         &header_raster.pixels,
@@ -640,7 +635,9 @@ pub fn render_transition_preview(
 
     // Draw outgoing desktop card
     if tf.outgoing_alpha > 0.02 {
-        let ow = (card_base_w * tf.outgoing_scale * (1.0 - (tf.outgoing_tilt_deg.abs() / 180.0) * 0.35)).max(12.0);
+        let ow =
+            (card_base_w * tf.outgoing_scale * (1.0 - (tf.outgoing_tilt_deg.abs() / 180.0) * 0.35))
+                .max(12.0);
         let oh = (card_base_h * tf.outgoing_scale).max(12.0);
         let ox = center_x + tf.outgoing_x_offset * 0.45 - ow * 0.5;
         let oy = center_y - oh * 0.5 + (6.0 * s);
@@ -670,7 +667,9 @@ pub fn render_transition_preview(
 
     // Draw incoming desktop card
     if tf.incoming_alpha > 0.02 {
-        let iw = (card_base_w * tf.incoming_scale * (1.0 - (tf.incoming_tilt_deg.abs() / 180.0) * 0.35)).max(12.0);
+        let iw =
+            (card_base_w * tf.incoming_scale * (1.0 - (tf.incoming_tilt_deg.abs() / 180.0) * 0.35))
+                .max(12.0);
         let ih = (card_base_h * tf.incoming_scale).max(12.0);
         let ix = center_x + tf.incoming_x_offset * 0.45 - iw * 0.5;
         let iy = center_y - ih * 0.5 + (6.0 * s);
@@ -725,7 +724,14 @@ fn draw_preview_card(
         opacity: alpha.clamp(0.0, 1.0),
         ..PixmapPaint::default()
     };
-    canvas.draw_pixmap(rect.x, rect.y, card_px.as_ref(), &paint, Transform::identity(), None);
+    canvas.draw_pixmap(
+        rect.x,
+        rect.y,
+        card_px.as_ref(),
+        &paint,
+        Transform::identity(),
+        None,
+    );
 
     if let Some(sk_rect) = Rect::from_xywh(
         rect.x as f32,
@@ -955,8 +961,9 @@ mod tests {
                 scale_factor: scale,
             };
             for &anim in DesktopSwitchAnimation::all() {
-                let px = render_transition_preview(&manifest, &mut text_engine, &ctx, anim, 1, 2, 0.5)
-                    .expect("render transition preview");
+                let px =
+                    render_transition_preview(&manifest, &mut text_engine, &ctx, anim, 1, 2, 0.5)
+                        .expect("render transition preview");
                 assert_eq!(px.width(), ctx.physical_width);
                 assert_eq!(px.height(), ctx.physical_height);
             }

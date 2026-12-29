@@ -227,12 +227,7 @@ impl ShotGuiApp {
         let dims = (pixmap.width(), pixmap.height());
         self.preview_pixmap = Some(pixmap);
         self.last_png = Some(png);
-        self.status_message = format!(
-            "Captured {}x{} ({})",
-            dims.0,
-            dims.1,
-            self.mode.label()
-        );
+        self.status_message = format!("Captured {}x{} ({})", dims.0, dims.1, self.mode.label());
         Ok(())
     }
 
@@ -396,7 +391,9 @@ impl WindowApp for ShotGuiApp {
         self.logical_height = ((ctx.physical_height as f32) / scale).round().max(1.0) as u32;
 
         let mut pixmap = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
-            .ok_or_else(|| ThemeError::Render("failed to allocate ShotGuiApp pixmap".to_string()))?;
+            .ok_or_else(|| {
+                ThemeError::Render("failed to allocate ShotGuiApp pixmap".to_string())
+            })?;
 
         let colors = ThemeColors::from_manifest(&self.manifest)?;
         pixmap.fill(colors.surface);
@@ -428,8 +425,8 @@ impl WindowApp for ShotGuiApp {
             let pad_px = ctx.scale_px(8.0);
             let avail_w = (preview_phys.width as f32 - pad_px * 2.0).max(1.0);
             let avail_h = (preview_phys.height as f32 - pad_px * 2.0).max(1.0);
-            let s = (avail_w / thumb.width().max(1) as f32)
-                .min(avail_h / thumb.height().max(1) as f32);
+            let s =
+                (avail_w / thumb.width().max(1) as f32).min(avail_h / thumb.height().max(1) as f32);
             let draw_w = thumb.width() as f32 * s;
             let draw_h = thumb.height() as f32 * s;
             let dx = preview_phys.x as f32 + (preview_phys.width as f32 - draw_w) * 0.5;
@@ -473,8 +470,10 @@ impl WindowApp for ShotGuiApp {
             &heading_style,
             ctx.scale_factor,
             color_to_rgba(colors.text_on_panel),
-            ctx.scale_px(layout.controls_panel.x + self.manifest.metrics.padding).round() as i32,
-            ctx.scale_px(layout.controls_panel.y + self.manifest.metrics.padding).round() as i32,
+            ctx.scale_px(layout.controls_panel.x + self.manifest.metrics.padding)
+                .round() as i32,
+            ctx.scale_px(layout.controls_panel.y + self.manifest.metrics.padding)
+                .round() as i32,
         );
 
         for (mode, rect) in layout.mode_buttons {

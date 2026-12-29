@@ -255,7 +255,11 @@ pub fn launch_app_by_name(config: &LaunchConfig) -> Result<()> {
             config,
             entry,
         ),
-        "blocks" => run_window_app(crate::blocks::BlocksApp::with_manifest(manifest), config, entry),
+        "blocks" => run_window_app(
+            crate::blocks::BlocksApp::with_manifest(manifest),
+            config,
+            entry,
+        ),
         "memory" => run_window_app(
             crate::memory::MemoryApp::with_manifest(
                 crate::memory::MemoryDifficulty::Grid4x4,

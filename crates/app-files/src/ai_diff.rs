@@ -616,8 +616,8 @@ mod tests {
         let mut modal = DiffPreviewModal::new(sample_proposal());
         let _token = modal.apply().expect("apply issues token");
 
-        let missing = execute_proposal(&modal, None, |_| Ok(4))
-            .expect_err("missing token must fail");
+        let missing =
+            execute_proposal(&modal, None, |_| Ok(4)).expect_err("missing token must fail");
         assert!(matches!(missing, DiffError::ConfirmationRequired { .. }));
 
         let wrong = execute_proposal(&modal, Some("wrong-token"), |_| Ok(4))

@@ -22,12 +22,11 @@ use tracing::{debug, warn};
 use zbus::Connection;
 
 use crate::tasks::{
-    ForeignToplevelEvent, TaskbarAction, TaskbarModel, ToplevelId, WorkspaceAction,
-    WorkspacePager,
+    ForeignToplevelEvent, TaskbarAction, TaskbarModel, ToplevelId, WorkspaceAction, WorkspacePager,
 };
 use crate::tray::{
-    SniClient, SniItem, SniStatus, StatusNotifierWatcher, TrayError, TrayRegistry, WATCHER_BUS_NAME,
-    WATCHER_OBJECT_PATH, parse_sni_service_and_path,
+    SniClient, SniItem, SniStatus, StatusNotifierWatcher, TrayError, TrayRegistry,
+    WATCHER_BUS_NAME, WATCHER_OBJECT_PATH, parse_sni_service_and_path,
 };
 
 // ---------------------------------------------------------------------------
@@ -273,7 +272,10 @@ impl LiveTaskbarBridge {
     }
 
     /// Queries `compositor.window.list` over Unix IPC and reconciles [`TaskbarModel`].
-    pub async fn sync_windows_from_ipc(&mut self, workspace: Option<u32>) -> Result<Vec<WindowInfo>> {
+    pub async fn sync_windows_from_ipc(
+        &mut self,
+        workspace: Option<u32>,
+    ) -> Result<Vec<WindowInfo>> {
         let params = match workspace {
             Some(ws) => json!({ "workspace": ws }),
             None => Value::Null,
@@ -581,10 +583,7 @@ mod tests {
                         win.focused = false;
                     }
                 }
-                IpcResponse::ok(
-                    req.id,
-                    json!({ "focused": found, "window_id": window_id }),
-                )
+                IpcResponse::ok(req.id, json!({ "focused": found, "window_id": window_id }))
             }
             "compositor.window.close" => {
                 let window_id = req
@@ -605,10 +604,7 @@ mod tests {
                     .unwrap_or(1) as u32;
                 let previous = guard.active_workspace;
                 guard.active_workspace = target;
-                IpcResponse::ok(
-                    req.id,
-                    json!({ "previous": previous, "current": target }),
-                )
+                IpcResponse::ok(req.id, json!({ "previous": previous, "current": target }))
             }
             _ => IpcResponse::err(
                 Some(req.id),
@@ -706,11 +702,7 @@ mod tests {
             title: "Amarok — Now Playing".to_string(),
         });
         assert_eq!(
-            bridge
-                .model()
-                .get(ToplevelId(102))
-                .expect("win 102")
-                .title,
+            bridge.model().get(ToplevelId(102)).expect("win 102").title,
             "Amarok — Now Playing"
         );
 

@@ -433,20 +433,14 @@ impl TooltipState {
     /// Updates the hovered target on pointer movement.
     ///
     /// Moving onto a new `target_id` resets the 400ms hover timer; passing `None` clears the tooltip.
-    pub fn on_pointer_move(
-        &mut self,
-        x: f32,
-        y: f32,
-        target_id: Option<&str>,
-        text: Option<&str>,
-    ) {
+    pub fn on_pointer_move(&mut self, x: f32, y: f32, target_id: Option<&str>, text: Option<&str>) {
         self.anchor_x = x;
         self.anchor_y = y;
 
         match (target_id, text) {
             (Some(id), Some(label)) => {
-                let changed = self.target_id.as_deref() != Some(id)
-                    || self.text.as_deref() != Some(label);
+                let changed =
+                    self.target_id.as_deref() != Some(id) || self.text.as_deref() != Some(label);
                 if changed {
                     self.target_id = Some(id.to_string());
                     self.text = Some(label.to_string());
@@ -509,7 +503,10 @@ pub struct FocusRingSpec {
 impl FocusRingSpec {
     /// Computes a [`FocusRingSpec`] from `manifest.colors.accent`, `manifest.metrics.corner_radius`,
     /// and `ctx.scale_factor`.
-    pub fn from_manifest(manifest: &ThemeManifest, ctx: &RenderContext) -> Result<Self, ThemeError> {
+    pub fn from_manifest(
+        manifest: &ThemeManifest,
+        ctx: &RenderContext,
+    ) -> Result<Self, ThemeError> {
         let color = parse_hex_color(&manifest.colors.accent)?;
         let stroke_width = ctx.scale_px(2.0).max(1.0);
         let corner_radius = ctx.scale_px(manifest.metrics.corner_radius + 1.0);

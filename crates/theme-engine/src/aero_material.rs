@@ -89,7 +89,14 @@ fn build_rounded_rect_path(
     pb.line_to(right - r, y);
     pb.cubic_to(right - r + k, y, right, y + r - k, right, y + r);
     pb.line_to(right, bottom - r);
-    pb.cubic_to(right, bottom - r + k, right - r + k, bottom, right - r, bottom);
+    pb.cubic_to(
+        right,
+        bottom - r + k,
+        right - r + k,
+        bottom,
+        right - r,
+        bottom,
+    );
     pb.line_to(x + r, bottom);
     pb.cubic_to(x + r - k, bottom, x, bottom - r + k, x, bottom - r);
     pb.line_to(x, y + r);
@@ -131,7 +138,8 @@ pub fn draw_aero_double_rim(
 
     if w >= 2.0
         && h >= 2.0
-        && let Some(outer_path) = build_rounded_rect_path(x + 0.5, y + 0.5, w - 1.0, h - 1.0, radius)
+        && let Some(outer_path) =
+            build_rounded_rect_path(x + 0.5, y + 0.5, w - 1.0, h - 1.0, radius)
     {
         let mut paint = Paint::default();
         paint.set_color(outer_color);
@@ -146,13 +154,8 @@ pub fn draw_aero_double_rim(
     // Inset 1px physical specular inner bevel using highlight token.
     if w >= 4.0
         && h >= 4.0
-        && let Some(inner_path) = build_rounded_rect_path(
-            x + 1.5,
-            y + 1.5,
-            w - 3.0,
-            h - 3.0,
-            (radius - 1.0).max(0.0),
-        )
+        && let Some(inner_path) =
+            build_rounded_rect_path(x + 1.5, y + 1.5, w - 3.0, h - 3.0, (radius - 1.0).max(0.0))
     {
         let mut inner_paint = Paint::default();
         inner_paint.set_color(with_alpha(highlight, 0.78));
@@ -161,7 +164,13 @@ pub fn draw_aero_double_rim(
             width: 1.0,
             ..Stroke::default()
         };
-        pixmap.stroke_path(&inner_path, &inner_paint, &stroke, Transform::identity(), None);
+        pixmap.stroke_path(
+            &inner_path,
+            &inner_paint,
+            &stroke,
+            Transform::identity(),
+            None,
+        );
     }
 
     Ok(())
@@ -225,7 +234,13 @@ pub fn draw_cursor_tracking_glow(
             anti_alias: true,
             ..Paint::default()
         };
-        pixmap.fill_path(&clip_path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &clip_path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     Ok(())
@@ -269,7 +284,13 @@ pub fn draw_text_halo(
             let mut paint = Paint::default();
             paint.set_color(with_alpha(halo_base, alpha));
             paint.anti_alias = true;
-            pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+            pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
         }
     }
 
@@ -299,7 +320,13 @@ pub fn draw_text_halo(
             anti_alias: true,
             ..Paint::default()
         };
-        pixmap.fill_path(&outer_path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &outer_path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     Ok(())
@@ -323,16 +350,30 @@ pub fn draw_multi_layer_shadow(
     let radius = ctx.scale_px(manifest.metrics.corner_radius);
 
     let (ambient_spread, key_offset_y, key_spread, strength) = match elevation {
-        ElevationSurface::Panel => (ctx.scale_px(3.0), ctx.scale_px(1.5), ctx.scale_px(2.0), 0.55),
-        ElevationSurface::PopupMenu => {
-            (ctx.scale_px(6.0), ctx.scale_px(3.0), ctx.scale_px(4.5), 0.78)
-        }
-        ElevationSurface::FloatingWindow => {
-            (ctx.scale_px(10.0), ctx.scale_px(5.0), ctx.scale_px(7.0), 0.92)
-        }
-        ElevationSurface::ModalDialog => {
-            (ctx.scale_px(14.0), ctx.scale_px(7.5), ctx.scale_px(10.0), 1.05)
-        }
+        ElevationSurface::Panel => (
+            ctx.scale_px(3.0),
+            ctx.scale_px(1.5),
+            ctx.scale_px(2.0),
+            0.55,
+        ),
+        ElevationSurface::PopupMenu => (
+            ctx.scale_px(6.0),
+            ctx.scale_px(3.0),
+            ctx.scale_px(4.5),
+            0.78,
+        ),
+        ElevationSurface::FloatingWindow => (
+            ctx.scale_px(10.0),
+            ctx.scale_px(5.0),
+            ctx.scale_px(7.0),
+            0.92,
+        ),
+        ElevationSurface::ModalDialog => (
+            ctx.scale_px(14.0),
+            ctx.scale_px(7.5),
+            ctx.scale_px(10.0),
+            1.05,
+        ),
     };
 
     // Ambient omni-directional shadow (3 feathered passes).
@@ -344,7 +385,13 @@ pub fn draw_multi_layer_shadow(
             let mut paint = Paint::default();
             paint.set_color(with_alpha(shadow, factor * strength));
             paint.anti_alias = true;
-            pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+            pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
         }
     }
 
@@ -362,7 +409,13 @@ pub fn draw_multi_layer_shadow(
             let mut paint = Paint::default();
             paint.set_color(with_alpha(shadow, factor * strength));
             paint.anti_alias = true;
-            pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+            pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
         }
     }
 
@@ -416,7 +469,13 @@ pub fn draw_classic_scrollbar(
             anti_alias: true,
             ..Paint::default()
         };
-        pixmap.fill_path(&track_path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &track_path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     let mut border_paint = Paint::default();
@@ -488,11 +547,21 @@ pub fn draw_classic_scrollbar(
                 anti_alias: true,
                 ..Paint::default()
             };
-            pixmap.fill_path(&thumb_path, &paint, FillRule::Winding, Transform::identity(), None);
+            pixmap.fill_path(
+                &thumb_path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                None,
+            );
         }
 
         let mut thumb_border = Paint::default();
-        thumb_border.set_color(blend_color(border, accent, if hovered { 0.45 } else { 0.15 }));
+        thumb_border.set_color(blend_color(
+            border,
+            accent,
+            if hovered { 0.45 } else { 0.15 },
+        ));
         thumb_border.anti_alias = true;
         pixmap.stroke_path(
             &thumb_path,
@@ -656,7 +725,9 @@ impl WallpaperGenerator {
             .map_err(|e| ThemeError::Render(format!("failed to parse wallpaper SVG: {e}")))?;
 
         let mut pixmap = Pixmap::new(width, height).ok_or_else(|| {
-            ThemeError::Render(format!("failed to allocate {width}x{height} wallpaper pixmap"))
+            ThemeError::Render(format!(
+                "failed to allocate {width}x{height} wallpaper pixmap"
+            ))
         })?;
 
         let svg_size = tree.size();

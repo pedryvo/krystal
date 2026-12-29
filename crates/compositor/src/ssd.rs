@@ -165,7 +165,11 @@ pub struct ViewportSpec {
 impl ViewportSpec {
     /// Computes the `wp-viewporter` source/destination spec from logical surface dimensions
     /// and a [`FractionalScale`].
-    pub fn from_logical_size(logical_width: u32, logical_height: u32, scale: FractionalScale) -> Self {
+    pub fn from_logical_size(
+        logical_width: u32,
+        logical_height: u32,
+        scale: FractionalScale,
+    ) -> Self {
         let physical_w = scale.scale_logical_size(logical_width);
         let physical_h = scale.scale_logical_size(logical_height);
         Self {
@@ -306,47 +310,48 @@ impl SsdGeometry {
         };
 
         let step = (button_size + button_gap) as i32;
-        let (close_button, minimize_button, maximize_button, title_text_rect) =
-            match manifest.window_button_layout {
-                WindowButtonLayout::Left => {
-                    // Aqua traffic lights: Close (red), Minimize (yellow), Maximize (green).
-                    let start_x = titlebar_rect.x + outer_margin as i32;
-                    let close = make_btn(start_x);
-                    let minimize = make_btn(start_x + step);
-                    let maximize = make_btn(start_x + step * 2);
+        let (close_button, minimize_button, maximize_button, title_text_rect) = match manifest
+            .window_button_layout
+        {
+            WindowButtonLayout::Left => {
+                // Aqua traffic lights: Close (red), Minimize (yellow), Maximize (green).
+                let start_x = titlebar_rect.x + outer_margin as i32;
+                let close = make_btn(start_x);
+                let minimize = make_btn(start_x + step);
+                let maximize = make_btn(start_x + step * 2);
 
-                    let text_start_x = maximize.x + button_size as i32 + outer_margin as i32;
-                    let text_end_x = titlebar_rect.x + titlebar_rect.width as i32 - outer_margin as i32;
-                    let text_rect = RenderRect {
-                        x: text_start_x,
-                        y: titlebar_rect.y,
-                        width: (text_end_x - text_start_x).max(0) as u32,
-                        height: titlebar_height,
-                    };
-                    (close, minimize, maximize, text_rect)
-                }
-                WindowButtonLayout::Right => {
-                    // Classic KDE Plastik / Liquid / Aero: Minimize, Maximize, Close.
-                    let right_edge = titlebar_rect.x + titlebar_rect.width as i32 - outer_margin as i32;
-                    let close_x = right_edge - button_size as i32;
-                    let maximize_x = close_x - step;
-                    let minimize_x = maximize_x - step;
+                let text_start_x = maximize.x + button_size as i32 + outer_margin as i32;
+                let text_end_x = titlebar_rect.x + titlebar_rect.width as i32 - outer_margin as i32;
+                let text_rect = RenderRect {
+                    x: text_start_x,
+                    y: titlebar_rect.y,
+                    width: (text_end_x - text_start_x).max(0) as u32,
+                    height: titlebar_height,
+                };
+                (close, minimize, maximize, text_rect)
+            }
+            WindowButtonLayout::Right => {
+                // Classic KDE Plastik / Liquid / Aero: Minimize, Maximize, Close.
+                let right_edge = titlebar_rect.x + titlebar_rect.width as i32 - outer_margin as i32;
+                let close_x = right_edge - button_size as i32;
+                let maximize_x = close_x - step;
+                let minimize_x = maximize_x - step;
 
-                    let minimize = make_btn(minimize_x);
-                    let maximize = make_btn(maximize_x);
-                    let close = make_btn(close_x);
+                let minimize = make_btn(minimize_x);
+                let maximize = make_btn(maximize_x);
+                let close = make_btn(close_x);
 
-                    let text_start_x = titlebar_rect.x + outer_margin as i32;
-                    let text_end_x = minimize.x - outer_margin as i32;
-                    let text_rect = RenderRect {
-                        x: text_start_x,
-                        y: titlebar_rect.y,
-                        width: (text_end_x - text_start_x).max(0) as u32,
-                        height: titlebar_height,
-                    };
-                    (close, minimize, maximize, text_rect)
-                }
-            };
+                let text_start_x = titlebar_rect.x + outer_margin as i32;
+                let text_end_x = minimize.x - outer_margin as i32;
+                let text_rect = RenderRect {
+                    x: text_start_x,
+                    y: titlebar_rect.y,
+                    width: (text_end_x - text_start_x).max(0) as u32,
+                    height: titlebar_height,
+                };
+                (close, minimize, maximize, text_rect)
+            }
+        };
 
         Self {
             scale,
@@ -500,7 +505,10 @@ mod tests {
         assert_eq!(vp.dst_height, 600);
 
         // Invalid scales sanitize to 1.0x.
-        assert_eq!(FractionalScale::from_wp_fractional(0).to_wp_fractional(), 120);
+        assert_eq!(
+            FractionalScale::from_wp_fractional(0).to_wp_fractional(),
+            120
+        );
         assert_eq!(FractionalScale::from_f32(-1.5).to_wp_fractional(), 120);
     }
 
@@ -607,7 +615,10 @@ mod tests {
             // Left layout (Aqua traffic lights): Close < Minimize < Maximize from left to right.
             assert!(geom.close_button.x < geom.minimize_button.x);
             assert!(geom.minimize_button.x < geom.maximize_button.x);
-            assert!(geom.maximize_button.x + geom.maximize_button.width as i32 <= geom.title_text_rect.x);
+            assert!(
+                geom.maximize_button.x + geom.maximize_button.width as i32
+                    <= geom.title_text_rect.x
+            );
 
             let (cx, cy) = rect_center(&geom.close_button);
             assert_eq!(geom.hit_test(cx, cy), Some(SsdHitTarget::CloseButton));

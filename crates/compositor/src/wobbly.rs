@@ -20,8 +20,7 @@ pub const WOBBLY_GRID_ROWS: usize = 4;
 pub const WOBBLY_CONTROL_POINTS: usize = WOBBLY_GRID_COLS * WOBBLY_GRID_ROWS;
 /// Number of triangle-list vertices emitted by [`WobblyMesh::sample_deformed_vertices`]
 /// (`3 × 3` quads × `2` triangles × `3` vertices = `54`).
-pub const WOBBLY_DEFORMED_VERTEX_COUNT: usize =
-    (WOBBLY_GRID_COLS - 1) * (WOBBLY_GRID_ROWS - 1) * 6;
+pub const WOBBLY_DEFORMED_VERTEX_COUNT: usize = (WOBBLY_GRID_COLS - 1) * (WOBBLY_GRID_ROWS - 1) * 6;
 
 const REST_POS_EPSILON: f32 = 0.05;
 const REST_VEL_EPSILON: f32 = 0.5;
@@ -992,12 +991,7 @@ impl WobblyManager {
     }
 
     /// Triggers a minimize effect (defaulting to [`WindowEffectStyle::MagicLamp`] when wobbly is selected).
-    pub fn trigger_minimize(
-        &mut self,
-        window_id: u64,
-        rect: LogicalRect,
-        dock_point: (f32, f32),
-    ) {
+    pub fn trigger_minimize(&mut self, window_id: u64, rect: LogicalRect, dock_point: (f32, f32)) {
         if self.effect_style == WindowEffectStyle::None {
             return;
         }
@@ -1097,10 +1091,7 @@ fn smoothstep(t: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ipc::handle_request,
-        state::CompositorState,
-    };
+    use crate::{ipc::handle_request, state::CompositorState};
     use kde35_protocol::ipc::IpcRequest;
     use serde_json::json;
     use smithay::reexports::wayland_server::Display;
@@ -1116,7 +1107,10 @@ mod tests {
             let parsed: WindowEffectStyle =
                 serde_json::from_str(&json).expect("deserialize effect style");
             assert_eq!(parsed, *style);
-            assert_eq!(WindowEffectStyle::from_cli_str(style.as_str()), Some(*style));
+            assert_eq!(
+                WindowEffectStyle::from_cli_str(style.as_str()),
+                Some(*style)
+            );
         }
     }
 
@@ -1212,7 +1206,12 @@ mod tests {
             (
                 "WOBBLY_MESH_VERT",
                 WOBBLY_MESH_VERT,
-                &["#version 100", "attribute vec2 a_pos", "attribute vec2 a_uv", "gl_Position"][..],
+                &[
+                    "#version 100",
+                    "attribute vec2 a_pos",
+                    "attribute vec2 a_uv",
+                    "gl_Position",
+                ][..],
             ),
             (
                 "WOBBLY_MESH_FRAG",
@@ -1256,7 +1255,10 @@ mod tests {
         assert_eq!(result["label"], "Magic Lamp");
         assert_eq!(result["enabled"], true);
         assert_eq!(result["preset"], "super_jelly");
-        assert_eq!(state.wobbly_manager.effect_style(), WindowEffectStyle::MagicLamp);
+        assert_eq!(
+            state.wobbly_manager.effect_style(),
+            WindowEffectStyle::MagicLamp
+        );
         assert_eq!(state.wobbly_manager.preset(), WobblyPreset::SuperJelly);
 
         // Custom physics override via IPC.

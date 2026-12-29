@@ -72,9 +72,9 @@ if [[ -z "$PKG_VERSION" ]]; then
     PKG_VERSION="${PKG_VERSION:-0.1.0}"
 fi
 
-PKG_NAME="kde35-rs"
+PKG_NAME="krystal"
 PKG_FILENAME="${PKG_NAME}-${PKG_VERSION}-${PKG_REL}-${PKG_ARCH}.pkg.tar.zst"
-DB_FILENAME="kde35-rs.db.tar.zst"
+DB_FILENAME="krystal.db.tar.zst"
 
 CORE_BINS=(
     "compositor:kde35-compositor"

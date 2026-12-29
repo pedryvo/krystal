@@ -368,7 +368,10 @@ fn solve_master_stack(workarea: Rect, count: usize, master_ratio: f32, gap: u32)
     rects.push(Rect::new(workarea.x, workarea.y, master_w, workarea.height));
 
     let stack_count = count - 1;
-    let stack_x = workarea.x.saturating_add(master_w as i32).saturating_add(gap as i32);
+    let stack_x = workarea
+        .x
+        .saturating_add(master_w as i32)
+        .saturating_add(gap as i32);
     let total_stack_gaps = gap.saturating_mul((stack_count - 1) as u32);
     let avail_h = workarea.height.saturating_sub(total_stack_gaps);
     let base_h = avail_h / stack_count as u32;
@@ -408,7 +411,9 @@ fn solve_bsp_recursive(area: Rect, count: usize, depth: usize, gap: u32, out: &m
         let right_w = usable_w.saturating_sub(left_w);
         let left_area = Rect::new(area.x, area.y, left_w, area.height);
         let right_area = Rect::new(
-            area.x.saturating_add(left_w as i32).saturating_add(gap as i32),
+            area.x
+                .saturating_add(left_w as i32)
+                .saturating_add(gap as i32),
             area.y,
             right_w,
             area.height,
@@ -422,7 +427,9 @@ fn solve_bsp_recursive(area: Rect, count: usize, depth: usize, gap: u32, out: &m
         let top_area = Rect::new(area.x, area.y, area.width, top_h);
         let bottom_area = Rect::new(
             area.x,
-            area.y.saturating_add(top_h as i32).saturating_add(gap as i32),
+            area.y
+                .saturating_add(top_h as i32)
+                .saturating_add(gap as i32),
             area.width,
             bottom_h,
         );

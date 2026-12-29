@@ -44,7 +44,9 @@ impl IpcServer {
     #[must_use]
     pub fn default_socket_path() -> PathBuf {
         if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-            PathBuf::from(runtime_dir).join("kde35").join("compositor.sock")
+            PathBuf::from(runtime_dir)
+                .join("kde35")
+                .join("compositor.sock")
         } else {
             PathBuf::from("/tmp/kde35-compositor.sock")
         }
@@ -63,8 +65,14 @@ impl IpcServer {
 
         let listener = UnixListener::bind(&socket_path)
             .with_context(|| format!("bind IPC socket {}", socket_path.display()))?;
-        fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600))
-            .with_context(|| format!("set 0600 permissions on IPC socket {}", socket_path.display()))?;
+        fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600)).with_context(
+            || {
+                format!(
+                    "set 0600 permissions on IPC socket {}",
+                    socket_path.display()
+                )
+            },
+        )?;
         listener
             .set_nonblocking(true)
             .context("set IPC listener non-blocking")?;
@@ -314,7 +322,11 @@ fn load_theme_manifest_for_reload(
     let mut candidates = Vec::new();
     let filename = format!("{theme_id}.toml");
     if let Ok(xdg_config) = std::env::var("XDG_CONFIG_HOME") {
-        candidates.push(PathBuf::from(xdg_config).join("kde35/themes").join(&filename));
+        candidates.push(
+            PathBuf::from(xdg_config)
+                .join("kde35/themes")
+                .join(&filename),
+        );
     }
     if let Ok(home) = std::env::var("HOME") {
         let home = PathBuf::from(home);
@@ -374,15 +386,13 @@ fn handle_notification(state: &mut CompositorState, notif: &IpcNotification) {
         }
 
         let theme_id = params.theme_id.unwrap_or_else(|| state.theme.id.clone());
-        let theme_name = params
-            .theme_name
-            .unwrap_or_else(|| {
-                if state.theme.id == theme_id {
-                    state.theme.name.clone()
-                } else {
-                    theme_id.clone()
-                }
-            });
+        let theme_name = params.theme_name.unwrap_or_else(|| {
+            if state.theme.id == theme_id {
+                state.theme.name.clone()
+            } else {
+                theme_id.clone()
+            }
+        });
         state.push_event(DesktopEvent::ThemeReloaded {
             theme_id,
             theme_name,
@@ -500,29 +510,26 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                 }
             };
 
-            let tiled_info = if let Some(win) = state
-                .windows
-                .iter_mut()
-                .find(|w| w.id == params.window_id)
-            {
-                win.floating = false;
-                win.geometry = rect;
-                let wl_win = win.window.clone();
-                let info = win.to_window_info(state.focused_window_id == Some(win.id), scale);
-                if let Some(wl_win) = wl_win {
-                    state.space.map_element(wl_win.clone(), rect.loc, false);
-                    if let Some(toplevel) = wl_win.toplevel() {
-                        toplevel.with_pending_state(|s| {
-                            s.size = Some(rect.size);
-                            s.states.set(xdg_toplevel::State::TiledLeft);
-                        });
-                        toplevel.send_pending_configure();
+            let tiled_info =
+                if let Some(win) = state.windows.iter_mut().find(|w| w.id == params.window_id) {
+                    win.floating = false;
+                    win.geometry = rect;
+                    let wl_win = win.window.clone();
+                    let info = win.to_window_info(state.focused_window_id == Some(win.id), scale);
+                    if let Some(wl_win) = wl_win {
+                        state.space.map_element(wl_win.clone(), rect.loc, false);
+                        if let Some(toplevel) = wl_win.toplevel() {
+                            toplevel.with_pending_state(|s| {
+                                s.size = Some(rect.size);
+                                s.states.set(xdg_toplevel::State::TiledLeft);
+                            });
+                            toplevel.send_pending_configure();
+                        }
                     }
-                }
-                Some(info)
-            } else {
-                None
-            };
+                    Some(info)
+                } else {
+                    None
+                };
 
             IpcResponse::ok(
                 req.id.clone(),
@@ -569,7 +576,9 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                 }
             };
             if let Some(anim_str) = params.animation {
-                let Some(parsed) = crate::virtual_desktops::DesktopSwitchAnimation::from_cli_str(&anim_str) else {
+                let Some(parsed) =
+                    crate::virtual_desktops::DesktopSwitchAnimation::from_cli_str(&anim_str)
+                else {
                     return IpcResponse::err(
                         Some(req.id.clone()),
                         IpcError::new(
@@ -620,11 +629,13 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                     state.wobbly_manager.set_preset(parsed);
                 } else if preset_str.trim().eq_ignore_ascii_case("custom") {
                     let current = state.wobbly_manager.preset().params();
-                    state.wobbly_manager.set_preset(crate::wobbly::WobblyPreset::Custom {
-                        stiffness: params.stiffness.unwrap_or(current.stiffness),
-                        friction: params.friction.unwrap_or(current.friction),
-                        max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
-                    });
+                    state
+                        .wobbly_manager
+                        .set_preset(crate::wobbly::WobblyPreset::Custom {
+                            stiffness: params.stiffness.unwrap_or(current.stiffness),
+                            friction: params.friction.unwrap_or(current.friction),
+                            max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
+                        });
                 } else {
                     return IpcResponse::err(
                         Some(req.id.clone()),
@@ -640,11 +651,13 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                 || params.max_offset_px.is_some()
             {
                 let current = state.wobbly_manager.preset().params();
-                state.wobbly_manager.set_preset(crate::wobbly::WobblyPreset::Custom {
-                    stiffness: params.stiffness.unwrap_or(current.stiffness),
-                    friction: params.friction.unwrap_or(current.friction),
-                    max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
-                });
+                state
+                    .wobbly_manager
+                    .set_preset(crate::wobbly::WobblyPreset::Custom {
+                        stiffness: params.stiffness.unwrap_or(current.stiffness),
+                        friction: params.friction.unwrap_or(current.friction),
+                        max_offset_px: params.max_offset_px.unwrap_or(current.max_offset_px),
+                    });
             }
             let active_params = state.wobbly_manager.preset().params();
             IpcResponse::ok(
@@ -671,7 +684,11 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
                     );
                 }
             };
-            if params.width <= 0 || params.height <= 0 || !params.scale_factor.is_finite() || params.scale_factor <= 0.0 {
+            if params.width <= 0
+                || params.height <= 0
+                || !params.scale_factor.is_finite()
+                || params.scale_factor <= 0.0
+            {
                 return IpcResponse::err(
                     Some(req.id.clone()),
                     IpcError::new(
@@ -904,13 +921,18 @@ mod tests {
         assert_eq!(result["windows"].as_array().unwrap().len(), 1);
         assert_eq!(result["windows"][0]["id"], id);
 
-        let switch_req = IpcRequest::new(2, "compositor.workspace.switch", json!({ "workspace": 3 }));
+        let switch_req =
+            IpcRequest::new(2, "compositor.workspace.switch", json!({ "workspace": 3 }));
         let switch_resp = handle_request(&mut state, &switch_req);
         let sw_res = switch_resp.result.unwrap();
         assert_eq!(sw_res["previous"], 1);
         assert_eq!(sw_res["current"], 3);
 
-        let anim_req = IpcRequest::new(3, "compositor.desktop.animation", json!({ "animation": "cube" }));
+        let anim_req = IpcRequest::new(
+            3,
+            "compositor.desktop.animation",
+            json!({ "animation": "cube" }),
+        );
         let anim_resp = handle_request(&mut state, &anim_req);
         assert_eq!(anim_resp.result.unwrap()["animation"], "cube_rotate");
 
@@ -945,7 +967,8 @@ mod tests {
         let mut server = IpcServer::bind(ipc_sock.clone()).expect("bind IpcServer");
 
         let sub = UnixStream::connect(server.events_socket_path()).expect("connect events.sock");
-        sub.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        sub.set_read_timeout(Some(std::time::Duration::from_secs(2)))
+            .unwrap();
         server.poll(&mut state);
 
         // Trigger window open, workspace switch, and theme.reloaded notification via IPC.
@@ -960,7 +983,9 @@ mod tests {
         let mut client = UnixStream::connect(&ipc_sock).expect("connect compositor.sock");
         let notif = IpcNotification::new(
             "theme.reloaded",
-            Some(json!({ "theme_id": "frutiger-aero", "theme_name": "Frutiger Aero", "revision": 5 })),
+            Some(
+                json!({ "theme_id": "frutiger-aero", "theme_name": "Frutiger Aero", "revision": 5 }),
+            ),
         );
         let encoded = serde_json::to_string(&notif).unwrap();
         client.write_all(encoded.as_bytes()).unwrap();
@@ -982,7 +1007,14 @@ mod tests {
 
         assert!(matches!(received[0], DesktopEvent::WindowOpened { .. }));
         assert!(matches!(received[1], DesktopEvent::WindowFocused { .. }));
-        assert!(matches!(received[2], DesktopEvent::DesktopSwitched { previous: 1, current: 2, .. }));
+        assert!(matches!(
+            received[2],
+            DesktopEvent::DesktopSwitched {
+                previous: 1,
+                current: 2,
+                ..
+            }
+        ));
         assert!(matches!(received[3], DesktopEvent::WindowClosed { .. }));
         assert_eq!(
             received[4],
@@ -1078,7 +1110,10 @@ mod tests {
     fn ipc_so_peercred_accepts_owner_and_rejects_foreign_uid() {
         let (server_stream, client_stream) = UnixStream::pair().expect("unix stream pair");
         let uid = current_uid();
-        assert_eq!(verify_ipc_peer(&server_stream, uid).expect("owner uid accepted"), uid);
+        assert_eq!(
+            verify_ipc_peer(&server_stream, uid).expect("owner uid accepted"),
+            uid
+        );
 
         let foreign_uid = uid.saturating_add(1);
         let err = verify_ipc_peer(&server_stream, foreign_uid).expect_err("foreign uid rejected");

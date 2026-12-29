@@ -250,20 +250,12 @@ impl WindowSwitcher {
 
         let total_gaps_x = pad.saturating_mul(cols.saturating_sub(1));
         let card_w = desired_card_w
-            .min(
-                max_container_w
-                    .saturating_sub(outer_pad * 2 + total_gaps_x)
-                    / cols.max(1),
-            )
+            .min(max_container_w.saturating_sub(outer_pad * 2 + total_gaps_x) / cols.max(1))
             .max(32);
 
         let total_gaps_y = pad.saturating_mul(rows.saturating_sub(1));
         let card_h = desired_card_h
-            .min(
-                max_container_h
-                    .saturating_sub(outer_pad * 2 + total_gaps_y)
-                    / rows.max(1),
-            )
+            .min(max_container_h.saturating_sub(outer_pad * 2 + total_gaps_y) / rows.max(1))
             .max(32);
 
         let container_w = (cols * card_w + total_gaps_x + outer_pad * 2).min(ctx.physical_width);
@@ -288,8 +280,7 @@ impl WindowSwitcher {
                 cols
             };
             let row_w = row_count * card_w + pad.saturating_mul(row_count.saturating_sub(1));
-            let row_start_x =
-                container_x + ((container_w.saturating_sub(row_w)) / 2) as i32;
+            let row_start_x = container_x + ((container_w.saturating_sub(row_w)) / 2) as i32;
 
             let card_x = row_start_x + (col * (card_w + pad)) as i32;
             let card_y = container_y + outer_pad as i32 + (row * (card_h + pad)) as i32;
@@ -412,13 +403,7 @@ impl WindowSwitcher {
             layout.container_rect.y,
         );
 
-        let icon_logical = self
-            .manifest
-            .metrics
-            .icon_sizes
-            .large
-            .round()
-            .max(16.0) as u32;
+        let icon_logical = self.manifest.metrics.icon_sizes.large.round().max(16.0) as u32;
         let border_px = metrics.border_width.round().max(2.0) as u32;
 
         // 2. Individual glass/card tiles with Crystal SVG icon + window title/app_id.

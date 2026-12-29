@@ -452,7 +452,10 @@ impl KickerPanelState {
         if !dt_ms.is_finite() || dt_ms <= 0.0 {
             return false;
         }
-        let target = if matches!(self.hovered_slot, Some(SlotKind::KButton | SlotKind::Taskbar)) {
+        let target = if matches!(
+            self.hovered_slot,
+            Some(SlotKind::KButton | SlotKind::Taskbar)
+        ) {
             1.0
         } else {
             0.0
@@ -867,8 +870,8 @@ fn draw_aero_hover_glow(
         return Ok(());
     }
 
-    let highlight = parse_hex_color(&manifest.colors.highlight)
-        .context("invalid manifest highlight color")?;
+    let highlight =
+        parse_hex_color(&manifest.colors.highlight).context("invalid manifest highlight color")?;
     let accent =
         parse_hex_color(&manifest.colors.accent).context("invalid manifest accent color")?;
 
@@ -876,7 +879,9 @@ fn draw_aero_hover_glow(
         .unwrap_or(bounds.x as f32 + bounds.width as f32 * 0.5)
         .clamp(bounds.x as f32, (bounds.x + bounds.width as i32) as f32);
     let center_y = bounds.y as f32 + bounds.height as f32 * 0.85;
-    let radius = (bounds.width as f32 * 0.65).max(bounds.height as f32 * 1.1).max(4.0);
+    let radius = (bounds.width as f32 * 0.65)
+        .max(bounds.height as f32 * 1.1)
+        .max(4.0);
 
     let center_color = tiny_skia::Color::from_rgba(
         highlight.red(),

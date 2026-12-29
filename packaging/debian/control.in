@@ -1,4 +1,5 @@
-Package: kde35-rs
+Package: krystal
+Provides: kde35-rs
 Version: @VERSION@
 Section: x11
 Priority: optional

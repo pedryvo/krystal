@@ -504,7 +504,9 @@ fn parse_toml_rules(
     let parsed: TomlRulesFile = match toml::from_str(input) {
         Ok(doc) => doc,
         Err(err) => {
-            let line = err.span().map(|span| line_number_at_offset(input, span.start));
+            let line = err
+                .span()
+                .map(|span| line_number_at_offset(input, span.start));
             banner.push(source, line, format!("TOML syntax error: {err}"));
             return;
         }
@@ -662,7 +664,9 @@ fn parse_conf_windowrule(value: &str, is_v2: bool) -> std::result::Result<Window
     };
 
     for token in tokens {
-        if let Some(pat) = strip_matcher_prefix(token, &["match:app_id", "match:class", "app_id", "class"]) {
+        if let Some(pat) =
+            strip_matcher_prefix(token, &["match:app_id", "match:class", "app_id", "class"])
+        {
             if pat.is_empty() {
                 return Err(format!("empty app_id/class matcher in `{token}`"));
             }
@@ -710,9 +714,7 @@ fn parse_conf_windowrule(value: &str, is_v2: bool) -> std::result::Result<Window
                     .parse::<f32>()
                     .map_err(|_| format!("invalid opacity `{arg}`"))?;
                 if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
-                    return Err(format!(
-                        "opacity must be between 0.0 and 1.0, got `{arg}`"
-                    ));
+                    return Err(format!("opacity must be between 0.0 and 1.0, got `{arg}`"));
                 }
                 rule.opacity = Some(opacity);
             }
@@ -726,7 +728,10 @@ fn parse_conf_windowrule(value: &str, is_v2: bool) -> std::result::Result<Window
     }
 
     if rule.app_id.is_none() && rule.title.is_none() {
-        return Err("windowrule must include at least one `app_id`, `class`, or `title` matcher".to_string());
+        return Err(
+            "windowrule must include at least one `app_id`, `class`, or `title` matcher"
+                .to_string(),
+        );
     }
 
     Ok(rule)
@@ -755,7 +760,9 @@ fn parse_size_pair(raw: &str) -> std::result::Result<(u32, u32), String> {
     };
 
     if parts.len() != 2 {
-        return Err(format!("expected `<width> <height>` or `<width>x<height>`, got `{raw}`"));
+        return Err(format!(
+            "expected `<width> <height>` or `<width>x<height>`, got `{raw}`"
+        ));
     }
 
     let w = parts[0]
@@ -874,10 +881,7 @@ mod tests {
         assert!(hypr_prefix.matches("kde35-audio"));
 
         let glob = MatchPattern::parse("*Picture-in-Picture*");
-        assert_eq!(
-            glob,
-            MatchPattern::Glob("*Picture-in-Picture*".to_string())
-        );
+        assert_eq!(glob, MatchPattern::Glob("*Picture-in-Picture*".to_string()));
         assert!(glob.matches("Firefox - Picture-in-Picture"));
         assert!(!glob.matches("Firefox - Settings"));
 
@@ -992,7 +996,11 @@ unknown_key = 123
         let missing_matcher = "[[rule]]\nfloating = true\n";
         let banner2 = engine.reload_from_toml_str("rules.toml", missing_matcher);
         assert_eq!(banner2.len(), 1);
-        assert!(banner2.errors()[0].message.contains("must specify at least"));
+        assert!(
+            banner2.errors()[0]
+                .message
+                .contains("must specify at least")
+        );
 
         let empty_banner = ConfigErrorBanner::new();
         assert!(empty_banner.to_notification_signal(1).is_none());

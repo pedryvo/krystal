@@ -162,7 +162,11 @@ fn vector_theme_renderer_4k_titlebar_and_panel_throughput() {
 
     // Warm up once before timing.
     let _ = renderer
-        .render_surface_to_pixmap(&ctx, SemanticSurface::Titlebar { active: true }, titlebar_bounds)
+        .render_surface_to_pixmap(
+            &ctx,
+            SemanticSurface::Titlebar { active: true },
+            titlebar_bounds,
+        )
         .expect("warmup 4K titlebar");
     let _ = renderer
         .render_surface_to_pixmap(&ctx, SemanticSurface::Panel, panel_bounds)

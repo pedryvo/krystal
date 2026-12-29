@@ -187,7 +187,10 @@ impl CommandOutput {
                     } else {
                         " "
                     };
-                    lines.push(format!("{marker} {:<20} {} (by {})", t.id, t.name, t.author));
+                    lines.push(format!(
+                        "{marker} {:<20} {} (by {})",
+                        t.id, t.name, t.author
+                    ));
                 }
                 lines.join("\n")
             }
@@ -599,10 +602,7 @@ fn execute_plugin(cmd: &PluginCommand, ctx: &CliContext) -> Result<CommandOutput
                 });
             }
             let registry = PluginRegistry::load_from_dir(&ctx.plugins_dir).with_context(|| {
-                format!(
-                    "failed to load plugins from {}",
-                    ctx.plugins_dir.display()
-                )
+                format!("failed to load plugins from {}", ctx.plugins_dir.display())
             })?;
 
             let host_slot = slot.map(map_protocol_slot);
@@ -783,10 +783,7 @@ fn execute_workspace(cmd: &WorkspaceCommand, ctx: &CliContext) -> Result<Command
             );
             let resp = send_ipc_request(&sock_path, &req)?;
             let result = extract_ipc_result(resp)?;
-            let previous = result
-                .get("previous")
-                .and_then(Value::as_u64)
-                .unwrap_or(1) as u32;
+            let previous = result.get("previous").and_then(Value::as_u64).unwrap_or(1) as u32;
             let current = result
                 .get("current")
                 .and_then(Value::as_u64)
@@ -996,7 +993,10 @@ fn execute_update(dry_run: bool, ctx: &CliContext) -> Result<CommandOutput> {
                 target: format!("theme:{}", active.theme_id),
                 action: "external-sync".to_string(),
                 status: "planned".to_string(),
-                detail: format!("would regenerate external configs for '{}'", active.theme_id),
+                detail: format!(
+                    "would regenerate external configs for '{}'",
+                    active.theme_id
+                ),
             });
         } else if let Ok(manifests) = ThemeLoader::load_preset_dir(&ctx.themes_dir)
             && let Some(manifest) = find_theme_manifest(&manifests, &active.theme_id)
@@ -1122,7 +1122,10 @@ pub fn rollback_snapshot(
             }
             let dir = snapshots_dir.join(snap_id);
             if !dir.is_dir() {
-                bail!("snapshot '{snap_id}' not found in {}", snapshots_dir.display());
+                bail!(
+                    "snapshot '{snap_id}' not found in {}",
+                    snapshots_dir.display()
+                );
             }
             dir
         }
@@ -1195,7 +1198,10 @@ fn send_ipc_request(sock_path: &Path, request: &IpcRequest) -> Result<IpcRespons
     let mut line = String::new();
     let bytes = reader.read_line(&mut line)?;
     if bytes == 0 {
-        bail!("IPC socket {} closed without a response", sock_path.display());
+        bail!(
+            "IPC socket {} closed without a response",
+            sock_path.display()
+        );
     }
 
     let response: IpcResponse =

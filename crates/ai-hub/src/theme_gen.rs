@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 use theme_engine::{
-    BlurConfig, ColorTokens, IconSizeTokens, MetricTokens, TextConfig, TextHintingMode,
-    ThemeError, ThemeManifest, WindowButtonLayout,
+    BlurConfig, ColorTokens, IconSizeTokens, MetricTokens, TextConfig, TextHintingMode, ThemeError,
+    ThemeManifest, WindowButtonLayout,
 };
 use thiserror::Error;
 
@@ -168,7 +168,8 @@ impl ThemeTomlAssistant {
         }
 
         let system = "You are a kde35-rs theme generator. Output ONLY valid TOML matching ThemeManifest (fields: id, name, author, preset, window_button_layout, [colors], [metrics], [metrics.icon_sizes], [text], [blur]). All colors must be #RRGGBB or #RRGGBBAA hex.";
-        let prompt = format!("Generate a kde35-rs theme.toml for this mood/color description: {trimmed}");
+        let prompt =
+            format!("Generate a kde35-rs theme.toml for this mood/color description: {trimmed}");
         let req = LlmRequest::new(prompt).with_system(system);
 
         let resp = provider.complete(&req).await?;
@@ -183,13 +184,19 @@ impl ThemeTomlAssistant {
 pub fn validate_theme_toml(toml_str: &str) -> Result<ThemeManifest, ThemeGenError> {
     let manifest = ThemeManifest::from_toml_str(toml_str)?;
     if manifest.id.trim().is_empty() {
-        return Err(ThemeGenError::Validation("theme id must not be empty".into()));
+        return Err(ThemeGenError::Validation(
+            "theme id must not be empty".into(),
+        ));
     }
     if manifest.name.trim().is_empty() {
-        return Err(ThemeGenError::Validation("theme name must not be empty".into()));
+        return Err(ThemeGenError::Validation(
+            "theme name must not be empty".into(),
+        ));
     }
     if manifest.preset.trim().is_empty() {
-        return Err(ThemeGenError::Validation("theme preset must not be empty".into()));
+        return Err(ThemeGenError::Validation(
+            "theme preset must not be empty".into(),
+        ));
     }
 
     let color_fields = [
@@ -317,7 +324,11 @@ fn select_palette(lower: &str) -> PaletteSpec {
                 highlight: "#FFFFFF",
             }
         }
-    } else if lower.contains("sunset") || lower.contains("amber") || lower.contains("warm") || lower.contains("orange") {
+    } else if lower.contains("sunset")
+        || lower.contains("amber")
+        || lower.contains("warm")
+        || lower.contains("orange")
+    {
         if is_dark_mood(lower) {
             PaletteSpec {
                 titlebar_active: "#C2410C",
@@ -341,7 +352,11 @@ fn select_palette(lower: &str) -> PaletteSpec {
                 highlight: "#FFFFFF",
             }
         }
-    } else if lower.contains("aero") || lower.contains("frutiger") || lower.contains("aqua") || lower.contains("sky") {
+    } else if lower.contains("aero")
+        || lower.contains("frutiger")
+        || lower.contains("aqua")
+        || lower.contains("sky")
+    {
         PaletteSpec {
             titlebar_active: "#0284C7",
             titlebar_inactive: "#7DD3FC",

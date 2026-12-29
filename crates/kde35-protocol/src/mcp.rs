@@ -33,7 +33,11 @@ pub struct ToolDefinition {
 
 impl ToolDefinition {
     /// Creates a new [`ToolDefinition`] with the given name, description, and JSON Schema.
-    pub fn new(name: impl Into<String>, description: impl Into<String>, input_schema: Value) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        input_schema: Value,
+    ) -> Self {
         Self {
             name: name.into(),
             description: description.into(),

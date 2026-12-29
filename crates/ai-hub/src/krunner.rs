@@ -601,9 +601,9 @@ fn looks_like_math_expression(lower: &str) -> bool {
     let has_op = lower
         .chars()
         .any(|c| matches!(c, '+' | '-' | '*' | '/' | '^' | '%'));
-    let only_math_chars = lower
-        .chars()
-        .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-' | '*' | '/' | '^' | '%' | '.' | '(' | ')' | ' '));
+    let only_math_chars = lower.chars().all(|c| {
+        c.is_ascii_digit() || matches!(c, '+' | '-' | '*' | '/' | '^' | '%' | '.' | '(' | ')' | ' ')
+    });
     has_digit && has_op && only_math_chars
 }
 
@@ -612,16 +612,20 @@ fn looks_like_conversion(lower: &str) -> bool {
     if !has_digit {
         return false;
     }
-    let has_connector =
-        lower.contains(" to ") || lower.contains(" in ") || lower.contains(" para ") || lower.contains(" em ");
+    let has_connector = lower.contains(" to ")
+        || lower.contains(" in ")
+        || lower.contains(" para ")
+        || lower.contains(" em ");
     let units = [
-        "usd", "brl", "eur", "gbp", "km", "m", "cm", "mm", "mi", "kg", "g", "lb", "mb", "gb",
-        "tb", "c", "f", "k",
+        "usd", "brl", "eur", "gbp", "km", "m", "cm", "mm", "mi", "kg", "g", "lb", "mb", "gb", "tb",
+        "c", "f", "k",
     ];
     has_connector
-        && units
-            .iter()
-            .any(|u| lower.split_whitespace().any(|tok| tok.trim_end_matches(|c: char| !c.is_ascii_alphanumeric()) == *u))
+        && units.iter().any(|u| {
+            lower
+                .split_whitespace()
+                .any(|tok| tok.trim_end_matches(|c: char| !c.is_ascii_alphanumeric()) == *u)
+        })
 }
 
 fn normalize_toggle_target(raw: &str) -> String {
@@ -644,8 +648,23 @@ fn looks_like_natural_language(trimmed: &str) -> bool {
         return true;
     }
     let nl_markers = [
-        "diminui", "aumenta", "volume", "troca", "tema", "abre", "abrir", "open", "switch",
-        "set ", "play ", "toca ", "notifica", "workspace", "screenshot", "apaga", "deleta",
+        "diminui",
+        "aumenta",
+        "volume",
+        "troca",
+        "tema",
+        "abre",
+        "abrir",
+        "open",
+        "switch",
+        "set ",
+        "play ",
+        "toca ",
+        "notifica",
+        "workspace",
+        "screenshot",
+        "apaga",
+        "deleta",
     ];
     nl_markers.iter().any(|m| lower.contains(m))
 }
@@ -780,7 +799,8 @@ fn parse_clause_to_tool_call(call_id: &str, clause: &str) -> Option<ToolCall> {
     {
         let action = if lower.contains("pause") || lower.contains("pausa") {
             "pause"
-        } else if lower.contains("next") || lower.contains("próxima") || lower.contains("proxima") {
+        } else if lower.contains("next") || lower.contains("próxima") || lower.contains("proxima")
+        {
             "next"
         } else {
             "play"
@@ -823,7 +843,8 @@ fn parse_clause_to_tool_call(call_id: &str, clause: &str) -> Option<ToolCall> {
 
     // 8. Blur toggle (`compositor.blur.set`)
     if lower.contains("blur") || lower.contains("desfoque") {
-        let enabled = !(lower.contains("desliga") || lower.contains("disable") || lower.contains("off"));
+        let enabled =
+            !(lower.contains("desliga") || lower.contains("disable") || lower.contains("off"));
         return Some(ToolCall::new(
             call_id,
             "compositor.blur.set",
@@ -889,9 +910,14 @@ fn default_desktop_apps() -> Vec<DesktopAppEntry> {
         DesktopAppEntry::new("org.mozilla.firefox", "Firefox", "firefox", "firefox")
             .with_keywords(["browser", "web", "navegador"])
             .with_desktop_file("/usr/share/applications/firefox.desktop"),
-        DesktopAppEntry::new("org.kde.konsole", "Konsole", "konsole", "utilities-terminal")
-            .with_keywords(["terminal", "shell", "bash", "zsh"])
-            .with_desktop_file("/usr/share/applications/org.kde.konsole.desktop"),
+        DesktopAppEntry::new(
+            "org.kde.konsole",
+            "Konsole",
+            "konsole",
+            "utilities-terminal",
+        )
+        .with_keywords(["terminal", "shell", "bash", "zsh"])
+        .with_desktop_file("/usr/share/applications/org.kde.konsole.desktop"),
         DesktopAppEntry::new("org.krystal.krate", "Krate", "krate", "system-file-manager")
             .with_keywords(["krate", "arquivos", "files", "file-manager", "konqueror"])
             .with_desktop_file("/usr/share/applications/org.krystal.krate.desktop"),
@@ -990,10 +1016,7 @@ mod tests {
             .expect("route konsole with args");
         match konsole_with_args.route {
             QueryRoute::DirectCommand {
-                command,
-                args,
-                app,
-                ..
+                command, args, app, ..
             } => {
                 assert_eq!(command, "konsole");
                 assert_eq!(args, vec!["-e".to_string(), "htop".to_string()]);

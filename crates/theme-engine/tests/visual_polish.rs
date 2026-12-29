@@ -60,7 +60,10 @@ fn assert_non_empty_non_uniform_rgba(data: &[u8], width: u32, height: u32, label
         }
     }
 
-    assert!(has_non_zero_alpha, "{label}: expected non-zero alpha pixels");
+    assert!(
+        has_non_zero_alpha,
+        "{label}: expected non-zero alpha pixels"
+    );
     assert!(
         distinct_pixels.len() > 1,
         "{label}: expected non-uniform pixel buffer, found {} distinct pixel(s)",
@@ -87,14 +90,7 @@ fn distinct_color_count_in_x_range(
     colors.len()
 }
 
-fn region_differs(
-    a: &[u8],
-    b: &[u8],
-    width: u32,
-    height: u32,
-    x_start: u32,
-    x_end: u32,
-) -> bool {
+fn region_differs(a: &[u8], b: &[u8], width: u32, height: u32, x_start: u32, x_end: u32) -> bool {
     let x0 = x_start.min(width);
     let x1 = x_end.min(width);
     for y in 0..height {
@@ -319,7 +315,8 @@ fn window_button_layout_left_vs_right_pixel_placement() {
             },
         )
         .expect("render plastik titlebar");
-    let center_colors = distinct_color_count_in_x_range(pix_plastik.data(), w, h, w / 3, (w * 2) / 3);
+    let center_colors =
+        distinct_color_count_in_x_range(pix_plastik.data(), w, h, w / 3, (w * 2) / 3);
     let right_colors = distinct_color_count_in_x_range(pix_plastik.data(), w, h, (w * 2) / 3, w);
     assert!(
         right_colors > center_colors,
@@ -460,14 +457,18 @@ fn external_sync_generator_produces_consistent_palettes_for_all_presets() {
             assert!(file.exists(), "missing synced file {}", file.display());
             let content = fs::read_to_string(file)
                 .unwrap_or_else(|e| panic!("failed to read {}: {e}", file.display()));
-            assert!(!content.trim().is_empty(), "empty synced file {}", file.display());
+            assert!(
+                !content.trim().is_empty(),
+                "empty synced file {}",
+                file.display()
+            );
         }
 
         let gtk3 = fs::read_to_string(preset_dir.join("gtk-3.0/gtk.css")).expect("read gtk3");
         let gtk4 = fs::read_to_string(preset_dir.join("gtk-4.0/gtk.css")).expect("read gtk4");
         let qt6 = fs::read_to_string(preset_dir.join("qt6ct/colors/kde35.conf")).expect("read qt6");
-        let kvantum =
-            fs::read_to_string(preset_dir.join("Kvantum/kde35/kde35.kvconfig")).expect("read kvantum");
+        let kvantum = fs::read_to_string(preset_dir.join("Kvantum/kde35/kde35.kvconfig"))
+            .expect("read kvantum");
         let wallpaper =
             fs::read_to_string(preset_dir.join("kde35/wallpaper.toml")).expect("read wallpaper");
 

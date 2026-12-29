@@ -6,8 +6,9 @@ use anyhow::{Context, Result, anyhow};
 use smithay::{
     backend::{
         input::{
-            AbsolutePositionEvent, Axis, ButtonState as SmithayButtonState, Event as InputEventTrait,
-            InputEvent, KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+            AbsolutePositionEvent, Axis, ButtonState as SmithayButtonState,
+            Event as InputEventTrait, InputEvent, KeyState, KeyboardKeyEvent, PointerAxisEvent,
+            PointerButtonEvent,
         },
         renderer::{
             Color32F, ImportAll, ImportMem,
@@ -27,10 +28,7 @@ use smithay::{
         pointer::{AxisFrame, ButtonEvent, CursorIcon as CursorShape, MotionEvent},
     },
     output::{Mode as OutputMode, Scale},
-    reexports::{
-        wayland_server::Display,
-        winit::platform::pump_events::PumpStatus,
-    },
+    reexports::{wayland_server::Display, winit::platform::pump_events::PumpStatus},
     utils::{Physical, Point, Rectangle, SERIAL_COUNTER, Scale as UtilsScale, Size, Transform},
 };
 use theme_engine::ThemeManifest;
@@ -54,9 +52,7 @@ use crate::{
     state::{ClientState, CompositorState},
     switcher::{SwitcherFrame, SwitcherWindowEntry, WindowSwitcher},
     tiling::{ActionOutcome, KeyModifiers, Rect, WindowLayoutRect},
-    virtual_desktops::{
-        DesktopSwitchAnimation, TransitionFrameTransform, VirtualDesktopManager,
-    },
+    virtual_desktops::{DesktopSwitchAnimation, TransitionFrameTransform, VirtualDesktopManager},
     wobbly::{LogicalRect, WindowEffectStyle, WobblyManager, WobblyPreset},
 };
 
@@ -324,7 +320,10 @@ impl LiveCompositorRuntime {
     pub fn sync_lock_from_state(&mut self, state: &CompositorState) {
         use crate::session_lock::LockState;
 
-        match (state.session_lock_manager.state(), self.lock_manager.state()) {
+        match (
+            state.session_lock_manager.state(),
+            self.lock_manager.state(),
+        ) {
             (LockState::Locking, LockState::Unlocked) => {
                 let _ = self.lock_manager.begin_lock(None);
             }
@@ -343,7 +342,11 @@ impl LiveCompositorRuntime {
     }
 
     /// Executes a [`GlobalShortcut`] triggered by the keyboard router.
-    pub fn execute_global_shortcut(&mut self, _state: &mut CompositorState, shortcut: GlobalShortcut) {
+    pub fn execute_global_shortcut(
+        &mut self,
+        _state: &mut CompositorState,
+        shortcut: GlobalShortcut,
+    ) {
         match shortcut {
             GlobalShortcut::KRunner => {
                 spawn_detached("kde35-krunner");
@@ -358,11 +361,7 @@ impl LiveCompositorRuntime {
     }
 
     /// Executes a [`KeybindAction`] dispatched by the keyboard router.
-    pub fn execute_keybind_action(
-        &mut self,
-        state: &mut CompositorState,
-        action: &KeybindAction,
-    ) {
+    pub fn execute_keybind_action(&mut self, state: &mut CompositorState, action: &KeybindAction) {
         match action {
             KeybindAction::Exec(cmd) => {
                 spawn_detached(cmd);
@@ -433,9 +432,15 @@ impl LiveCompositorRuntime {
                 let _ = state.session_lock_manager.begin_lock(None);
                 let _ = state.session_lock_manager.commit_lock_surface();
             }
-            KeybindAction::AudioVolumeUp => spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"),
-            KeybindAction::AudioVolumeDown => spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
-            KeybindAction::AudioMute => spawn_detached("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+            KeybindAction::AudioVolumeUp => {
+                spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
+            }
+            KeybindAction::AudioVolumeDown => {
+                spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+            }
+            KeybindAction::AudioMute => {
+                spawn_detached("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+            }
             KeybindAction::MediaPlayPause => spawn_detached("playerctl play-pause"),
             KeybindAction::MediaNext => spawn_detached("playerctl next"),
             KeybindAction::MediaPrev => spawn_detached("playerctl previous"),
@@ -785,7 +790,9 @@ impl LiveCompositorRuntime {
                 self.current_cursor_shape = cursor_shape_from_resize_edge(*edge);
                 self.apply_physical_frame_to_state(state, *window_id, *frame);
             }
-            PointerOutcome::Hover { target: Some((_, hit)) } => {
+            PointerOutcome::Hover {
+                target: Some((_, hit)),
+            } => {
                 self.current_cursor_shape = cursor_shape_from_hit_target(*hit);
             }
             PointerOutcome::Hover { target: None } | PointerOutcome::PassThrough => {
@@ -866,7 +873,10 @@ impl LiveCompositorRuntime {
             PointerOutcome::MoveStarted { window_id } => {
                 self.current_cursor_shape = CursorShape::Move;
                 state.focus_window(*window_id);
-                let _ = self.input_router.tiling_mut().set_focused_window(*window_id);
+                let _ = self
+                    .input_router
+                    .tiling_mut()
+                    .set_focused_window(*window_id);
                 if let Some(w) = state.windows.iter().find(|w| w.id == *window_id) {
                     let rect = LogicalRect::new(
                         w.geometry.loc.x as f32,
@@ -886,11 +896,17 @@ impl LiveCompositorRuntime {
             PointerOutcome::ResizeStarted { window_id, edge } => {
                 self.current_cursor_shape = cursor_shape_from_resize_edge(*edge);
                 state.focus_window(*window_id);
-                let _ = self.input_router.tiling_mut().set_focused_window(*window_id);
+                let _ = self
+                    .input_router
+                    .tiling_mut()
+                    .set_focused_window(*window_id);
             }
             PointerOutcome::FocusClient { window_id, .. } => {
                 state.focus_window(*window_id);
-                let _ = self.input_router.tiling_mut().set_focused_window(*window_id);
+                let _ = self
+                    .input_router
+                    .tiling_mut()
+                    .set_focused_window(*window_id);
             }
             PointerOutcome::GrabEnded { window_id } => {
                 self.current_cursor_shape = CursorShape::Default;
@@ -1028,9 +1044,7 @@ impl LiveCompositorRuntime {
                 Size::from((rect.width as i32, rect.height as i32)),
             );
             if let Some(wl_win) = win.window.clone() {
-                state
-                    .space
-                    .map_element(wl_win, (rect.x, rect.y), false);
+                state.space.map_element(wl_win, (rect.x, rect.y), false);
             }
         }
     }
@@ -1049,20 +1063,15 @@ impl LiveCompositorRuntime {
         let approx_w = (phys_frame.width as f32 / scale_f).round().max(1.0) as u32;
         let approx_h = (phys_frame.height as f32 / scale_f).round().max(1.0) as u32;
         let ssd = SsdGeometry::from_manifest(manifest, scale, approx_w, approx_h);
-        let client_w = phys_frame
-            .width
-            .saturating_sub(ssd.border_width * 2)
-            .max(1);
+        let client_w = phys_frame.width.saturating_sub(ssd.border_width * 2).max(1);
         let client_h = phys_frame
             .height
             .saturating_sub(ssd.titlebar_rect.height + ssd.border_width * 2)
             .max(1);
         let logical_client_w = (client_w as f32 / scale_f).round().max(1.0) as i32;
         let logical_client_h = (client_h as f32 / scale_f).round().max(1.0) as i32;
-        let logical_client_x =
-            logical_x + ((ssd.client_rect.x as f32) / scale_f).round() as i32;
-        let logical_client_y =
-            logical_y + ((ssd.client_rect.y as f32) / scale_f).round() as i32;
+        let logical_client_x = logical_x + ((ssd.client_rect.x as f32) / scale_f).round() as i32;
+        let logical_client_y = logical_y + ((ssd.client_rect.y as f32) / scale_f).round() as i32;
 
         if let Some(win) = state.windows.iter_mut().find(|w| w.id == window_id) {
             win.geometry = Rectangle::new(
@@ -1080,8 +1089,7 @@ impl LiveCompositorRuntime {
 
 /// Runs the compositor using the nested `winit` + `GlesRenderer` backend.
 pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
-    let mut display: Display<CompositorState> =
-        Display::new().context("create Wayland display")?;
+    let mut display: Display<CompositorState> = Display::new().context("create Wayland display")?;
     let dh = display.handle();
 
     let mut state = CompositorState::new(&dh);
@@ -1099,12 +1107,8 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     let mut damage_tracker = OutputDamageTracker::from_output(&output);
 
     let start_time = Instant::now();
-    let mut runtime = LiveCompositorRuntime::new(
-        state.theme.clone(),
-        initial_size,
-        initial_scale,
-        start_time,
-    )?;
+    let mut runtime =
+        LiveCompositorRuntime::new(state.theme.clone(), initial_size, initial_scale, start_time)?;
 
     let (listener, socket_name) = crate::state::bind_wayland_socket()?;
     info!(wayland_display = %socket_name, "Wayland compositor socket bound");
@@ -1121,7 +1125,10 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         let mut current_size = backend.window_size();
         let mut current_scale = backend.scale_factor();
         let now = Instant::now();
-        let dt_secs = now.saturating_duration_since(last_frame_time).as_secs_f32().clamp(0.0, 0.1);
+        let dt_secs = now
+            .saturating_duration_since(last_frame_time)
+            .as_secs_f32()
+            .clamp(0.0, 0.1);
         last_frame_time = now;
 
         let status = winit_evt_loop.dispatch_new_events(|event| match event {
@@ -1289,7 +1296,9 @@ fn handle_input_event(
                             return FilterResult::Intercept(());
                         }
 
-                        if pressed && mods.alt && (sym == Keysym::Tab || sym == Keysym::ISO_Left_Tab)
+                        if pressed
+                            && mods.alt
+                            && (sym == Keysym::Tab || sym == Keysym::ISO_Left_Tab)
                         {
                             let reverse = mods.shift || sym == Keysym::ISO_Left_Tab;
                             let _ = runtime.handle_alt_tab(comp_state, reverse, now);
@@ -1298,14 +1307,9 @@ fn handle_input_event(
 
                         let input_key = keysym_to_input_key(sym);
                         let typed_char = sym.key_char();
-                        match runtime.handle_key_event(
-                            comp_state,
-                            mods,
-                            input_key,
-                            pressed,
-                            typed_char,
-                            now,
-                        ) {
+                        match runtime
+                            .handle_key_event(comp_state, mods, input_key, pressed, typed_char, now)
+                        {
                             LiveKeyOutcome::GlobalShortcut(shortcut) => {
                                 runtime.execute_global_shortcut(comp_state, shortcut);
                                 FilterResult::Intercept(())
@@ -1322,7 +1326,9 @@ fn handle_input_event(
             }
         }
         InputEvent::PointerMotionAbsolute { event } => {
-            let logical_size = output_size.to_f64().to_logical(UtilsScale::from(scale_factor));
+            let logical_size = output_size
+                .to_f64()
+                .to_logical(UtilsScale::from(scale_factor));
             let raw_pos = event.position_transformed(logical_size.to_i32_round());
             let pos = clamp_pointer_for_state(state, raw_pos);
             let phys_x = (pos.x * scale_factor).round() as i32;
@@ -1333,14 +1339,11 @@ fn handle_input_event(
                 return;
             }
 
-            let surface_under = state
-                .space
-                .element_under(pos)
-                .and_then(|(window, loc)| {
-                    window
-                        .surface_under(pos - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
-                        .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
-                });
+            let surface_under = state.space.element_under(pos).and_then(|(window, loc)| {
+                window
+                    .surface_under(pos - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
+                    .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+            });
 
             if let Some(pointer) = state.pointer.clone() {
                 let serial = SERIAL_COUNTER.next_serial();
@@ -1441,7 +1444,10 @@ pub(crate) fn clamp_pointer_for_state(
             .element_under(current)
             .and_then(|(window, loc)| {
                 window
-                    .surface_under(current - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
+                    .surface_under(
+                        current - loc.to_f64(),
+                        smithay::desktop::WindowSurfaceType::ALL,
+                    )
                     .map(|(s, _)| s)
             })
     });
@@ -1585,7 +1591,10 @@ mod tests {
 
         let cursor = runtime.current_cursor_buffer();
         assert!(cursor.width >= 16);
-        assert_eq!(cursor.rgba.len(), (cursor.width * cursor.height * 4) as usize);
+        assert_eq!(
+            cursor.rgba.len(),
+            (cursor.width * cursor.height * 4) as usize
+        );
     }
 
     #[test]
@@ -1756,7 +1765,10 @@ mod tests {
         assert_eq!(idled, vec![IdleEvent::Idled { id: idle_id }]);
 
         // Lock session: suppresses normal input & SSD rendering, renders lock screen
-        runtime.lock_manager.begin_lock(Some(1)).expect("begin lock");
+        runtime
+            .lock_manager
+            .begin_lock(Some(1))
+            .expect("begin lock");
         runtime
             .lock_manager
             .commit_lock_surface()
@@ -1784,9 +1796,7 @@ mod tests {
         assert_eq!(lock_frame.height, 720);
 
         let verifier = MockPasswordVerifier::new("secret");
-        runtime
-            .lock_manager
-            .push_password_char('b');
+        runtime.lock_manager.push_password_char('b');
         let _ = verifier;
     }
 
@@ -1798,14 +1808,13 @@ mod tests {
         let (_display, _state) = test_state();
         let now = Instant::now();
         let manifest = ThemeManifest::plastik_2026();
-        let mut runtime = LiveCompositorRuntime::new(
-            manifest.clone(),
-            Size::from((1280, 720)),
-            1.0,
-            now,
-        )
-        .expect("runtime init");
-        assert_eq!(runtime.input_router.xwayland().state(), &XwaylandState::Stopped);
+        let mut runtime =
+            LiveCompositorRuntime::new(manifest.clone(), Size::from((1280, 720)), 1.0, now)
+                .expect("runtime init");
+        assert_eq!(
+            runtime.input_router.xwayland().state(),
+            &XwaylandState::Stopped
+        );
 
         let xw = XwaylandManager::new(XwaylandConfig {
             binary: PathBuf::from("/nonexistent/kde35-xwayland-test"),
@@ -1827,13 +1836,8 @@ mod tests {
         let (_display, mut state) = test_state();
         let now = Instant::now();
         let manifest = ThemeManifest::plastik_2026();
-        let mut runtime = LiveCompositorRuntime::new(
-            manifest,
-            Size::from((1920, 1080)),
-            1.0,
-            now,
-        )
-        .expect("runtime init");
+        let mut runtime = LiveCompositorRuntime::new(manifest, Size::from((1920, 1080)), 1.0, now)
+            .expect("runtime init");
 
         runtime.set_desktop_animation(DesktopSwitchAnimation::CubeRotate);
         assert_eq!(

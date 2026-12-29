@@ -209,7 +209,9 @@ impl TimerApp {
     /// Formats the primary display string (`MM:SS` for countdown, `MM:SS.d` for stopwatch).
     pub fn formatted_time(&self) -> String {
         match self.mode {
-            TimerMode::Pomodoro | TimerMode::Custom => format_countdown(self.countdown_remaining_ms),
+            TimerMode::Pomodoro | TimerMode::Custom => {
+                format_countdown(self.countdown_remaining_ms)
+            }
             TimerMode::Stopwatch => format_stopwatch(self.stopwatch_elapsed_ms),
         }
     }
@@ -252,8 +254,8 @@ impl TimerApp {
             TimerAction::SubMinute => {
                 if self.mode != TimerMode::Stopwatch {
                     self.countdown_total_ms = (self.countdown_total_ms - 60_000.0).max(60_000.0);
-                    self.countdown_remaining_ms =
-                        (self.countdown_remaining_ms - 60_000.0).clamp(0.0, self.countdown_total_ms);
+                    self.countdown_remaining_ms = (self.countdown_remaining_ms - 60_000.0)
+                        .clamp(0.0, self.countdown_total_ms);
                 }
             }
         }
@@ -329,7 +331,11 @@ impl WindowApp for TimerApp {
         for (i, (label, mode, action)) in [
             ("Pomodoro", TimerMode::Pomodoro, TimerAction::ModePomodoro),
             ("Custom", TimerMode::Custom, TimerAction::ModeCustom),
-            ("Stopwatch", TimerMode::Stopwatch, TimerAction::ModeStopwatch),
+            (
+                "Stopwatch",
+                TimerMode::Stopwatch,
+                TimerAction::ModeStopwatch,
+            ),
         ]
         .into_iter()
         .enumerate()
@@ -702,12 +708,11 @@ mod tests {
         app.tick(3400.0);
         app.record_lap();
 
-        let px_1x = WindowHost::render_once_headless(&mut app, 420, 400, 1.0)
-            .expect("render 1.0x");
+        let px_1x = WindowHost::render_once_headless(&mut app, 420, 400, 1.0).expect("render 1.0x");
         assert_eq!((px_1x.width(), px_1x.height()), (420, 400));
 
-        let px_15x = WindowHost::render_once_headless(&mut app, 420, 400, 1.5)
-            .expect("render 1.5x");
+        let px_15x =
+            WindowHost::render_once_headless(&mut app, 420, 400, 1.5).expect("render 1.5x");
         assert_eq!((px_15x.width(), px_15x.height()), (630, 600));
     }
 }

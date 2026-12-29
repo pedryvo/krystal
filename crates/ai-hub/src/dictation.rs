@@ -380,9 +380,9 @@ impl SuperwhisperClient {
         match current.phase {
             DictationPhase::Idle => self.start(),
             DictationPhase::Recording => self.stop(),
-            DictationPhase::Transcribing => {
-                Err(DictationError::BusyTranscribing(DictationPhase::Transcribing))
-            }
+            DictationPhase::Transcribing => Err(DictationError::BusyTranscribing(
+                DictationPhase::Transcribing,
+            )),
         }
     }
 
@@ -421,7 +421,9 @@ impl SuperwhisperClient {
             ));
         }
         let json_val = serde_json::to_string(trimmed)?;
-        let _ = self.runner.run(&["general", "set", "language", &json_val])?;
+        let _ = self
+            .runner
+            .run(&["general", "set", "language", &json_val])?;
         Ok(())
     }
 
@@ -575,12 +577,18 @@ fn parse_microphones_output(raw: &str) -> Result<Vec<MicrophoneInfo>, DictationE
         };
         out.push(MicrophoneInfo {
             name: name.to_string(),
-            label: dev.get("label").and_then(Value::as_str).map(ToOwned::to_owned),
+            label: dev
+                .get("label")
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned),
             description: dev
                 .get("description")
                 .and_then(Value::as_str)
                 .map(ToOwned::to_owned),
-            selected: dev.get("selected").and_then(Value::as_bool).unwrap_or(false),
+            selected: dev
+                .get("selected")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         });
     }
     Ok(out)
@@ -649,7 +657,8 @@ mod tests {
             DictationPhase::Idle,
             Some("prev"),
         ));
-        let client = SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
+        let client =
+            SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
 
         let s1 = client.toggle().expect("idle -> recording");
         assert_eq!(s1.phase, DictationPhase::Recording);
@@ -675,7 +684,9 @@ mod tests {
             None,
         ));
         let client = SuperwhisperClient::with_runner(runner);
-        let err = client.toggle().expect_err("must reject during transcribing");
+        let err = client
+            .toggle()
+            .expect_err("must reject during transcribing");
         assert!(matches!(
             err,
             DictationError::BusyTranscribing(DictationPhase::Transcribing)
@@ -685,7 +696,8 @@ mod tests {
     #[test]
     fn transcribe_file_and_read_last_parse_text() {
         let runner = Arc::new(MockDictationRunner::stateful(DictationPhase::Idle, None));
-        let client = SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
+        let client =
+            SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
 
         let transcribed = client
             .transcribe_file(Path::new("/tmp/sample.wav"))
@@ -699,9 +711,12 @@ mod tests {
     #[test]
     fn mode_language_tone_and_microphones_issue_expected_cli_args() {
         let runner = Arc::new(MockDictationRunner::stateful(DictationPhase::Idle, None));
-        let client = SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
+        let client =
+            SuperwhisperClient::with_runner(Arc::clone(&runner) as Arc<dyn DictationRunner>);
 
-        client.set_mode(DictationMode::OfflineLite).expect("set_mode");
+        client
+            .set_mode(DictationMode::OfflineLite)
+            .expect("set_mode");
         client.set_language("pt").expect("set_language");
         client.set_tone("formal").expect("set_tone");
         let mics = client.list_microphones().expect("list_microphones");

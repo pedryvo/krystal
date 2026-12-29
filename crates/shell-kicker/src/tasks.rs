@@ -293,7 +293,12 @@ impl TaskbarModel {
     }
 
     /// Hit-tests `(x, y)` against computed taskbar button layouts and returns the resulting action.
-    pub fn click_at(&self, x: i32, y: i32, buttons: &[TaskbarButtonLayout]) -> Option<TaskbarAction> {
+    pub fn click_at(
+        &self,
+        x: i32,
+        y: i32,
+        buttons: &[TaskbarButtonLayout],
+    ) -> Option<TaskbarAction> {
         buttons
             .iter()
             .find(|btn| btn.contains(x, y))
@@ -689,13 +694,8 @@ mod tests {
             width: 1200,
             height: 72,
         };
-        let layout = model.compute_layout(
-            1,
-            slot,
-            &ctx_2x,
-            &manifest,
-            &TaskbarLayoutConfig::default(),
-        );
+        let layout =
+            model.compute_layout(1, slot, &ctx_2x, &manifest, &TaskbarLayoutConfig::default());
         assert_eq!(layout.len(), 6);
 
         // At 2x scale, 1200px width across 6 buttons is smaller than 200*2=400px cap,
@@ -706,7 +706,10 @@ mod tests {
             assert_eq!(btn.bounds.width, first_w);
             assert!(btn.bounds.x + btn.bounds.width as i32 <= slot.x + slot.width as i32);
             assert_eq!(btn.tokens.icon_size_px, 32);
-            assert!((btn.tokens.corner_radius_px - manifest.metrics.corner_radius * 2.0).abs() < f32::EPSILON);
+            assert!(
+                (btn.tokens.corner_radius_px - manifest.metrics.corner_radius * 2.0).abs()
+                    < f32::EPSILON
+            );
         }
     }
 
@@ -716,7 +719,10 @@ mod tests {
         assert_eq!(pager.switch_workspace(0), None);
         assert_eq!(pager.switch_workspace(4), None);
         assert_eq!(pager.active_workspace(), 1);
-        assert_eq!(pager.switch_workspace(3), Some(WorkspaceAction::SwitchTo(3)));
+        assert_eq!(
+            pager.switch_workspace(3),
+            Some(WorkspaceAction::SwitchTo(3))
+        );
         assert_eq!(pager.active_workspace(), 3);
     }
 }

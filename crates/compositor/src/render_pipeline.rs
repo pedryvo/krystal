@@ -9,10 +9,7 @@
 //! - [`CursorThemeManager`]: `wp-cursor-shape-v1` / `ResizeEdge` to classic
 //!   KDE 3.5 / XCursor fallback RGBA cursor buffer generator and cache.
 
-use std::{
-    collections::HashMap,
-    fmt,
-};
+use std::{collections::HashMap, fmt};
 
 use smithay::{
     backend::{
@@ -278,9 +275,7 @@ impl GlesKawaseResources {
     /// Returns `true` when the GLSL shader programs have been compiled and linked.
     #[must_use]
     pub fn is_initialized(&self) -> bool {
-        self.downsample_program != 0
-            && self.upsample_program != 0
-            && self.composite_program != 0
+        self.downsample_program != 0 && self.upsample_program != 0 && self.composite_program != 0
     }
 
     /// Returns the currently allocated FBO mip-chain sizes on the GPU.
@@ -454,7 +449,12 @@ impl GlesKawaseResources {
 
                     unsafe {
                         gl.BindFramebuffer(ffi::FRAMEBUFFER, dst_fbo);
-                        gl.Viewport(0, 0, pass.dst_size.width as i32, pass.dst_size.height as i32);
+                        gl.Viewport(
+                            0,
+                            0,
+                            pass.dst_size.width as i32,
+                            pass.dst_size.height as i32,
+                        );
                         gl.UseProgram(program);
                         gl.ActiveTexture(ffi::TEXTURE0);
                         gl.BindTexture(ffi::TEXTURE_2D, src_tex);
@@ -1025,9 +1025,9 @@ pub fn cursor_shape_from_resize_edge(edge: ResizeEdge) -> CursorShape {
 pub fn cursor_shape_from_hit_target(target: SsdHitTarget) -> CursorShape {
     match target {
         SsdHitTarget::ResizeEdge(edge) => cursor_shape_from_resize_edge(edge),
-        SsdHitTarget::CloseButton
-        | SsdHitTarget::MaximizeButton
-        | SsdHitTarget::MinimizeButton => CursorIcon::Pointer,
+        SsdHitTarget::CloseButton | SsdHitTarget::MaximizeButton | SsdHitTarget::MinimizeButton => {
+            CursorIcon::Pointer
+        }
         SsdHitTarget::Titlebar | SsdHitTarget::ClientArea => CursorIcon::Default,
     }
 }
@@ -1088,11 +1088,7 @@ impl CursorThemeManager {
     }
 
     /// Resolves a `wp-cursor-shape-v1` shape and returns its cached [`CursorBuffer`].
-    pub fn get_wp_shape(
-        &mut self,
-        shape: WpCursorShape,
-        scale: FractionalScale,
-    ) -> &CursorBuffer {
+    pub fn get_wp_shape(&mut self, shape: WpCursorShape, scale: FractionalScale) -> &CursorBuffer {
         self.get_or_load(cursor_shape_from_wp(shape), scale)
     }
 
@@ -1108,11 +1104,17 @@ impl CursorThemeManager {
                 draw_crosshair_cursor(&mut rgba, size);
                 ((size / 2) as i32, (size / 2) as i32)
             }
-            CursorIcon::NResize | CursorIcon::SResize | CursorIcon::NsResize | CursorIcon::RowResize => {
+            CursorIcon::NResize
+            | CursorIcon::SResize
+            | CursorIcon::NsResize
+            | CursorIcon::RowResize => {
                 draw_vertical_resize_cursor(&mut rgba, size);
                 ((size / 2) as i32, (size / 2) as i32)
             }
-            CursorIcon::WResize | CursorIcon::EResize | CursorIcon::EwResize | CursorIcon::ColResize => {
+            CursorIcon::WResize
+            | CursorIcon::EResize
+            | CursorIcon::EwResize
+            | CursorIcon::ColResize => {
                 draw_horizontal_resize_cursor(&mut rgba, size);
                 ((size / 2) as i32, (size / 2) as i32)
             }
@@ -1245,8 +1247,8 @@ fn point_in_polygon(px: f32, py: f32, poly: &[(f32, f32)]) -> bool {
     for i in 0..poly.len() {
         let (xi, yi) = poly[i];
         let (xj, yj) = poly[j];
-        let intersects = ((yi > py) != (yj > py))
-            && (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-6) + xi);
+        let intersects =
+            ((yi > py) != (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-6) + xi);
         if intersects {
             inside = !inside;
         }
@@ -1474,8 +1476,7 @@ mod tests {
                     !sched.is_passthrough(),
                     "blur should be active for {file_name}"
                 );
-                let expected_passes =
-                    pipeline.blur_pipeline().effective_passes() as usize * 2 + 1;
+                let expected_passes = pipeline.blur_pipeline().effective_passes() as usize * 2 + 1;
                 assert_eq!(sched.passes().len(), expected_passes);
                 assert_eq!(
                     sched.passes().last().map(|p| p.shader),
@@ -1512,13 +1513,17 @@ mod tests {
         let scale_1x = FractionalScale::from_f32(1.0);
         let scale_15x = FractionalScale::from_f32(1.5);
 
-        let default_1x = manager.get_wp_shape(WpCursorShape::Default, scale_1x).clone();
+        let default_1x = manager
+            .get_wp_shape(WpCursorShape::Default, scale_1x)
+            .clone();
         assert_eq!(default_1x.width, 24);
         assert_eq!(default_1x.height, 24);
         assert_eq!(default_1x.rgba.len(), 24 * 24 * 4);
         assert!(default_1x.rgba.chunks_exact(4).any(|px| px[3] > 0));
 
-        let default_15x = manager.get_wp_shape(WpCursorShape::Default, scale_15x).clone();
+        let default_15x = manager
+            .get_wp_shape(WpCursorShape::Default, scale_15x)
+            .clone();
         assert_eq!(default_15x.width, 36);
         assert_eq!(default_15x.height, 36);
         assert_eq!(default_15x.rgba.len(), 36 * 36 * 4);

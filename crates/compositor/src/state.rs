@@ -4,10 +4,7 @@ use std::{collections::HashMap, os::unix::io::OwnedFd};
 
 use kde35_protocol::WindowInfo;
 use smithay::{
-    backend::{
-        allocator::dmabuf::Dmabuf,
-        renderer::utils::on_commit_buffer_handler,
-    },
+    backend::{allocator::dmabuf::Dmabuf, renderer::utils::on_commit_buffer_handler},
     delegate_alpha_modifier, delegate_compositor, delegate_content_type, delegate_cursor_shape,
     delegate_data_device, delegate_dmabuf, delegate_foreign_toplevel_list,
     delegate_fractional_scale, delegate_idle_inhibit, delegate_input_method_manager,
@@ -15,8 +12,8 @@ use smithay::{
     delegate_pointer_constraints, delegate_pointer_gestures, delegate_presentation,
     delegate_primary_selection, delegate_relative_pointer, delegate_seat, delegate_session_lock,
     delegate_shm, delegate_single_pixel_buffer, delegate_text_input_manager, delegate_viewporter,
-    delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell,
-    delegate_xdg_system_bell, delegate_xdg_toplevel_icon,
+    delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell, delegate_xdg_system_bell,
+    delegate_xdg_toplevel_icon,
     desktop::{LayerSurface as DesktopLayerSurface, Space, Window, layer_map_for_output},
     input::{
         Seat, SeatHandler, SeatState,
@@ -47,9 +44,8 @@ use smithay::{
         alpha_modifier::AlphaModifierState,
         buffer::BufferHandler,
         compositor::{
-            CompositorClientState, CompositorHandler,
-            CompositorState as SmithayCompositorState, SurfaceAttributes, TraversalAction,
-            with_states, with_surface_tree_downward,
+            CompositorClientState, CompositorHandler, CompositorState as SmithayCompositorState,
+            SurfaceAttributes, TraversalAction, with_states, with_surface_tree_downward,
         },
         content_type::ContentTypeState,
         cursor_shape::CursorShapeManagerState,
@@ -60,9 +56,7 @@ use smithay::{
         foreign_toplevel_list::{
             ForeignToplevelHandle, ForeignToplevelListHandler, ForeignToplevelListState,
         },
-        fractional_scale::{
-            self, FractionalScaleHandler, FractionalScaleManagerState,
-        },
+        fractional_scale::{self, FractionalScaleHandler, FractionalScaleManagerState},
         idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState},
         input_method::{
             InputMethodHandler, InputMethodManagerState, PopupSurface as ImePopupSurface,
@@ -259,7 +253,8 @@ pub struct ScreencopyRequest {
 
 /// Binds a Wayland [`ListeningSocket`], honoring `WAYLAND_DISPLAY` when set and
 /// falling back to `ListeningSocket::bind_auto("wayland", 1..33)` otherwise.
-pub fn bind_wayland_socket() -> anyhow::Result<(smithay::reexports::wayland_server::ListeningSocket, String)> {
+pub fn bind_wayland_socket()
+-> anyhow::Result<(smithay::reexports::wayland_server::ListeningSocket, String)> {
     use anyhow::Context;
     use smithay::reexports::wayland_server::ListeningSocket;
 
@@ -285,8 +280,8 @@ pub fn bind_wayland_socket() -> anyhow::Result<(smithay::reexports::wayland_serv
         }
     }
 
-    let listener = ListeningSocket::bind_auto("wayland", 1..33)
-        .context("bind Wayland listening socket")?;
+    let listener =
+        ListeningSocket::bind_auto("wayland", 1..33).context("bind Wayland listening socket")?;
     let name = listener
         .socket_name()
         .and_then(|s| s.to_str())
@@ -681,7 +676,10 @@ impl CompositorState {
             let scale = self.primary_scale_factor().max(0.5);
             let logical_w = (f64::from(out_w) / scale).round() as i32;
             let logical_h = (f64::from(out_h) / scale).round() as i32;
-            Point::from((((logical_w - size.0) / 2).max(0), ((logical_h - size.1) / 2).max(0)))
+            Point::from((
+                ((logical_w - size.0) / 2).max(0),
+                ((logical_h - size.1) / 2).max(0),
+            ))
         } else {
             self.next_window_origin()
         };
@@ -959,8 +957,11 @@ impl CompositorState {
                     metadata_changed = true;
                 }
                 if metadata_changed {
-                    self.foreign_toplevel_tracker
-                        .update(managed.id, &managed.title, &managed.app_id);
+                    self.foreign_toplevel_tracker.update(
+                        managed.id,
+                        &managed.title,
+                        &managed.app_id,
+                    );
                 }
                 let bbox = win.geometry();
                 if bbox.size.w > 0
@@ -993,7 +994,8 @@ impl CompositorState {
             if let Some(win) = &managed.window {
                 if managed.workspace == active_ws {
                     if self.space.element_location(win).is_none() {
-                        self.space.map_element(win.clone(), managed.geometry.loc, false);
+                        self.space
+                            .map_element(win.clone(), managed.geometry.loc, false);
                     }
                 } else {
                     self.space.unmap_elem(win);
@@ -1127,7 +1129,11 @@ impl XdgShellHandler for CompositorState {
 
         let window = Window::new_wayland_window(surface);
         let id = self.register_window(window);
-        info!(window_id = id, workspace = self.active_workspace, "registered new xdg toplevel");
+        info!(
+            window_id = id,
+            workspace = self.active_workspace,
+            "registered new xdg toplevel"
+        );
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
@@ -1522,8 +1528,11 @@ impl PointerConstraintsHandler for CompositorState {
             if let Some(constraint) = constraint {
                 match *constraint {
                     smithay::wayland::pointer_constraints::PointerConstraint::Locked(_) => {
-                        self.pointer_constraint_state
-                            .lock_pointer(surface_id.clone(), region, anchor);
+                        self.pointer_constraint_state.lock_pointer(
+                            surface_id.clone(),
+                            region,
+                            anchor,
+                        );
                     }
                     smithay::wayland::pointer_constraints::PointerConstraint::Confined(_) => {
                         self.pointer_constraint_state
@@ -1565,9 +1574,9 @@ impl XdgActivationHandler for CompositorState {
             None,
             now,
         );
-        if let Some(_handoff) = self
-            .xdg_activation_tracker
-            .activate(token.as_str(), surface_id, now)
+        if let Some(_handoff) =
+            self.xdg_activation_tracker
+                .activate(token.as_str(), surface_id, now)
             && let Some(win_id) = self
                 .windows
                 .iter()
@@ -1759,8 +1768,7 @@ mod tests {
 
     #[test]
     fn compositor_state_registers_protocol_globals_cleanly() {
-        let mut display: Display<CompositorState> =
-            Display::new().expect("create wayland display");
+        let mut display: Display<CompositorState> = Display::new().expect("create wayland display");
         let dh = display.handle();
         let mut state = CompositorState::new(&dh);
         state.add_output(

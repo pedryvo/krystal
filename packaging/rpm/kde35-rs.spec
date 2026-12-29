@@ -1,4 +1,4 @@
-Name:           kde35-rs
+Name:           krystal
 Version:        %{?pkg_version}%{!?pkg_version:0.1.0}
 Release:        1%{?dist}
 Summary:        Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland

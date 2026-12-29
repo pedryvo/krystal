@@ -158,7 +158,8 @@ mod tests {
     #[tokio::test]
     async fn mcp_unix_socket_roundtrip_initialize_and_tool_call() {
         let (server, _) = test_server();
-        let temp_dir = std::env::temp_dir().join(format!("kde35-ai-hub-test-{}", std::process::id()));
+        let temp_dir =
+            std::env::temp_dir().join(format!("kde35-ai-hub-test-{}", std::process::id()));
         let sock_path = temp_dir.join("ai-hub.sock");
         let (tx, rx) = watch::channel(false);
 
@@ -177,7 +178,9 @@ mod tests {
         }
         assert!(sock_path.exists(), "socket was not created");
 
-        let stream = UnixStream::connect(&sock_path).await.expect("connect socket");
+        let stream = UnixStream::connect(&sock_path)
+            .await
+            .expect("connect socket");
         let (read_half, mut write_half) = stream.into_split();
         let mut reader = BufReader::new(read_half);
 

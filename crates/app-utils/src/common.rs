@@ -5,7 +5,9 @@ use theme_engine::{
     RenderContext, RenderRect, SemanticSurface, SemanticWidget, TextEngine, TextStyle, ThemeError,
     ThemeManifest, VectorThemeRenderer,
 };
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform};
+use tiny_skia::{
+    Color, FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Transform,
+};
 
 /// Logical-pixel rectangle used for layout and hit-testing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -268,7 +270,13 @@ pub(crate) fn fill_physical_circle(
         let mut paint = Paint::default();
         paint.set_color(color);
         paint.anti_alias = true;
-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
@@ -287,7 +295,14 @@ pub(crate) fn draw_text_at(
     if raster.width == 0 || raster.height == 0 {
         return;
     }
-    blit_rgba_over(pixmap, &raster.pixels, raster.width, raster.height, dst_x, dst_y);
+    blit_rgba_over(
+        pixmap,
+        &raster.pixels,
+        raster.width,
+        raster.height,
+        dst_x,
+        dst_y,
+    );
 }
 
 pub(crate) fn draw_centered_text(
@@ -345,7 +360,8 @@ pub(crate) fn blit_rgba_over(
                 (sg + (dst_data[d_idx + 1] as u32 * inv_a + 127) / 255).min(255) as u8;
             dst_data[d_idx + 2] =
                 (sb + (dst_data[d_idx + 2] as u32 * inv_a + 127) / 255).min(255) as u8;
-            dst_data[d_idx + 3] = (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
+            dst_data[d_idx + 3] =
+                (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
         }
     }
 }

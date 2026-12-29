@@ -185,17 +185,18 @@ impl EventStreamServer {
         line.push('\n');
         let bytes = line.as_bytes();
 
-        self.subscribers.retain_mut(|stream| match stream.write_all(bytes) {
-            Ok(()) => {
-                let _ = stream.flush();
-                true
-            }
-            Err(err) if err.kind() == ErrorKind::WouldBlock => true,
-            Err(err) => {
-                debug!(?err, "dropping disconnected event stream subscriber");
-                false
-            }
-        });
+        self.subscribers
+            .retain_mut(|stream| match stream.write_all(bytes) {
+                Ok(()) => {
+                    let _ = stream.flush();
+                    true
+                }
+                Err(err) if err.kind() == ErrorKind::WouldBlock => true,
+                Err(err) => {
+                    debug!(?err, "dropping disconnected event stream subscriber");
+                    false
+                }
+            });
     }
 
     /// Accepts pending subscribers once and broadcasts all `events` in order.
@@ -222,17 +223,18 @@ impl EventStreamServer {
         }
 
         let bytes = payload.as_bytes();
-        self.subscribers.retain_mut(|stream| match stream.write_all(bytes) {
-            Ok(()) => {
-                let _ = stream.flush();
-                true
-            }
-            Err(err) if err.kind() == ErrorKind::WouldBlock => true,
-            Err(err) => {
-                debug!(?err, "dropping disconnected event stream subscriber");
-                false
-            }
-        });
+        self.subscribers
+            .retain_mut(|stream| match stream.write_all(bytes) {
+                Ok(()) => {
+                    let _ = stream.flush();
+                    true
+                }
+                Err(err) if err.kind() == ErrorKind::WouldBlock => true,
+                Err(err) => {
+                    debug!(?err, "dropping disconnected event stream subscriber");
+                    false
+                }
+            });
     }
 }
 

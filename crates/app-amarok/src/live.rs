@@ -81,11 +81,7 @@ impl LiveAmarokApp {
     }
 
     /// Creates a headless [`LiveAmarokApp`] with no audio hardware backend.
-    pub fn new_headless(
-        library: MusicLibrary,
-        manifest: ThemeManifest,
-        scale_factor: f32,
-    ) -> Self {
+    pub fn new_headless(library: MusicLibrary, manifest: ThemeManifest, scale_factor: f32) -> Self {
         Self::build_base(library, AudioEngine::new_headless(), manifest, scale_factor)
     }
 
@@ -492,13 +488,19 @@ impl LiveAmarokApp {
             Err(err) => {
                 return IpcResponse::err(
                     Some(req.id.clone()),
-                    IpcError::new(error_codes::INVALID_PARAMS, format!("invalid params: {err}")),
+                    IpcError::new(
+                        error_codes::INVALID_PARAMS,
+                        format!("invalid params: {err}"),
+                    ),
                 );
             }
         };
 
         match params.action.as_str() {
-            "play" => self.ipc_play_with_track_id(req, params.track_id.as_deref()).await,
+            "play" => {
+                self.ipc_play_with_track_id(req, params.track_id.as_deref())
+                    .await
+            }
             "pause" => self.ipc_pause(req),
             "stop" => self.ipc_stop(req),
             "next" => self.ipc_next(req).await,
@@ -526,10 +528,7 @@ impl LiveAmarokApp {
     }
 
     async fn ipc_play(&mut self, req: &IpcRequest) -> IpcResponse {
-        let track_id = req
-            .params
-            .get("track_id")
-            .and_then(|v| v.as_str());
+        let track_id = req.params.get("track_id").and_then(|v| v.as_str());
         self.ipc_play_with_track_id(req, track_id).await
     }
 
@@ -699,7 +698,10 @@ impl LiveAmarokApp {
             Err(err) => {
                 return IpcResponse::err(
                     Some(req.id.clone()),
-                    IpcError::new(error_codes::INVALID_PARAMS, format!("invalid params: {err}")),
+                    IpcError::new(
+                        error_codes::INVALID_PARAMS,
+                        format!("invalid params: {err}"),
+                    ),
                 );
             }
         };
@@ -730,7 +732,10 @@ impl LiveAmarokApp {
             Err(err) => {
                 return IpcResponse::err(
                     Some(req.id.clone()),
-                    IpcError::new(error_codes::INVALID_PARAMS, format!("invalid params: {err}")),
+                    IpcError::new(
+                        error_codes::INVALID_PARAMS,
+                        format!("invalid params: {err}"),
+                    ),
                 );
             }
         };
@@ -769,7 +774,8 @@ impl LiveAmarokApp {
         }
 
         if replace_queue {
-            self.audio.set_queue(PlayQueue::with_tracks(matched.clone()));
+            self.audio
+                .set_queue(PlayQueue::with_tracks(matched.clone()));
             self.set_playlist_tracks(&matched);
         } else {
             self.audio.queue_mut().extend(matched.clone());
@@ -854,8 +860,8 @@ impl LiveAmarokApp {
             .map_or(0, |t| (t.duration_ms / 1_000) as u32);
 
         let active_id = self.audio.current_track().map(|t| t.id.as_str());
-        self.ui.active_track_index = active_id
-            .and_then(|id| self.ui.playlist.iter().position(|entry| entry.id == id));
+        self.ui.active_track_index =
+            active_id.and_then(|id| self.ui.playlist.iter().position(|entry| entry.id == id));
 
         for (idx, entry) in self.ui.playlist.iter_mut().enumerate() {
             entry.playing = self.ui.active_track_index == Some(idx);
@@ -938,7 +944,9 @@ impl WindowApp for LiveAmarokApp {
                 self.search_focused = true;
                 true
             }
-            Ok(Ok(ClickAction::PlaylistRowPlayed { .. } | ClickAction::TransportTriggered { .. })) => {
+            Ok(Ok(
+                ClickAction::PlaylistRowPlayed { .. } | ClickAction::TransportTriggered { .. },
+            )) => {
                 self.search_focused = false;
                 true
             }
@@ -1277,7 +1285,8 @@ mod tests {
                 cover_art_hash: None,
             },
         ];
-        lib.upsert_tracks_batch(&tracks).expect("insert sample tracks");
+        lib.upsert_tracks_batch(&tracks)
+            .expect("insert sample tracks");
         lib
     }
 
@@ -1456,11 +1465,8 @@ mod tests {
                 assert!(mood_resp.result.unwrap()["queued_count"].as_u64().unwrap() >= 1);
 
                 // 3. app_amarok.playback.play
-                let play_req = IpcRequest::new(
-                    RequestId::Number(3),
-                    "app_amarok.playback.play",
-                    json!({}),
-                );
+                let play_req =
+                    IpcRequest::new(RequestId::Number(3), "app_amarok.playback.play", json!({}));
                 let mut play_payload = serde_json::to_string(&play_req).unwrap();
                 play_payload.push('\n');
                 writer.write_all(play_payload.as_bytes()).await.unwrap();

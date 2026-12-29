@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -23,15 +23,15 @@ use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
 
 use crate::ai_diff::{
-    execute_proposal, ActionKind, BatchProposal, DiffError, DiffPreviewModal, ExecutionSummary,
-    FileDiffEntry, FilesContextMenuBuilder, FilesContextMenuItem,
+    ActionKind, BatchProposal, DiffError, DiffPreviewModal, ExecutionSummary, FileDiffEntry,
+    FilesContextMenuBuilder, FilesContextMenuItem, execute_proposal,
 };
 use crate::fs::{
-    list_dir, FileEntry, FileOp, FileOpQueue, FsError, FsWatcher, ListOptions, OpHandle, OpProgress,
+    FileEntry, FileOp, FileOpQueue, FsError, FsWatcher, ListOptions, OpHandle, OpProgress, list_dir,
 };
 use crate::ui::{
-    compute_layout, DragAction, DragDropState, FileItem, FileManagerLayout, FileManagerRenderer,
-    FileManagerState, ToolbarAction, ViewMode,
+    DragAction, DragDropState, FileItem, FileManagerLayout, FileManagerRenderer, FileManagerState,
+    ToolbarAction, ViewMode, compute_layout,
 };
 
 const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
@@ -82,12 +82,25 @@ pub enum InputOutcome {
     TreeToggled(PathBuf),
     TabChanged(usize),
     ViewModeToggled(ViewMode),
-    QueuedOp { op_id: u64, kind: &'static str },
+    QueuedOp {
+        op_id: u64,
+        kind: &'static str,
+    },
     ContextMenuOpened(usize),
-    ModalOpened { proposal_id: String },
-    ModalApplied { proposal_id: String, op_ids: Vec<u64> },
-    ModalCancelled { proposal_id: String },
-    Dropped { target: PathBuf, count: usize },
+    ModalOpened {
+        proposal_id: String,
+    },
+    ModalApplied {
+        proposal_id: String,
+        op_ids: Vec<u64>,
+    },
+    ModalCancelled {
+        proposal_id: String,
+    },
+    Dropped {
+        target: PathBuf,
+        count: usize,
+    },
 }
 
 /// Unified live controller for `app-files`.
@@ -134,7 +147,10 @@ impl LiveFileManager {
         let watcher = match FsWatcher::new(128) {
             Ok(w) => Some(w),
             Err(err) => {
-                warn!(?err, "failed to initialize FsWatcher; continuing without live watch");
+                warn!(
+                    ?err,
+                    "failed to initialize FsWatcher; continuing without live watch"
+                );
                 None
             }
         };
@@ -174,7 +190,8 @@ impl LiveFileManager {
 
     /// Renders the current state into an offscreen physical-pixel `Pixmap`.
     pub fn render_offscreen(&mut self) -> Result<Pixmap> {
-        self.renderer.render_offscreen(&self.state, &self.render_ctx)
+        self.renderer
+            .render_offscreen(&self.state, &self.render_ctx)
     }
 
     /// Reloads the active tab's entries via `fs::list_dir` and updates the active `FsWatcher`.
@@ -286,10 +303,9 @@ impl LiveFileManager {
         for cell in &layout.item_cells {
             if rect_contains(cell.bounds, x, y) {
                 let now = Instant::now();
-                let is_double_click = self
-                    .last_click
-                    .as_ref()
-                    .is_some_and(|(p, t)| p == &cell.path && now.duration_since(*t) <= DOUBLE_CLICK_WINDOW);
+                let is_double_click = self.last_click.as_ref().is_some_and(|(p, t)| {
+                    p == &cell.path && now.duration_since(*t) <= DOUBLE_CLICK_WINDOW
+                });
 
                 if is_double_click {
                     self.last_click = None;
@@ -511,10 +527,9 @@ impl LiveFileManager {
             .clone()
             .ok_or_else(|| DiffError::InvalidProposal("no active diff modal".to_string()))?;
         let token = {
-            let modal = self
-                .proposals
-                .get_mut(&proposal_id)
-                .ok_or_else(|| DiffError::InvalidProposal(format!("unknown proposal '{proposal_id}'")))?;
+            let modal = self.proposals.get_mut(&proposal_id).ok_or_else(|| {
+                DiffError::InvalidProposal(format!("unknown proposal '{proposal_id}'"))
+            })?;
             modal.apply()?
         };
         self.apply_proposal_with_token(&proposal_id, &token)
@@ -872,12 +887,16 @@ impl LiveFileManager {
             );
         }
 
-        let summary = match self.apply_proposal_with_token(&params.proposal_id, &params.confirmation_token) {
-            Ok(s) => s,
-            Err(err) => {
-                return IpcResponse::err(Some(req.id.clone()), IpcError::new(-32002, err.to_string()));
-            }
-        };
+        let summary =
+            match self.apply_proposal_with_token(&params.proposal_id, &params.confirmation_token) {
+                Ok(s) => s,
+                Err(err) => {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(-32002, err.to_string()),
+                    );
+                }
+            };
 
         if let Err(err) = self.wait_pending_ops().await {
             return IpcResponse::err(
@@ -934,9 +953,9 @@ impl LiveFileManager {
         let after = self.state.active_tab().current_path.clone();
 
         match action {
-            ToolbarAction::ToggleViewMode => {
-                Ok(InputOutcome::ViewModeToggled(self.state.active_tab().view_mode))
-            }
+            ToolbarAction::ToggleViewMode => Ok(InputOutcome::ViewModeToggled(
+                self.state.active_tab().view_mode,
+            )),
             ToolbarAction::Reload => {
                 let _ = self.reload_active_tab()?;
                 Ok(InputOutcome::Navigated(after))
@@ -981,13 +1000,12 @@ impl LiveFileManager {
     }
 
     fn logical_to_physical(&self, x: f64, y: f64) -> (i32, i32) {
-        let scale = if self.render_ctx.scale_factor.is_finite()
-            && self.render_ctx.scale_factor > 0.0
-        {
-            f64::from(self.render_ctx.scale_factor)
-        } else {
-            1.0
-        };
+        let scale =
+            if self.render_ctx.scale_factor.is_finite() && self.render_ctx.scale_factor > 0.0 {
+                f64::from(self.render_ctx.scale_factor)
+            } else {
+                1.0
+            };
         ((x * scale).round() as i32, (y * scale).round() as i32)
     }
 }
@@ -998,13 +1016,12 @@ impl WindowApp for LiveFileManager {
     }
 
     fn initial_size(&self) -> (u32, u32) {
-        let scale = if self.render_ctx.scale_factor.is_finite()
-            && self.render_ctx.scale_factor > 0.0
-        {
-            self.render_ctx.scale_factor
-        } else {
-            1.0
-        };
+        let scale =
+            if self.render_ctx.scale_factor.is_finite() && self.render_ctx.scale_factor > 0.0 {
+                self.render_ctx.scale_factor
+            } else {
+                1.0
+            };
         let w = ((self.render_ctx.physical_width as f32) / scale)
             .round()
             .max(1.0) as u32;
@@ -1143,8 +1160,12 @@ pub async fn serve_ipc_socket(
         let _ = std::fs::remove_file(socket_path);
     }
 
-    let listener = UnixListener::bind(socket_path)
-        .with_context(|| format!("failed to bind app-files IPC socket at {}", socket_path.display()))?;
+    let listener = UnixListener::bind(socket_path).with_context(|| {
+        format!(
+            "failed to bind app-files IPC socket at {}",
+            socket_path.display()
+        )
+    })?;
     info!(socket = %socket_path.display(), "app-files IPC socket listening");
 
     loop {
@@ -1174,10 +1195,9 @@ async fn handle_ipc_connection(
                     let mut guard = manager.lock().await;
                     guard.handle_ipc_request(&req).await
                 }
-                Err(err) => IpcResponse::err(
-                    None,
-                    IpcError::new(-32700, format!("parse error: {err}")),
-                ),
+                Err(err) => {
+                    IpcResponse::err(None, IpcError::new(-32700, format!("parse error: {err}")))
+                }
             };
             let mut payload = serde_json::to_string(&response)?;
             payload.push('\n');
@@ -1205,10 +1225,7 @@ fn default_plugins_dir() -> Option<PathBuf> {
 }
 
 fn rect_contains(rect: RenderRect, x: i32, y: i32) -> bool {
-    x >= rect.x
-        && y >= rect.y
-        && x < rect.x + rect.width as i32
-        && y < rect.y + rect.height as i32
+    x >= rect.x && y >= rect.y && x < rect.x + rect.width as i32 && y < rect.y + rect.height as i32
 }
 
 /// Summary DTO for headless smoke-test output.
@@ -1221,11 +1238,7 @@ pub struct HeadlessSummary {
     pub entries: usize,
 }
 
-fn draw_diff_modal_overlay(
-    pixmap: &mut Pixmap,
-    manifest: &ThemeManifest,
-    ctx: &RenderContext,
-) {
+fn draw_diff_modal_overlay(pixmap: &mut Pixmap, manifest: &ThemeManifest, ctx: &RenderContext) {
     let w = pixmap.width() as f32;
     let h = pixmap.height() as f32;
     let modal_w = (w * 0.62).clamp(280.0 * ctx.scale_factor, 720.0 * ctx.scale_factor);
@@ -1415,12 +1428,13 @@ mod tests {
             .expect("double-click folder");
         assert_eq!(nav, InputOutcome::Navigated(sub.clone()));
         assert_eq!(mgr.state.active_tab().current_path, sub);
-        assert!(mgr
-            .state
-            .active_tab()
-            .entries
-            .iter()
-            .any(|e| e.name == "readme.txt"));
+        assert!(
+            mgr.state
+                .active_tab()
+                .entries
+                .iter()
+                .any(|e| e.name == "readme.txt")
+        );
 
         // Backspace goes up
         let up = mgr
@@ -1560,14 +1574,16 @@ mod tests {
         assert_eq!(ctx_outcome, InputOutcome::ContextMenuOpened(2));
 
         let menu = mgr.context_menu.as_ref().expect("context menu open");
-        assert!(menu
-            .items
-            .iter()
-            .any(|i| i.plugin_id == "org.kde35.batch-image-opt"));
-        assert!(menu
-            .items
-            .iter()
-            .any(|i| i.plugin_id == "org.kde35.ai-summarize-rename"));
+        assert!(
+            menu.items
+                .iter()
+                .any(|i| i.plugin_id == "org.kde35.batch-image-opt")
+        );
+        assert!(
+            menu.items
+                .iter()
+                .any(|i| i.plugin_id == "org.kde35.ai-summarize-rename")
+        );
 
         // Propose rename via FilesAction -> opens DiffPreviewModal (no FS execution yet!)
         let proposal_id = mgr
@@ -1676,7 +1692,11 @@ mod tests {
         assert!(bad_apply.error.is_some());
 
         // 5. User clicks Apply in DiffPreviewModal -> token works via IPC apply
-        let token = mgr.active_modal_mut().expect("modal").apply().expect("apply");
+        let token = mgr
+            .active_modal_mut()
+            .expect("modal")
+            .apply()
+            .expect("apply");
         let good_apply = mgr
             .handle_ipc_request(&IpcRequest::new(
                 RequestId::Number(5),

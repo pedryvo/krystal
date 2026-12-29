@@ -129,7 +129,14 @@ fn build_rounded_rect_path(
     pb.line_to(right - r, y);
     pb.cubic_to(right - r + k, y, right, y + r - k, right, y + r);
     pb.line_to(right, bottom - r);
-    pb.cubic_to(right, bottom - r + k, right - r + k, bottom, right - r, bottom);
+    pb.cubic_to(
+        right,
+        bottom - r + k,
+        right - r + k,
+        bottom,
+        right - r,
+        bottom,
+    );
     pb.line_to(x + r, bottom);
     pb.cubic_to(x + r - k, bottom, x, bottom - r + k, x, bottom - r);
     pb.line_to(x, y + r);
@@ -138,15 +145,7 @@ fn build_rounded_rect_path(
     pb.finish()
 }
 
-fn stroke_line(
-    pixmap: &mut Pixmap,
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
-    color: Color,
-    width: f32,
-) {
+fn stroke_line(pixmap: &mut Pixmap, x0: f32, y0: f32, x1: f32, y1: f32, color: Color, width: f32) {
     let mut pb = PathBuilder::new();
     pb.move_to(x0, y0);
     pb.line_to(x1, y1);
@@ -189,16 +188,10 @@ impl IconCache {
         }
 
         let raw = fs::read_to_string(&manifest_path).map_err(|e| {
-            ThemeError::Render(format!(
-                "failed to read {}: {e}",
-                manifest_path.display()
-            ))
+            ThemeError::Render(format!("failed to read {}: {e}", manifest_path.display()))
         })?;
         let parsed: serde_json::Value = serde_json::from_str(&raw).map_err(|e| {
-            ThemeError::Render(format!(
-                "failed to parse {}: {e}",
-                manifest_path.display()
-            ))
+            ThemeError::Render(format!("failed to parse {}: {e}", manifest_path.display()))
         })?;
 
         let reference_dir = root.join("reference");
@@ -405,7 +398,13 @@ pub fn draw_plastik_bevel(
             anti_alias: true,
             ..Paint::default()
         };
-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     // 1px physical 3D inner bevels (top/left vs bottom/right).
@@ -522,7 +521,13 @@ pub fn draw_aqua_pill(
             anti_alias: true,
             ..Paint::default()
         };
-        pixmap.fill_path(&pill_path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &pill_path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     if pinstripe && h >= 6.0 {
@@ -620,7 +625,13 @@ pub fn draw_aero_glass_highlight(
     let mut base_paint = Paint::default();
     base_paint.set_color(with_alpha(panel, glass_alpha));
     base_paint.anti_alias = true;
-    pixmap.fill_path(&base_path, &base_paint, FillRule::Winding, Transform::identity(), None);
+    pixmap.fill_path(
+        &base_path,
+        &base_paint,
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
 
     // Diagonal glossy glass reflection band.
     let mut pb = PathBuilder::new();
@@ -742,7 +753,13 @@ pub fn draw_window_buttons(
                     let mut fill = Paint::default();
                     fill.set_color(*tint);
                     fill.anti_alias = true;
-                    pixmap.fill_path(&circle, &fill, FillRule::Winding, Transform::identity(), None);
+                    pixmap.fill_path(
+                        &circle,
+                        &fill,
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
 
                     let mut stroke_paint = Paint::default();
                     stroke_paint.set_color(border);
@@ -815,13 +832,7 @@ pub fn draw_window_buttons(
                                 width: stroke_w,
                                 ..Stroke::default()
                             };
-                            pixmap.stroke_path(
-                                &path,
-                                &paint,
-                                &stroke,
-                                Transform::identity(),
-                                None,
-                            );
+                            pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
                         }
                     }
                     _ => {
@@ -932,7 +943,13 @@ impl VectorThemeRenderer {
                             anti_alias: true,
                             ..Paint::default()
                         };
-                        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+                        pixmap.fill_path(
+                            &path,
+                            &paint,
+                            FillRule::Winding,
+                            Transform::identity(),
+                            None,
+                        );
                     }
                     stroke_line(&mut pixmap, 0.0, h - 1.0, w, h - 1.0, border, 1.0);
                 }
@@ -1015,7 +1032,14 @@ impl VectorThemeRenderer {
             } => {
                 let is_aqua = preset.contains("aqua");
                 if is_aqua {
-                    draw_aqua_pill(&mut pixmap, local_rect, &self.manifest, ctx, hovered, pressed)?;
+                    draw_aqua_pill(
+                        &mut pixmap,
+                        local_rect,
+                        &self.manifest,
+                        ctx,
+                        hovered,
+                        pressed,
+                    )?;
                 } else {
                     draw_plastik_bevel(&mut pixmap, local_rect, &self.manifest, ctx, pressed)?;
                 }
@@ -1089,7 +1113,13 @@ impl VectorThemeRenderer {
                     let mut paint = Paint::default();
                     paint.set_color(tint);
                     paint.anti_alias = true;
-                    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+                    pixmap.fill_path(
+                        &path,
+                        &paint,
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
                 }
                 if !text.is_empty() {
                     let ink_hex = if muted {
@@ -1116,7 +1146,15 @@ impl VectorThemeRenderer {
                 let shadow = parse_hex_color(&self.manifest.colors.shadow)?;
                 let highlight = parse_hex_color(&self.manifest.colors.highlight)?;
                 let mid_y = bounds.height as f32 * 0.5;
-                stroke_line(&mut pixmap, 0.0, mid_y, bounds.width as f32, mid_y, shadow, 1.0);
+                stroke_line(
+                    &mut pixmap,
+                    0.0,
+                    mid_y,
+                    bounds.width as f32,
+                    mid_y,
+                    shadow,
+                    1.0,
+                );
                 if mid_y + 1.0 < bounds.height as f32 {
                     stroke_line(
                         &mut pixmap,
@@ -1146,7 +1184,8 @@ impl ThemeRenderer for VectorThemeRenderer {
         surface: SemanticSurface,
         bounds: RenderRect,
     ) -> Result<(), ThemeError> {
-        self.render_surface_to_pixmap(ctx, surface, bounds).map(|_| ())
+        self.render_surface_to_pixmap(ctx, surface, bounds)
+            .map(|_| ())
     }
 
     fn render_widget(
@@ -1155,7 +1194,8 @@ impl ThemeRenderer for VectorThemeRenderer {
         widget: SemanticWidget,
         bounds: RenderRect,
     ) -> Result<(), ThemeError> {
-        self.render_widget_to_pixmap(ctx, widget, bounds).map(|_| ())
+        self.render_widget_to_pixmap(ctx, widget, bounds)
+            .map(|_| ())
     }
 }
 
@@ -1168,12 +1208,7 @@ fn color_to_rgba_u8(color: Color) -> [u8; 4] {
     ]
 }
 
-fn composite_rasterized_text(
-    pixmap: &mut Pixmap,
-    raster: &RasterizedText,
-    dst_x: i32,
-    dst_y: i32,
-) {
+fn composite_rasterized_text(pixmap: &mut Pixmap, raster: &RasterizedText, dst_x: i32, dst_y: i32) {
     if raster.width == 0 || raster.height == 0 {
         return;
     }

@@ -150,7 +150,12 @@ impl WaylandClipboardSource {
     fn run_wl_paste(&self, primary: bool) -> Result<Vec<u8>, SelectionError> {
         let mut attempts: Vec<Vec<&str>> = Vec::with_capacity(2);
         if primary {
-            attempts.push(vec!["--primary", "--no-newline", "--type", &self.preferred_mime]);
+            attempts.push(vec![
+                "--primary",
+                "--no-newline",
+                "--type",
+                &self.preferred_mime,
+            ]);
             attempts.push(vec!["--primary"]);
         } else {
             attempts.push(vec!["--no-newline", "--type", &self.preferred_mime]);
@@ -159,12 +164,13 @@ impl WaylandClipboardSource {
 
         let mut last_err = None;
         for args in attempts {
-            let output = Command::new(&self.program).args(&args).output().map_err(|err| {
-                SelectionError::CommandFailed {
+            let output = Command::new(&self.program)
+                .args(&args)
+                .output()
+                .map_err(|err| SelectionError::CommandFailed {
                     program: self.program.clone(),
                     details: err.to_string(),
-                }
-            })?;
+                })?;
 
             if output.status.success() {
                 return Ok(output.stdout);
@@ -221,11 +227,7 @@ impl MockClipboardSource {
     }
 
     /// Sets the raw primary selection text and MIME type.
-    pub fn with_primary(
-        mut self,
-        text: impl Into<String>,
-        mime_type: impl Into<String>,
-    ) -> Self {
+    pub fn with_primary(mut self, text: impl Into<String>, mime_type: impl Into<String>) -> Self {
         self.primary = Some(Ok((text.into(), mime_type.into())));
         self
     }
@@ -237,11 +239,7 @@ impl MockClipboardSource {
     }
 
     /// Sets the raw clipboard text and MIME type.
-    pub fn with_clipboard(
-        mut self,
-        text: impl Into<String>,
-        mime_type: impl Into<String>,
-    ) -> Self {
+    pub fn with_clipboard(mut self, text: impl Into<String>, mime_type: impl Into<String>) -> Self {
         self.clipboard = Some(Ok((text.into(), mime_type.into())));
         self
     }
@@ -503,7 +501,9 @@ pub fn default_quick_notes_path() -> PathBuf {
     if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME")
         && !xdg_data.trim().is_empty()
     {
-        return PathBuf::from(xdg_data).join("kde35-rs").join("quick-notes.md");
+        return PathBuf::from(xdg_data)
+            .join("kde35-rs")
+            .join("quick-notes.md");
     }
     if let Ok(home) = std::env::var("HOME")
         && !home.trim().is_empty()
@@ -730,7 +730,9 @@ impl SelectionActionMenu {
             .max(metrics.icon_small + metrics.padding)
             .round()
             .max(1.0) as u32;
-        let width = ctx.scale_px_rounded(MENU_WIDTH_LOGICAL_PX).max(icon_px + pad * 4);
+        let width = ctx
+            .scale_px_rounded(MENU_WIDTH_LOGICAL_PX)
+            .max(icon_px + pad * 4);
         let total_height = header_h + pad + (row_h * self.actions.len() as u32) + pad;
 
         let clamped_x = if ctx.physical_width > width {
@@ -776,7 +778,8 @@ impl SelectionActionMenu {
                 height: icon_px,
             };
             let text_x = icon_rect.x + icon_px as i32 + pad as i32;
-            let text_y = cursor_y + ((row_h as f32 - metrics.base_font_px).max(0.0) / 2.0).round() as i32;
+            let text_y =
+                cursor_y + ((row_h as f32 - metrics.base_font_px).max(0.0) / 2.0).round() as i32;
 
             items.push(SelectionMenuItemLayout {
                 action,
@@ -865,16 +868,18 @@ mod tests {
     #[test]
     fn captures_primary_and_clipboard_across_gtk_qt_and_terminal_payloads() {
         // GTK payload: UTF-8 plain text with trailing newline
-        let gtk_source = MockClipboardSource::new()
-            .with_primary("  fn main() { println!(\"hello\"); }\n", "text/plain;charset=utf-8");
+        let gtk_source = MockClipboardSource::new().with_primary(
+            "  fn main() { println!(\"hello\"); }\n",
+            "text/plain;charset=utf-8",
+        );
         let gtk_payload = gtk_source.capture_selection().expect("capture GTK primary");
         assert_eq!(gtk_payload.origin, SelectionOrigin::Primary);
         assert_eq!(gtk_payload.mime_type, "text/plain;charset=utf-8");
         assert_eq!(gtk_payload.text, "fn main() { println!(\"hello\"); }");
 
         // Qt payload: UTF8_STRING with CRLF and trailing NUL byte
-        let qt_source = MockClipboardSource::new()
-            .with_primary("line one\r\nline two\0", "UTF8_STRING");
+        let qt_source =
+            MockClipboardSource::new().with_primary("line one\r\nline two\0", "UTF8_STRING");
         let qt_payload = qt_source.capture_selection().expect("capture Qt primary");
         assert_eq!(qt_payload.origin, SelectionOrigin::Primary);
         assert_eq!(qt_payload.mime_type, "UTF8_STRING");
@@ -911,8 +916,10 @@ mod tests {
     #[test]
     fn builds_prompts_for_all_five_actions_and_formats_responses() {
         let mut menu = SelectionActionMenu::default();
-        let source = MockClipboardSource::new()
-            .with_primary("let x = items.iter().sum::<i32>();", "text/plain;charset=utf-8");
+        let source = MockClipboardSource::new().with_primary(
+            "let x = items.iter().sum::<i32>();",
+            "text/plain;charset=utf-8",
+        );
         menu.capture_from(&source).expect("capture selection");
 
         menu.set_options(ActionOptions {
@@ -954,8 +961,8 @@ mod tests {
         assert_eq!(first_saved.path, notes_file);
         assert!(first_saved.bytes_written > 0);
 
-        let second_source = MockClipboardSource::new()
-            .with_clipboard("Second clipboard note", "text/plain");
+        let second_source =
+            MockClipboardSource::new().with_clipboard("Second clipboard note", "text/plain");
         menu.capture_from(&second_source).expect("capture second");
         menu.execute_save_note().expect("save second note");
 
@@ -971,8 +978,10 @@ mod tests {
     fn menu_layout_uses_theme_tokens_and_scales_between_1x_and_15x() {
         let manifest = ThemeManifest::plastik_2026();
         let mut menu = SelectionActionMenu::default();
-        let source = MockClipboardSource::new()
-            .with_primary("Selected snippet for menu layout", "text/plain;charset=utf-8");
+        let source = MockClipboardSource::new().with_primary(
+            "Selected snippet for menu layout",
+            "text/plain;charset=utf-8",
+        );
         menu.capture_from(&source).expect("capture selection");
 
         // Exercise keyboard navigation
@@ -999,7 +1008,10 @@ mod tests {
         assert_eq!(layout_1x.colors.shadow, manifest.colors.shadow);
         assert_eq!(layout_1x.typography.font_family, manifest.text.font_family);
         assert_eq!(layout_1x.typography.mono_family, manifest.text.mono_family);
-        assert_eq!(layout_1x.typography.hinting_mode, manifest.text.hinting_mode);
+        assert_eq!(
+            layout_1x.typography.hinting_mode,
+            manifest.text.hinting_mode
+        );
 
         // 5 built-in actions rendered in order
         assert_eq!(layout_1x.items.len(), 5);
@@ -1015,7 +1027,10 @@ mod tests {
             (layout_15x.typography.font_size_px - layout_1x.typography.font_size_px * 1.5).abs()
                 < 1e-4
         );
-        assert_eq!(layout_15x.bounds.width, ctx_15x.scale_px_rounded(MENU_WIDTH_LOGICAL_PX));
+        assert_eq!(
+            layout_15x.bounds.width,
+            ctx_15x.scale_px_rounded(MENU_WIDTH_LOGICAL_PX)
+        );
         assert!(layout_15x.bounds.height > layout_1x.bounds.height);
         assert!(layout_15x.header_bounds.height > layout_1x.header_bounds.height);
         assert!(layout_15x.items[0].icon_rect.width > layout_1x.items[0].icon_rect.width);

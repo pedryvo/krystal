@@ -59,8 +59,8 @@ impl PluginSandboxPolicy {
                     key.as_str(),
                     "XDG_RUNTIME_DIR" | "DBUS_SESSION_BUS_ADDRESS" | "WAYLAND_DISPLAY"
                 );
-            let allow_home = !matches!(self.filesystem, FilesystemPermission::Enabled(false))
-                && key == "HOME";
+            let allow_home =
+                !matches!(self.filesystem, FilesystemPermission::Enabled(false)) && key == "HOME";
             if SAFE_ENV_ALLOWLIST.contains(&key.as_str()) || allow_session_ipc || allow_home {
                 let val = v.into();
                 if !val.is_empty() {
@@ -237,8 +237,14 @@ mod tests {
         ]);
 
         assert_eq!(scrubbed.len(), 3);
-        assert_eq!(scrubbed.get("PATH").map(String::as_str), Some("/usr/bin:/bin"));
-        assert_eq!(scrubbed.get("LANG").map(String::as_str), Some("en_US.UTF-8"));
+        assert_eq!(
+            scrubbed.get("PATH").map(String::as_str),
+            Some("/usr/bin:/bin")
+        );
+        assert_eq!(
+            scrubbed.get("LANG").map(String::as_str),
+            Some("en_US.UTF-8")
+        );
         assert_eq!(
             scrubbed.get("LC_ALL").map(String::as_str),
             Some(SAFE_DEFAULT_LOCALE)
@@ -278,16 +284,14 @@ mod tests {
         assert!(argv.contains(&"--die-with-parent".to_string()));
         assert!(argv.contains(&"--unshare-net".to_string()));
         assert!(argv.contains(&"--unshare-ipc".to_string()));
-        assert!(argv.windows(3).any(|w| {
-            w == [
-                "--ro-bind",
-                "/opt/plugins/weather",
-                "/opt/plugins/weather",
-            ]
-        }));
-        assert!(argv
-            .windows(3)
-            .any(|w| w == ["--bind", "/tmp/plugin-cache", "/tmp/plugin-cache"]));
+        assert!(
+            argv.windows(3)
+                .any(|w| { w == ["--ro-bind", "/opt/plugins/weather", "/opt/plugins/weather",] })
+        );
+        assert!(
+            argv.windows(3)
+                .any(|w| w == ["--bind", "/tmp/plugin-cache", "/tmp/plugin-cache"])
+        );
         assert!(!argv.iter().any(|arg| arg == "/etc/shadow"));
 
         let policy_with_net = PluginSandboxPolicy::from_permissions(&PluginPermissions {
@@ -323,9 +327,11 @@ mod tests {
             ipc: false,
         });
 
-        assert!(scoped_policy
-            .validate_path_access("/tmp/weather-cache/forecast.json")
-            .is_ok());
+        assert!(
+            scoped_policy
+                .validate_path_access("/tmp/weather-cache/forecast.json")
+                .is_ok()
+        );
         assert!(matches!(
             scoped_policy.validate_path_access("/etc/passwd"),
             Err(PluginError::SandboxViolation(_))

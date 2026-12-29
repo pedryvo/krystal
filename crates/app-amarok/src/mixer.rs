@@ -114,7 +114,8 @@ impl AudioControlBackend for PipeWireBackend {
     fn list_sinks(&self) -> Result<Vec<AudioDevice>> {
         let default_id = Self::default_node_id("@DEFAULT_AUDIO_SINK@");
         if let Ok(dump) = Self::run_cmd("pw-dump", &[]) {
-            let mut devices = parse_pw_dump_devices(&dump, AudioDeviceKind::OutputSink, default_id)?;
+            let mut devices =
+                parse_pw_dump_devices(&dump, AudioDeviceKind::OutputSink, default_id)?;
             for dev in &mut devices {
                 let (vol, muted) = Self::query_wpctl_volume(dev.id);
                 dev.volume = vol;
@@ -123,7 +124,10 @@ impl AudioControlBackend for PipeWireBackend {
             return Ok(devices);
         }
         let status = Self::run_cmd("wpctl", &["status"])?;
-        Ok(parse_wpctl_status_devices(&status, AudioDeviceKind::OutputSink))
+        Ok(parse_wpctl_status_devices(
+            &status,
+            AudioDeviceKind::OutputSink,
+        ))
     }
 
     fn list_sources(&self) -> Result<Vec<AudioDevice>> {
@@ -139,7 +143,10 @@ impl AudioControlBackend for PipeWireBackend {
             return Ok(devices);
         }
         let status = Self::run_cmd("wpctl", &["status"])?;
-        Ok(parse_wpctl_status_devices(&status, AudioDeviceKind::InputSource))
+        Ok(parse_wpctl_status_devices(
+            &status,
+            AudioDeviceKind::InputSource,
+        ))
     }
 
     fn set_default_sink(&mut self, id: u32) -> Result<()> {
@@ -219,9 +226,7 @@ pub fn parse_pw_dump_devices(
         let Some(id) = node.get("id").and_then(|v| v.as_u64()).map(|v| v as u32) else {
             continue;
         };
-        let props = node
-            .pointer("/info/props")
-            .and_then(|v| v.as_object());
+        let props = node.pointer("/info/props").and_then(|v| v.as_object());
         let Some(props) = props else {
             continue;
         };
@@ -354,7 +359,12 @@ fn parse_wpctl_status_devices(status: &str, kind: AudioDeviceKind) -> Vec<AudioD
             if let Some((id_part, rest)) = body.split_once('.')
                 && let Ok(id) = id_part.trim().parse::<u32>()
             {
-                let desc = rest.split("[vol:").next().unwrap_or(rest).trim().to_string();
+                let desc = rest
+                    .split("[vol:")
+                    .next()
+                    .unwrap_or(rest)
+                    .trim()
+                    .to_string();
                 let (vol, muted) = if let Some(vol_part) = rest.split("[vol:").nth(1) {
                     let muted = vol_part.contains("MUTED");
                     let num = vol_part
@@ -814,10 +824,7 @@ pub fn generate_pipewire_eq_config(state: &EqualizerState) -> String {
 }
 
 /// Writes the PipeWire 10-band EQ `filter-chain` config to `path` (or `~/.config/pipewire/pipewire.conf.d/99-kde35-eq.conf`).
-pub fn write_pipewire_eq_config(
-    state: &EqualizerState,
-    path: Option<&Path>,
-) -> Result<PathBuf> {
+pub fn write_pipewire_eq_config(state: &EqualizerState, path: Option<&Path>) -> Result<PathBuf> {
     let target = path
         .map(Path::to_path_buf)
         .unwrap_or_else(default_pipewire_eq_conf_path);
@@ -1623,10 +1630,9 @@ impl WindowApp for AudioMixerWindow {
     fn on_pointer_event(&mut self, event: WindowPointerEvent) -> bool {
         let px = event.x as f32;
         let py = event.y as f32;
-        let layout = self
-            .last_layout
-            .clone()
-            .unwrap_or_else(|| self.compute_layout(self.logical_width as f32, self.logical_height as f32));
+        let layout = self.last_layout.clone().unwrap_or_else(|| {
+            self.compute_layout(self.logical_width as f32, self.logical_height as f32)
+        });
 
         match event.kind {
             WindowPointerKind::Press {
@@ -1656,10 +1662,8 @@ impl WindowApp for AudioMixerWindow {
                     if rect.contains(px, py) {
                         if self.backend.set_mute(*id, !muted).is_ok() {
                             self.refresh_devices();
-                            self.status_message = format!(
-                                "Node #{id} {}",
-                                if !muted { "muted" } else { "unmuted" }
-                            );
+                            self.status_message =
+                                format!("Node #{id} {}", if !muted { "muted" } else { "unmuted" });
                         }
                         return true;
                     }
@@ -1704,7 +1708,8 @@ impl WindowApp for AudioMixerWindow {
                     return true;
                 }
                 if let Some(id) = self.dragging_device_id
-                    && let Some((_, rect)) = layout.device_sliders.iter().find(|(did, _)| *did == id)
+                    && let Some((_, rect)) =
+                        layout.device_sliders.iter().find(|(did, _)| *did == id)
                 {
                     self.apply_slider_x(id, *rect, px);
                     return true;
@@ -1936,7 +1941,9 @@ struct ParsedThemeColors {
     highlight_rgba: [u8; 4],
 }
 
-fn parse_theme_colors(manifest: &ThemeManifest) -> std::result::Result<ParsedThemeColors, ThemeError> {
+fn parse_theme_colors(
+    manifest: &ThemeManifest,
+) -> std::result::Result<ParsedThemeColors, ThemeError> {
     let parse_rgba = |hex: &str| -> std::result::Result<[u8; 4], ThemeError> {
         let trimmed = hex.trim().trim_start_matches('#');
         let parse_byte = |s: &str| -> std::result::Result<u8, ThemeError> {
@@ -2006,7 +2013,13 @@ fn fill_rounded_rect(pixmap: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32
         let mut paint = Paint::default();
         paint.set_color(color);
         paint.anti_alias = true;
-        pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+        pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 }
 
@@ -2042,7 +2055,14 @@ fn draw_text_at(
     if raster.width == 0 || raster.height == 0 {
         return;
     }
-    blit_rgba_over(pixmap, &raster.pixels, raster.width, raster.height, dst_x, dst_y);
+    blit_rgba_over(
+        pixmap,
+        &raster.pixels,
+        raster.width,
+        raster.height,
+        dst_x,
+        dst_y,
+    );
 }
 
 fn draw_centered_text(
@@ -2100,7 +2120,8 @@ fn blit_rgba_over(
                 (sg + (dst_data[d_idx + 1] as u32 * inv_a + 127) / 255).min(255) as u8;
             dst_data[d_idx + 2] =
                 (sb + (dst_data[d_idx + 2] as u32 * inv_a + 127) / 255).min(255) as u8;
-            dst_data[d_idx + 3] = (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
+            dst_data[d_idx + 3] =
+                (a + (dst_data[d_idx + 3] as u32 * inv_a + 127) / 255).min(255) as u8;
         }
     }
 }
@@ -2147,7 +2168,9 @@ mod tests {
 
         let sources = backend.list_sources().expect("list sources");
         assert_eq!(sources.len(), 2);
-        backend.set_default_source(53).expect("switch default source");
+        backend
+            .set_default_source(53)
+            .expect("switch default source");
         let sources = backend.list_sources().expect("list sources after switch");
         assert!(sources[1].is_default);
 
@@ -2204,8 +2227,8 @@ mod tests {
           }
         ]"#;
 
-        let sinks =
-            parse_pw_dump_devices(dump, AudioDeviceKind::OutputSink, Some(48)).expect("parse sinks");
+        let sinks = parse_pw_dump_devices(dump, AudioDeviceKind::OutputSink, Some(48))
+            .expect("parse sinks");
         assert_eq!(sinks.len(), 1);
         assert_eq!(sinks[0].id, 48);
         assert!(sinks[0].is_default);
@@ -2280,7 +2303,8 @@ mod tests {
                 .unwrap_or_else(|e| panic!("failed to parse {}: {e}", path.display()));
 
             for scale in [1.0_f32, 1.5_f32] {
-                let mut app = AudioMixerWindow::new(manifest.clone(), Box::new(MockAudioBackend::new()));
+                let mut app =
+                    AudioMixerWindow::new(manifest.clone(), Box::new(MockAudioBackend::new()));
                 let pixmap = WindowHost::render_once_headless(&mut app, 860, 540, scale)
                     .unwrap_or_else(|e| panic!("headless render failed for {rel} @ {scale}x: {e}"));
                 assert_eq!(pixmap.width(), (860.0 * scale).round() as u32);

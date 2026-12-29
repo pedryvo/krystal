@@ -21,8 +21,8 @@ pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
     BlurConfig, ColorTokens, ElevationLevel, ElevationSpec, ElevationTokens, IconSizeTokens,
-    MetricTokens, MotionConfig, MotionCurve, TextConfig, TextHintingMode, ThemeManifest,
-    TypeScale, WindowButtonLayout, contrast_ratio, relative_luminance,
+    MetricTokens, MotionConfig, MotionCurve, TextConfig, TextHintingMode, ThemeManifest, TypeScale,
+    WindowButtonLayout, contrast_ratio, relative_luminance,
 };
 pub use motion::{
     AnimationTicker, Curve, FocusRingSpec, InertialScrollState, SpringSimulation,
@@ -125,9 +125,7 @@ mod tests {
         let m2 = renderer.scaled_metrics(&ctx_2x);
         assert!((m2.corner_radius - manifest.metrics.corner_radius * 2.0).abs() < f32::EPSILON);
         assert!((m2.border_width - manifest.metrics.border_width * 2.0).abs() < f32::EPSILON);
-        assert!(
-            (m2.titlebar_height - manifest.metrics.titlebar_height * 2.0).abs() < f32::EPSILON
-        );
+        assert!((m2.titlebar_height - manifest.metrics.titlebar_height * 2.0).abs() < f32::EPSILON);
         assert!((m2.panel_height - manifest.metrics.panel_height * 2.0).abs() < f32::EPSILON);
         assert!((m2.padding - manifest.metrics.padding * 2.0).abs() < f32::EPSILON);
         assert!((m2.icon_small - 32.0).abs() < f32::EPSILON);

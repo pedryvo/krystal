@@ -535,30 +535,22 @@ impl DisplayConfigManager {
                 if y_near {
                     // Snap right edge of moved to left edge of other (placed left)
                     let dist_left = ((x + w) - ox).abs();
-                    if dist_left <= thresh
-                        && best_dx.is_none_or(|(best, _)| dist_left < best)
-                    {
+                    if dist_left <= thresh && best_dx.is_none_or(|(best, _)| dist_left < best) {
                         best_dx = Some((dist_left, ox - w));
                     }
                     // Snap left edge of moved to right edge of other (placed right)
                     let dist_right = (x - (ox + ow)).abs();
-                    if dist_right <= thresh
-                        && best_dx.is_none_or(|(best, _)| dist_right < best)
-                    {
+                    if dist_right <= thresh && best_dx.is_none_or(|(best, _)| dist_right < best) {
                         best_dx = Some((dist_right, ox + ow));
                     }
 
                     // Align top or bottom edges when horizontally adjacent
                     let dist_top = (y - oy).abs();
-                    if dist_top <= thresh
-                        && best_dy.is_none_or(|(best, _)| dist_top < best)
-                    {
+                    if dist_top <= thresh && best_dy.is_none_or(|(best, _)| dist_top < best) {
                         best_dy = Some((dist_top, oy));
                     }
                     let dist_bot = ((y + h) - (oy + oh)).abs();
-                    if dist_bot <= thresh
-                        && best_dy.is_none_or(|(best, _)| dist_bot < best)
-                    {
+                    if dist_bot <= thresh && best_dy.is_none_or(|(best, _)| dist_bot < best) {
                         best_dy = Some((dist_bot, oy + oh - h));
                     }
                 }
@@ -566,29 +558,23 @@ impl DisplayConfigManager {
                 if x_near {
                     // Snap bottom edge of moved to top edge of other (placed above)
                     let dist_above = ((y + h) - oy).abs();
-                    if dist_above <= thresh
-                        && best_dy.is_none_or(|(best, _)| dist_above < best)
-                    {
+                    if dist_above <= thresh && best_dy.is_none_or(|(best, _)| dist_above < best) {
                         best_dy = Some((dist_above, oy - h));
                     }
                     // Snap top edge of moved to bottom edge of other (placed below)
                     let dist_below = (y - (oy + oh)).abs();
-                    if dist_below <= thresh
-                        && best_dy.is_none_or(|(best, _)| dist_below < best)
-                    {
+                    if dist_below <= thresh && best_dy.is_none_or(|(best, _)| dist_below < best) {
                         best_dy = Some((dist_below, oy + oh));
                     }
 
                     // Align left or right edges when vertically adjacent
                     let dist_l_align = (x - ox).abs();
-                    if dist_l_align <= thresh
-                        && best_dx.is_none_or(|(best, _)| dist_l_align < best)
+                    if dist_l_align <= thresh && best_dx.is_none_or(|(best, _)| dist_l_align < best)
                     {
                         best_dx = Some((dist_l_align, ox));
                     }
                     let dist_r_align = ((x + w) - (ox + ow)).abs();
-                    if dist_r_align <= thresh
-                        && best_dx.is_none_or(|(best, _)| dist_r_align < best)
+                    if dist_r_align <= thresh && best_dx.is_none_or(|(best, _)| dist_r_align < best)
                     {
                         best_dx = Some((dist_r_align, ox + ow - w));
                     }
@@ -1134,7 +1120,8 @@ impl WindowApp for DisplayManagerWindow {
             width: (canvas_w * s).round() as u32,
             height: (canvas_h * s).round() as u32,
         };
-        let panel_px = renderer.render_surface_to_pixmap(ctx, SemanticSurface::Panel, canvas_phys)?;
+        let panel_px =
+            renderer.render_surface_to_pixmap(ctx, SemanticSurface::Panel, canvas_phys)?;
         canvas.draw_pixmap(
             canvas_phys.x,
             canvas_phys.y,
@@ -1250,20 +1237,31 @@ impl WindowApp for DisplayManagerWindow {
                 "{}x{} {:.2}x",
                 mon.current_mode.width, mon.current_mode.height, mon.scale_factor
             );
-            let info_raster = self.text_engine.rasterize_text_with_style(
-                &info_text,
-                &sub_style,
-                s,
-                muted_rgba,
-            );
+            let info_raster = self
+                .text_engine
+                .rasterize_text_with_style(&info_text, &sub_style, s, muted_rgba);
 
             let nx = m_phys.x + ((m_phys.width as i32 - name_raster.width as i32) / 2).max(4);
             let ny = m_phys.y + ((m_phys.height as i32 - name_raster.height as i32) / 2 - 8).max(4);
-            blit_rgba_clipped(&mut canvas, &name_raster.pixels, name_raster.width, name_raster.height, nx, ny);
+            blit_rgba_clipped(
+                &mut canvas,
+                &name_raster.pixels,
+                name_raster.width,
+                name_raster.height,
+                nx,
+                ny,
+            );
 
             let ix = m_phys.x + ((m_phys.width as i32 - info_raster.width as i32) / 2).max(4);
             let iy = ny + name_raster.height as i32 + (2.0 * s).round() as i32;
-            blit_rgba_clipped(&mut canvas, &info_raster.pixels, info_raster.width, info_raster.height, ix, iy);
+            blit_rgba_clipped(
+                &mut canvas,
+                &info_raster.pixels,
+                info_raster.width,
+                info_raster.height,
+                ix,
+                iy,
+            );
         }
 
         // Bottom Controls Panel
@@ -1423,7 +1421,11 @@ impl WindowApp for DisplayManagerWindow {
                 sx += 68.0;
             }
 
-            let primary_lbl = if sel.primary { "Primary ★" } else { "Set Primary" };
+            let primary_lbl = if sel.primary {
+                "Primary ★"
+            } else {
+                "Set Primary"
+            };
             self.render_button(
                 &mut canvas,
                 &renderer,
@@ -1437,7 +1439,11 @@ impl WindowApp for DisplayManagerWindow {
                 },
                 primary_lbl,
                 sel.primary,
-                if sel.primary { on_accent_rgba } else { text_rgba },
+                if sel.primary {
+                    on_accent_rgba
+                } else {
+                    text_rgba
+                },
             )?;
 
             let mirror_lbl = if sel.mirror_of.is_some() {
@@ -1686,8 +1692,10 @@ impl WindowApp for DisplayManagerWindow {
                     && let Some(ct) = self.canvas_transform
                     && ct.scale > 0.0
                 {
-                    let dx = ((event.x - self.drag_start_pointer.0) as f32 / ct.scale).round() as i32;
-                    let dy = ((event.y - self.drag_start_pointer.1) as f32 / ct.scale).round() as i32;
+                    let dx =
+                        ((event.x - self.drag_start_pointer.0) as f32 / ct.scale).round() as i32;
+                    let dy =
+                        ((event.y - self.drag_start_pointer.1) as f32 / ct.scale).round() as i32;
                     let target_x = self.drag_start_logical.0 + dx;
                     let target_y = self.drag_start_logical.1 + dy;
                     self.manager
@@ -1883,15 +1891,7 @@ fn stroke_line(canvas: &mut Pixmap, x0: f32, y0: f32, x1: f32, y1: f32, color: C
     }
 }
 
-fn stroke_rect(
-    canvas: &mut Pixmap,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    color: Color,
-    width: f32,
-) {
+fn stroke_rect(canvas: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, color: Color, width: f32) {
     if let Some(rect) = Rect::from_xywh(x, y, w.max(1.0), h.max(1.0)) {
         let path = PathBuilder::from_rect(rect);
         let mut paint = Paint::default();
@@ -2073,7 +2073,11 @@ mod tests {
         let mut state = CompositorState::new(&display.handle());
         for req in mgr.to_ipc_requests() {
             let resp = handle_request(&mut state, &req);
-            assert!(resp.error.is_none(), "unexpected IPC error: {:?}", resp.error);
+            assert!(
+                resp.error.is_none(),
+                "unexpected IPC error: {:?}",
+                resp.error
+            );
             assert_eq!(resp.result.unwrap()["configured"], true);
         }
         assert_eq!(state.outputs.len(), 2);
@@ -2126,7 +2130,10 @@ mod tests {
         let loaded = DisplayConfigManager::load_from_path(&path).expect("load monitors.toml");
         assert_eq!(loaded.virtual_desktops().desktop_count(), 6);
         assert_eq!(loaded.virtual_desktops().active_desktop(), 3);
-        assert_eq!(loaded.switch_animation(), DesktopSwitchAnimation::CubeRotate);
+        assert_eq!(
+            loaded.switch_animation(),
+            DesktopSwitchAnimation::CubeRotate
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

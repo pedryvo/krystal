@@ -345,8 +345,7 @@ impl<'a> ExternalSyncGenerator<'a> {
 
         let kvantum_main_path = self.base_dir.join("Kvantum/kvantum.kvconfig");
         let kvantum_existing = fs::read_to_string(&kvantum_main_path).unwrap_or_default();
-        let kvantum_main =
-            upsert_ini_section(&kvantum_existing, "General", &[("theme", "kde35")]);
+        let kvantum_main = upsert_ini_section(&kvantum_existing, "General", &[("theme", "kde35")]);
         write_file_if_changed(&kvantum_main_path, &kvantum_main)?;
 
         Ok(vec![
@@ -824,7 +823,11 @@ fn build_ansi_palette(
         accent.mix(highlight, 0.25),
         magenta.mix(bright_target, 0.25),
         titlebar_active.mix(highlight, 0.25),
-        if dark_bg { highlight } else { border.mix(paper, 0.3) },
+        if dark_bg {
+            highlight
+        } else {
+            border.mix(paper, 0.3)
+        },
     ]
 }
 
@@ -952,8 +955,7 @@ mod tests {
         }
 
         // Kvantum
-        let kv_str =
-            fs::read_to_string(temp.path.join("Kvantum/kde35/kde35.kvconfig")).unwrap();
+        let kv_str = fs::read_to_string(temp.path.join("Kvantum/kde35/kde35.kvconfig")).unwrap();
         assert!(kv_str.contains("[%General]"));
         assert!(kv_str.contains("[GeneralColors]"));
         assert!(kv_str.contains("window.color=#EFEFEF"));

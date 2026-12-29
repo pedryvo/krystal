@@ -1,6 +1,8 @@
 # Maintainer: pedryvo <https://github.com/pedryvo/krystal>
 
-pkgname=kde35-rs
+pkgname=krystal
+replaces=('kde35-rs')
+conflicts=('kde35-rs')
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland"

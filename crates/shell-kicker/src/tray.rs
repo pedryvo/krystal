@@ -803,11 +803,7 @@ impl SniClient {
     }
 
     /// Queries an SNI item's properties over D-Bus and stores them in [`TrayRegistry`].
-    pub async fn sync_item(
-        &self,
-        service: &str,
-        object_path: &str,
-    ) -> Result<SniItem, TrayError> {
+    pub async fn sync_item(&self, service: &str, object_path: &str) -> Result<SniItem, TrayError> {
         let proxy = StatusNotifierItemProxy::builder(&self.connection)
             .destination(service.to_string())?
             .path(object_path.to_string())?
@@ -944,9 +940,8 @@ mod tests {
         assert_eq!(bus, ":1.42");
         assert_eq!(path, "/org/ayatana/NotificationItem/nm");
 
-        let (bus, path) =
-            parse_sni_service_and_path("org.kde.StatusNotifierItem-99-1", None)
-                .expect("well-known bus name should parse");
+        let (bus, path) = parse_sni_service_and_path("org.kde.StatusNotifierItem-99-1", None)
+            .expect("well-known bus name should parse");
         assert_eq!(bus, "org.kde.StatusNotifierItem-99-1");
         assert_eq!(path, DEFAULT_SNI_OBJECT_PATH);
 

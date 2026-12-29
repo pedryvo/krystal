@@ -195,7 +195,10 @@ pub trait LlmProvider: Send + Sync {
     fn is_available(&self) -> bool;
 
     /// Executes a completion request against this provider.
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>>;
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>>;
 }
 
 /// Checks whether a command binary exists in `PATH` or as an explicit filesystem path.
@@ -272,7 +275,10 @@ impl LlmProvider for ClaudeCodeProvider {
         binary_exists(&self.binary)
     }
 
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
         Box::pin(async move {
             let model = req
                 .model
@@ -348,7 +354,10 @@ impl LlmProvider for GeminiProvider {
         binary_exists(&self.binary)
     }
 
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
         Box::pin(async move {
             let model = req
                 .model
@@ -406,7 +415,10 @@ impl LlmProvider for CursorProvider {
         binary_exists(&self.binary) || binary_exists("cursor")
     }
 
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
         Box::pin(async move {
             let bin = if binary_exists(&self.binary) {
                 self.binary.as_str()
@@ -424,8 +436,7 @@ impl LlmProvider for CursorProvider {
                 "--model".to_owned(),
                 model.clone(),
             ];
-            let content =
-                run_cli_command(ProviderKind::Cursor, bin, &args, self.timeout).await?;
+            let content = run_cli_command(ProviderKind::Cursor, bin, &args, self.timeout).await?;
 
             Ok(LlmResponse {
                 provider: ProviderKind::Cursor,
@@ -460,7 +471,11 @@ impl Default for OllamaProvider {
 }
 
 impl OllamaProvider {
-    async fn complete_http(&self, req: &LlmRequest, model: &str) -> Result<LlmResponse, ProviderError> {
+    async fn complete_http(
+        &self,
+        req: &LlmRequest,
+        model: &str,
+    ) -> Result<LlmResponse, ProviderError> {
         let mut body = json!({
             "model": model,
             "prompt": req.prompt,
@@ -570,7 +585,10 @@ impl LlmProvider for OllamaProvider {
         !self.host_port.is_empty() || binary_exists(&self.binary)
     }
 
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
         Box::pin(async move {
             let model = req
                 .model
@@ -672,7 +690,10 @@ impl LlmProvider for MockProvider {
         self.available
     }
 
-    fn complete<'a>(&'a self, req: &'a LlmRequest) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
+    fn complete<'a>(
+        &'a self,
+        req: &'a LlmRequest,
+    ) -> BoxFuture<'a, Result<LlmResponse, ProviderError>> {
         Box::pin(async move {
             if !self.available {
                 return Err(ProviderError::NotAvailable {

@@ -184,7 +184,10 @@ mod tests {
 
     #[test]
     fn service_id_dbus_conventions_match() {
-        assert_eq!(ServiceId::Compositor.dbus_bus_name(), "org.kde35.Compositor");
+        assert_eq!(
+            ServiceId::Compositor.dbus_bus_name(),
+            "org.kde35.Compositor"
+        );
         assert_eq!(
             ServiceId::ThemeEngine.dbus_object_path(),
             "/org/kde35/ThemeEngine"

@@ -13,7 +13,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use ai_hub::{InMemoryDesktopDispatcher, McpServer, MockProvider, ProviderKind, ProviderRouter, ServiceDispatcher};
+use ai_hub::{
+    InMemoryDesktopDispatcher, McpServer, MockProvider, ProviderKind, ProviderRouter,
+    ServiceDispatcher,
+};
 use app_amarok::db::{MusicLibrary, Track};
 use app_amarok::ui::{AmarokPluginSlot, AmarokUiState};
 use app_files::ai_diff::{
@@ -41,10 +44,8 @@ struct TempWorkspace {
 impl TempWorkspace {
     fn new(label: &str) -> Self {
         let seq = E2E_SEQ.fetch_add(1, Ordering::Relaxed);
-        let root = std::env::temp_dir().join(format!(
-            "kde35-e2e-{label}-{}-{seq}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("kde35-e2e-{label}-{}-{seq}", std::process::id()));
         if root.exists() {
             let _ = fs::remove_dir_all(&root);
         }
@@ -169,7 +170,12 @@ fn e2e_theme_set_hot_reload_and_external_sync_all_four_presets() {
     let loaded = ThemeLoader::load_preset_dir(&ws.ctx.themes_dir).expect("load 4 presets");
     assert_eq!(loaded.len(), 4, "expected all 4 built-in theme presets");
 
-    let presets = ["plastik", "liquid-glass", "aqua-fruit-2000", "frutiger-aero"];
+    let presets = [
+        "plastik",
+        "liquid-glass",
+        "aqua-fruit-2000",
+        "frutiger-aero",
+    ];
     let comp_handle =
         spawn_ipc_collector(ws.ctx.runtime_dir.join("compositor.sock"), presets.len());
     let theme_handle =
@@ -184,7 +190,9 @@ fn e2e_theme_set_hot_reload_and_external_sync_all_four_presets() {
         assert_eq!(parsed["theme_id"], *preset);
         assert_eq!(parsed["revision"], (idx + 1) as u64);
 
-        let synced = parsed["synced_files"].as_array().expect("synced_files array");
+        let synced = parsed["synced_files"]
+            .as_array()
+            .expect("synced_files array");
         assert!(
             synced.len() >= 7,
             "expected >=7 external sync files for {preset}, got {}",
@@ -255,7 +263,9 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         PluginRegistry::load_from_dir(&ws.ctx.plugins_dir).expect("load installed plugins");
     assert_eq!(installed_registry.list().len(), 13);
     assert_eq!(
-        installed_registry.list_by_slot(PluginSlot::KickerApplet).len(),
+        installed_registry
+            .list_by_slot(PluginSlot::KickerApplet)
+            .len(),
         6
     );
     assert_eq!(
@@ -265,11 +275,15 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         3
     );
     assert_eq!(
-        installed_registry.list_by_slot(PluginSlot::FilesAction).len(),
+        installed_registry
+            .list_by_slot(PluginSlot::FilesAction)
+            .len(),
         2
     );
     assert_eq!(
-        installed_registry.list_by_slot(PluginSlot::AmarokPanel).len(),
+        installed_registry
+            .list_by_slot(PluginSlot::AmarokPanel)
+            .len(),
         2
     );
 
@@ -278,7 +292,10 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
     let list_json: Value = serde_json::from_str(&list_out).expect("parse plugin list JSON");
     assert_eq!(list_json["kind"], "plugin_list");
     assert_eq!(
-        list_json["plugins"].as_array().expect("plugins array").len(),
+        list_json["plugins"]
+            .as_array()
+            .expect("plugins array")
+            .len(),
         13
     );
 }
@@ -299,10 +316,7 @@ fn e2e_snapshot_and_rollback_round_trip() {
     let snap_json: Value = serde_json::from_str(&snap_out).expect("parse snapshot JSON");
     assert_eq!(snap_json["kind"], "snapshot_create");
     assert_eq!(snap_json["active_theme"], "frutiger-aero");
-    let snap_id = snap_json["id"]
-        .as_str()
-        .expect("snapshot id")
-        .to_string();
+    let snap_id = snap_json["id"].as_str().expect("snapshot id").to_string();
 
     // 3. List snapshots
     let list_out = run(["--json", "snapshot", "--list"], &ws.ctx).expect("list snapshots");
@@ -426,7 +440,12 @@ async fn e2e_cross_crate_contracts_ai_hub_files_amarok_compositor() {
     assert!(tools_resp.error.is_none());
     let tools_list: ToolsListResponse =
         serde_json::from_value(tools_resp.result.expect("tools/list result")).unwrap();
-    assert!(tools_list.tools.iter().any(|t| t.name == "app_files.batch.propose"));
+    assert!(
+        tools_list
+            .tools
+            .iter()
+            .any(|t| t.name == "app_files.batch.propose")
+    );
 
     let propose_resp = mcp
         .handle_line(

@@ -147,8 +147,12 @@ impl SelectionMenuWindow {
             } else {
                 1.0
             };
-            let phys_w = ((self.logical_width.max(1) as f32) * scale).round().max(1.0) as u32;
-            let phys_h = ((self.logical_height.max(1) as f32) * scale).round().max(1.0) as u32;
+            let phys_w = ((self.logical_width.max(1) as f32) * scale)
+                .round()
+                .max(1.0) as u32;
+            let phys_h = ((self.logical_height.max(1) as f32) * scale)
+                .round()
+                .max(1.0) as u32;
             let ctx = RenderContext::new(scale, phys_w, phys_h);
             let (ax, ay) = self.compute_centered_anchor(&ctx);
             self.last_layout = self.menu.compute_layout(&self.manifest, &ctx, ax, ay).ok();
@@ -340,7 +344,8 @@ fn main() -> Result<()> {
             return Ok(());
         }
 
-        let window = SelectionMenuWindow::new(ThemeManifest::plastik_2026()).with_exit_on_dismiss(true);
+        let window =
+            SelectionMenuWindow::new(ThemeManifest::plastik_2026()).with_exit_on_dismiss(true);
         WindowHost::run(window)?;
         return Ok(());
     }

@@ -343,7 +343,9 @@ impl WindowApp for ImageViewApp {
         self.logical_height = ((ctx.physical_height as f32) / scale).round().max(1.0) as u32;
 
         let mut pixmap = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
-            .ok_or_else(|| ThemeError::Render("failed to allocate ImageViewApp pixmap".to_string()))?;
+            .ok_or_else(|| {
+                ThemeError::Render("failed to allocate ImageViewApp pixmap".to_string())
+            })?;
 
         let colors = ThemeColors::from_manifest(&self.manifest)?;
         pixmap.fill(colors.surface);
@@ -373,7 +375,11 @@ impl WindowApp for ImageViewApp {
             (ViewTarget::Prev, layout.btn_prev, "Prev"),
             (ViewTarget::Next, layout.btn_next, "Next"),
             (ViewTarget::ZoomOut, layout.btn_zoom_out, "Zoom -"),
-            (ViewTarget::ZoomReset, layout.btn_zoom_reset, zoom_label.as_str()),
+            (
+                ViewTarget::ZoomReset,
+                layout.btn_zoom_reset,
+                zoom_label.as_str(),
+            ),
             (ViewTarget::ZoomIn, layout.btn_zoom_in, "Zoom +"),
             (ViewTarget::Rotate, layout.btn_rotate, "Rotate 90°"),
         ];
@@ -408,14 +414,7 @@ impl WindowApp for ImageViewApp {
             let dx = canvas_phys.x as f32 + (canvas_phys.width as f32 - draw_w) * 0.5;
             let dy = canvas_phys.y as f32 + (canvas_phys.height as f32 - draw_h) * 0.5;
             let transform = Transform::from_translate(dx, dy).pre_scale(draw_scale, draw_scale);
-            pixmap.draw_pixmap(
-                0,
-                0,
-                img.as_ref(),
-                &PixmapPaint::default(),
-                transform,
-                None,
-            );
+            pixmap.draw_pixmap(0, 0, img.as_ref(), &PixmapPaint::default(), transform, None);
         } else {
             let style = TextStyle::from_manifest(&self.manifest);
             draw_centered_text(

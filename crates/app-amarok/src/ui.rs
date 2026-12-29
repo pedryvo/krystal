@@ -629,7 +629,8 @@ impl AmarokUiState {
         };
 
         let info_x = album_art_rect.x + album_art_rect.width as i32 + pad as i32;
-        let info_w = (context_pane.x + context_pane.width as i32 - pad as i32 - info_x).max(0) as u32;
+        let info_w =
+            (context_pane.x + context_pane.width as i32 - pad as i32 - info_x).max(0) as u32;
         let track_info_rect = RenderRect {
             x: info_x,
             y: content_top,
@@ -733,7 +734,11 @@ impl AmarokUiState {
 
         let mut canvas = self
             .renderer
-            .render_surface_to_pixmap(&ctx, SemanticSurface::WindowFrame { active: true }, layout.total_bounds)
+            .render_surface_to_pixmap(
+                &ctx,
+                SemanticSurface::WindowFrame { active: true },
+                layout.total_bounds,
+            )
             .context("failed to render Amarok window frame")?;
 
         self.render_top_bar(&mut canvas, &ctx, &layout, &metrics, text_rgba, muted_rgba)?;
@@ -765,8 +770,16 @@ impl AmarokUiState {
         };
         let buttons = [
             ("<<", tc.prev, false),
-            (play_label, tc.play_pause, self.transport.playback == PlaybackState::Playing),
-            ("[]", tc.stop, self.transport.playback == PlaybackState::Stopped),
+            (
+                play_label,
+                tc.play_pause,
+                self.transport.playback == PlaybackState::Playing,
+            ),
+            (
+                "[]",
+                tc.stop,
+                self.transport.playback == PlaybackState::Stopped,
+            ),
             (">>", tc.next, false),
         ];
         for (label, rect, active) in buttons {
@@ -842,7 +855,12 @@ impl AmarokUiState {
                 .renderer
                 .render_surface_to_pixmap(ctx, SemanticSurface::Card, layout.quick_search)
                 .context("failed to render quick search box")?;
-            composite_pixmap(dst, &search_bg, layout.quick_search.x, layout.quick_search.y);
+            composite_pixmap(
+                dst,
+                &search_bg,
+                layout.quick_search.x,
+                layout.quick_search.y,
+            );
 
             let (query_text, color) = if self.transport.search_query.is_empty() {
                 ("Quick Search...", muted_rgba)
@@ -883,9 +901,21 @@ impl AmarokUiState {
                 .renderer
                 .render_surface_to_pixmap(ctx, SemanticSurface::Card, layout.collection_pane)
                 .context("failed to render collection pane")?;
-            composite_pixmap(dst, &col_bg, layout.collection_pane.x, layout.collection_pane.y);
+            composite_pixmap(
+                dst,
+                &col_bg,
+                layout.collection_pane.x,
+                layout.collection_pane.y,
+            );
 
-            self.render_collection_tree(dst, ctx, layout.collection_pane, metrics, text_rgba, muted_rgba)?;
+            self.render_collection_tree(
+                dst,
+                ctx,
+                layout.collection_pane,
+                metrics,
+                text_rgba,
+                muted_rgba,
+            )?;
         }
 
         // Context panel card
@@ -997,7 +1027,12 @@ impl AmarokUiState {
                 .renderer
                 .render_surface_to_pixmap(ctx, SemanticSurface::Panel, layout.album_art_rect)
                 .context("failed to render album art frame")?;
-            composite_pixmap(dst, &art_bg, layout.album_art_rect.x, layout.album_art_rect.y);
+            composite_pixmap(
+                dst,
+                &art_bg,
+                layout.album_art_rect.x,
+                layout.album_art_rect.y,
+            );
 
             let icon_logical = (layout.album_art_rect.width as f32 / ctx.scale_factor * 0.6)
                 .round()
@@ -1059,7 +1094,12 @@ impl AmarokUiState {
                 .renderer
                 .render_surface_to_pixmap(ctx, SemanticSurface::Panel, slot_layout.card_rect)
                 .context("failed to render plugin slot card")?;
-            composite_pixmap(dst, &slot_bg, slot_layout.card_rect.x, slot_layout.card_rect.y);
+            composite_pixmap(
+                dst,
+                &slot_bg,
+                slot_layout.card_rect.x,
+                slot_layout.card_rect.y,
+            );
 
             let title_raster = self.text_engine.rasterize_text(
                 &panel.title,
@@ -1109,7 +1149,8 @@ impl AmarokUiState {
                             }
                         }
                         BridgedWidgetKind::Icon { name, size_px } => {
-                            let logical_sz = ((size_px as f32) / ctx.scale_factor).round().max(12.0) as u32;
+                            let logical_sz =
+                                ((size_px as f32) / ctx.scale_factor).round().max(12.0) as u32;
                             if let Ok(mut cache) = self.renderer.icon_cache().lock()
                                 && let Ok(icon_pix) =
                                     cache.get_or_load_icon(&name, logical_sz, ctx.scale_factor)
@@ -1142,7 +1183,12 @@ impl AmarokUiState {
             .renderer
             .render_surface_to_pixmap(ctx, SemanticSurface::Card, layout.playlist_pane)
             .context("failed to render playlist pane")?;
-        composite_pixmap(dst, &pane_bg, layout.playlist_pane.x, layout.playlist_pane.y);
+        composite_pixmap(
+            dst,
+            &pane_bg,
+            layout.playlist_pane.x,
+            layout.playlist_pane.y,
+        );
 
         if layout.playlist_header.width > 0 && layout.playlist_header.height > 0 {
             self.render_playlist_columns(
@@ -1303,7 +1349,9 @@ pub fn render_empty_playlist_state(
 
     let icon_logical = manifest.metrics.icon_sizes.large.round().max(32.0) as u32;
     let icon_pix = if let Ok(mut cache) = renderer.icon_cache().lock() {
-        cache.get_or_load_icon("audio", icon_logical, ctx.scale_factor).ok()
+        cache
+            .get_or_load_icon("audio", icon_logical, ctx.scale_factor)
+            .ok()
     } else {
         None
     };
@@ -1325,7 +1373,8 @@ pub fn render_empty_playlist_state(
 
     let pad = metrics.padding.round().max(6.0) as i32;
     let icon_h = icon_pix.as_ref().map(|p| p.height() as i32).unwrap_or(0);
-    let total_h = icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + prompt_raster.height as i32;
+    let total_h =
+        icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + prompt_raster.height as i32;
     let mut cursor_y = bounds.y + ((bounds.height as i32 - total_h) / 2).max(0);
 
     if let Some(icon) = icon_pix {
@@ -1360,11 +1409,7 @@ fn format_duration(secs: u32) -> String {
     format!("{mins}:{rem:02}")
 }
 
-fn collect_tree_lines(
-    node: &CollectionNode,
-    depth: usize,
-    out: &mut Vec<(usize, String, bool)>,
-) {
+fn collect_tree_lines(node: &CollectionNode, depth: usize, out: &mut Vec<(usize, String, bool)>) {
     let prefix = if node.children.is_empty() {
         "-"
     } else if node.expanded {
@@ -1372,7 +1417,11 @@ fn collect_tree_lines(
     } else {
         ">"
     };
-    out.push((depth, format!("{prefix} {}", node.label), node.children.is_empty()));
+    out.push((
+        depth,
+        format!("{prefix} {}", node.label),
+        node.children.is_empty(),
+    ));
     if node.expanded {
         for child in &node.children {
             collect_tree_lines(child, depth + 1, out);
@@ -1381,8 +1430,7 @@ fn collect_tree_lines(
 }
 
 fn parse_hex_rgba(hex: &str) -> Result<[u8; 4]> {
-    let color = parse_hex_color(hex)
-        .with_context(|| format!("invalid manifest color '{hex}'"))?;
+    let color = parse_hex_color(hex).with_context(|| format!("invalid manifest color '{hex}'"))?;
     let c8 = color.to_color_u8();
     Ok([c8.red(), c8.green(), c8.blue(), c8.alpha()])
 }
@@ -1406,12 +1454,15 @@ fn fill_tinted_rect(dst: &mut Pixmap, rect: RenderRect, color: Color, alpha_scal
         rect.height as f32,
     ) {
         let mut paint = Paint::default();
-        paint.set_color(Color::from_rgba(
-            color.red(),
-            color.green(),
-            color.blue(),
-            (color.alpha() * alpha_scale).clamp(0.0, 1.0),
-        ).unwrap_or(color));
+        paint.set_color(
+            Color::from_rgba(
+                color.red(),
+                color.green(),
+                color.blue(),
+                (color.alpha() * alpha_scale).clamp(0.0, 1.0),
+            )
+            .unwrap_or(color),
+        );
         dst.fill_rect(skia_rect, &paint, Transform::identity(), None);
     }
 }
@@ -1546,9 +1597,15 @@ mod tests {
         assert!(!rects_overlap(l15.collection_pane, l15.context_pane));
 
         let ratio_w = l15.left_pane.width as f32 / l1.left_pane.width as f32;
-        assert!((ratio_w - 1.5).abs() < 0.05, "left_pane width ratio={ratio_w}");
+        assert!(
+            (ratio_w - 1.5).abs() < 0.05,
+            "left_pane width ratio={ratio_w}"
+        );
         let ratio_top = l15.top_bar.height as f32 / l1.top_bar.height as f32;
-        assert!((ratio_top - 1.5).abs() < 0.05, "top_bar height ratio={ratio_top}");
+        assert!(
+            (ratio_top - 1.5).abs() < 0.05,
+            "top_bar height ratio={ratio_top}"
+        );
     }
 
     #[test]
@@ -1559,8 +1616,10 @@ mod tests {
         let mood_toml = std::fs::read_to_string(plugins_dir.join("auto-playlist-mood/plugin.toml"))
             .expect("read auto-playlist-mood/plugin.toml");
 
-        let lyrics_manifest = PluginManifest::from_toml_str(&lyrics_toml).expect("parse lyrics-story");
-        let mood_manifest = PluginManifest::from_toml_str(&mood_toml).expect("parse auto-playlist-mood");
+        let lyrics_manifest =
+            PluginManifest::from_toml_str(&lyrics_toml).expect("parse lyrics-story");
+        let mood_manifest =
+            PluginManifest::from_toml_str(&mood_toml).expect("parse auto-playlist-mood");
 
         let mut ui = AmarokUiState::new(ThemeManifest::plastik_2026(), 1.0, 1280, 800);
         let lyrics_slot = AmarokPluginSlot::from_manifest(

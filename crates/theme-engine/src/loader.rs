@@ -107,7 +107,10 @@ impl ThemeLoader {
 
         for (prefix, spec) in [
             ("elevation.panel", manifest.elevation.panel),
-            ("elevation.floating_window", manifest.elevation.floating_window),
+            (
+                "elevation.floating_window",
+                manifest.elevation.floating_window,
+            ),
             ("elevation.popup_menu", manifest.elevation.popup_menu),
             ("elevation.modal_dialog", manifest.elevation.modal_dialog),
         ] {
@@ -386,9 +389,7 @@ mod tests {
             match watcher.recv_timeout(remaining) {
                 Ok(ThemeReloadEvent::Reloaded {
                     manifest: reloaded, ..
-                }) if reloaded.name == "Reloaded Name"
-                    && reloaded.colors.accent == "#ff7a2f" =>
-                {
+                }) if reloaded.name == "Reloaded Name" && reloaded.colors.accent == "#ff7a2f" => {
                     saw_reloaded = true;
                     break;
                 }
@@ -506,7 +507,14 @@ opacity = 1.0
             parsed.motion.default_curve,
             crate::manifest::MotionCurve::EaseOutCubic
         );
-        assert!((parsed.elevation_spec(crate::manifest::ElevationLevel::ModalDialog).key_radius - 28.0).abs() < f32::EPSILON);
+        assert!(
+            (parsed
+                .elevation_spec(crate::manifest::ElevationLevel::ModalDialog)
+                .key_radius
+                - 28.0)
+                .abs()
+                < f32::EPSILON
+        );
     }
 
     #[test]

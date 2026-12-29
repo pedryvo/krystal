@@ -523,8 +523,9 @@ impl SessionSupervisor {
         let mut children: Vec<(&'static str, Child)> = Vec::new();
 
         let compositor_spec = &plan.steps[0];
-        let compositor = spawn_service(compositor_spec, &plan.env)
-            .with_context(|| format!("failed to launch compositor ({})", compositor_spec.program))?;
+        let compositor = spawn_service(compositor_spec, &plan.env).with_context(|| {
+            format!("failed to launch compositor ({})", compositor_spec.program)
+        })?;
         children.push(("compositor", compositor));
 
         // Poll for Wayland socket readiness before launching dependent services.
@@ -1049,8 +1050,14 @@ mod tests {
             "echo 'start:shell-kicker' >> '{log}'; trap 'exit 0' TERM; while true; do sleep 0.05; done",
             log = log_file.display()
         );
-        let exec1 = format!("sleep 0.05; echo 'start:exec-1' >> '{}'", log_file.display());
-        let exec2 = format!("sleep 0.05; echo 'start:exec-2' >> '{}'", log_file.display());
+        let exec1 = format!(
+            "sleep 0.05; echo 'start:exec-1' >> '{}'",
+            log_file.display()
+        );
+        let exec2 = format!(
+            "sleep 0.05; echo 'start:exec-2' >> '{}'",
+            log_file.display()
+        );
 
         let supervisor = SessionSupervisor::new(SessionConfig {
             backend: SessionBackend::Winit,
@@ -1072,7 +1079,10 @@ mod tests {
         let lines: Vec<&str> = log.lines().collect();
         let pos_comp = lines.iter().position(|&l| l == "start:compositor").unwrap();
         let pos_ai = lines.iter().position(|&l| l == "start:ai-hub").unwrap();
-        let pos_kicker = lines.iter().position(|&l| l == "start:shell-kicker").unwrap();
+        let pos_kicker = lines
+            .iter()
+            .position(|&l| l == "start:shell-kicker")
+            .unwrap();
         let pos_e1 = lines.iter().position(|&l| l == "start:exec-1").unwrap();
         let pos_e2 = lines.iter().position(|&l| l == "start:exec-2").unwrap();
 

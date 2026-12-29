@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::{bail, Result};
-use app_files::live::{serve_ipc_socket, HeadlessSummary, LiveFileManager};
+use anyhow::{Result, bail};
+use app_files::live::{HeadlessSummary, LiveFileManager, serve_ipc_socket};
 use theme_engine::{RenderContext, ThemeManifest, WindowHost};
 use tokio::sync::Mutex;
 use tracing::info;
@@ -34,7 +34,9 @@ impl CliArgs {
                 "--headless" => headless = true,
                 "--ipc-only" => ipc_only = true,
                 "--root" => {
-                    let val = args.next().ok_or_else(|| anyhow::anyhow!("missing value for --root"))?;
+                    let val = args
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("missing value for --root"))?;
                     root = PathBuf::from(val);
                 }
                 "--ipc-socket" => {

@@ -81,7 +81,7 @@ if [[ -z "$DEB_ARCH" ]]; then
     esac
 fi
 
-PKG_NAME="kde35-rs"
+PKG_NAME="krystal"
 DEB_FILENAME="${PKG_NAME}_${PKG_VERSION}_${DEB_ARCH}.deb"
 CONTROL_IN="${REPO_ROOT}/packaging/debian/control.in"
 POSTINST_SRC="${REPO_ROOT}/packaging/debian/postinst"
@@ -193,8 +193,8 @@ dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUTPUT_DIR}/${DEB_FILENAME
     if command -v apt-ftparchive >/dev/null 2>&1; then
         apt-ftparchive release . > Release
     else
-        echo "Origin: kde35-rs" > Release
-        echo "Label: kde35-rs" >> Release
+        echo "Origin: krystal" > Release
+        echo "Label: krystal" >> Release
         echo "Architectures: ${DEB_ARCH}" >> Release
     fi
 )

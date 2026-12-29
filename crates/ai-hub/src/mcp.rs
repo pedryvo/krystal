@@ -114,9 +114,12 @@ impl ServiceDispatcher for UnixSocketDispatcher {
             })?;
             encoded.push('\n');
 
-            write_half.write_all(encoded.as_bytes()).await.map_err(|err| {
-                IpcError::new(error_codes::INTERNAL_ERROR, format!("write IPC: {err}"))
-            })?;
+            write_half
+                .write_all(encoded.as_bytes())
+                .await
+                .map_err(|err| {
+                    IpcError::new(error_codes::INTERNAL_ERROR, format!("write IPC: {err}"))
+                })?;
             write_half.flush().await.map_err(|err| {
                 IpcError::new(error_codes::INTERNAL_ERROR, format!("flush IPC: {err}"))
             })?;
@@ -129,15 +132,24 @@ impl ServiceDispatcher for UnixSocketDispatcher {
             if bytes == 0 {
                 return Err(IpcError::new(
                     error_codes::INTERNAL_ERROR,
-                    format!("service {} closed connection without response", service.dbus_bus_name()),
+                    format!(
+                        "service {} closed connection without response",
+                        service.dbus_bus_name()
+                    ),
                 ));
             }
 
             let resp: IpcResponse = serde_json::from_str(line.trim()).map_err(|err| {
-                IpcError::new(error_codes::PARSE_ERROR, format!("invalid service response: {err}"))
+                IpcError::new(
+                    error_codes::PARSE_ERROR,
+                    format!("invalid service response: {err}"),
+                )
             })?;
             resp.validate().map_err(|err| {
-                IpcError::new(error_codes::INTERNAL_ERROR, format!("malformed response: {err}"))
+                IpcError::new(
+                    error_codes::INTERNAL_ERROR,
+                    format!("malformed response: {err}"),
+                )
             })?;
 
             if let Some(err) = resp.error {
@@ -232,7 +244,9 @@ impl ServiceDispatcher for InMemoryDesktopDispatcher {
                     let wid = params
                         .get("window_id")
                         .and_then(Value::as_u64)
-                        .ok_or_else(|| IpcError::new(error_codes::INVALID_PARAMS, "missing window_id"))?;
+                        .ok_or_else(|| {
+                            IpcError::new(error_codes::INVALID_PARAMS, "missing window_id")
+                        })?;
                     let mut found = false;
                     for w in &mut guard.windows {
                         w.focused = w.id == wid;
@@ -251,10 +265,13 @@ impl ServiceDispatcher for InMemoryDesktopDispatcher {
                     "available": guard.available_themes,
                 })),
                 (ServiceId::ThemeEngine, "theme.set") => {
-                    let theme_id = params
-                        .get("theme_id")
-                        .and_then(Value::as_str)
-                        .ok_or_else(|| IpcError::new(error_codes::INVALID_PARAMS, "missing theme_id"))?;
+                    let theme_id =
+                        params
+                            .get("theme_id")
+                            .and_then(Value::as_str)
+                            .ok_or_else(|| {
+                                IpcError::new(error_codes::INVALID_PARAMS, "missing theme_id")
+                            })?;
                     if !guard.available_themes.iter().any(|t| t == theme_id) {
                         return Err(IpcError::new(
                             error_codes::THEME_ERROR,
@@ -283,7 +300,10 @@ impl ServiceDispatcher for InMemoryDesktopDispatcher {
                         .get("summary")
                         .and_then(Value::as_str)
                         .unwrap_or("Batch file operation");
-                    let ops = params.get("operations").cloned().unwrap_or_else(|| json!([]));
+                    let ops = params
+                        .get("operations")
+                        .cloned()
+                        .unwrap_or_else(|| json!([]));
                     Ok(json!({
                         "proposal_id": "prop-inmem-1",
                         "summary": summary,
@@ -299,13 +319,21 @@ impl ServiceDispatcher for InMemoryDesktopDispatcher {
                     let source = params
                         .get("source")
                         .and_then(Value::as_str)
-                        .ok_or_else(|| IpcError::new(error_codes::INVALID_PARAMS, "missing source"))?;
+                        .ok_or_else(|| {
+                            IpcError::new(error_codes::INVALID_PARAMS, "missing source")
+                        })?;
                     if Path::new(source).is_file() {
                         let raw = std::fs::read_to_string(source).map_err(|e| {
-                            IpcError::new(error_codes::INTERNAL_ERROR, format!("read manifest: {e}"))
+                            IpcError::new(
+                                error_codes::INTERNAL_ERROR,
+                                format!("read manifest: {e}"),
+                            )
                         })?;
                         let manifest = PluginManifest::from_toml_str(&raw).map_err(|e| {
-                            IpcError::new(error_codes::INVALID_PARAMS, format!("invalid plugin.toml: {e}"))
+                            IpcError::new(
+                                error_codes::INVALID_PARAMS,
+                                format!("invalid plugin.toml: {e}"),
+                            )
                         })?;
                         guard.installed_plugins.push(manifest.plugin.id.clone());
                         Ok(json!({ "plugin_id": manifest.plugin.id, "name": manifest.plugin.name }))
@@ -516,19 +544,15 @@ impl McpServer {
                 ))
             }
             "ai_hub.provider.complete" => {
-                let prompt = args
-                    .get("prompt")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| {
-                        IpcError::new(error_codes::INVALID_PARAMS, "missing 'prompt'")
-                    })?;
+                let prompt = args.get("prompt").and_then(Value::as_str).ok_or_else(|| {
+                    IpcError::new(error_codes::INVALID_PARAMS, "missing 'prompt'")
+                })?;
                 let preferred = args
                     .get("provider")
                     .and_then(Value::as_str)
                     .map(|s| {
-                        s.parse::<ProviderKind>().map_err(|e| {
-                            IpcError::new(error_codes::INVALID_PARAMS, e.to_string())
-                        })
+                        s.parse::<ProviderKind>()
+                            .map_err(|e| IpcError::new(error_codes::INVALID_PARAMS, e.to_string()))
                     })
                     .transpose()?;
                 let mut llm_req = LlmRequest::new(prompt);
@@ -575,10 +599,9 @@ impl McpServer {
 
             // Amarok playback multiplexing
             "app_amarok.playback.control" => {
-                let action = args
-                    .get("action")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| IpcError::new(error_codes::INVALID_PARAMS, "missing 'action'"))?;
+                let action = args.get("action").and_then(Value::as_str).ok_or_else(|| {
+                    IpcError::new(error_codes::INVALID_PARAMS, "missing 'action'")
+                })?;
                 let method = match action {
                     "play" => "amarok.playback.play",
                     "pause" => "amarok.playback.pause",

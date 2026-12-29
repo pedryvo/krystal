@@ -8,10 +8,7 @@ use compositor::{
     ipc::IpcServer,
     state::{ClientState, CompositorState},
 };
-use smithay::{
-    output::Mode as OutputMode,
-    reexports::wayland_server::Display,
-};
+use smithay::{output::Mode as OutputMode, reexports::wayland_server::Display};
 use tracing::{info, warn};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,8 +75,7 @@ fn parse_args() -> Result<CliArgs> {
 }
 
 fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Result<()> {
-    let mut display: Display<CompositorState> =
-        Display::new().context("create Wayland display")?;
+    let mut display: Display<CompositorState> = Display::new().context("create Wayland display")?;
     let dh = display.handle();
 
     let mut state = CompositorState::new(&dh);

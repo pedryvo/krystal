@@ -72,9 +72,7 @@ fn parse_args() -> Result<CliArgs> {
         match arg.as_str() {
             "--headless" => args.headless = true,
             "--theme" => {
-                let val = iter
-                    .next()
-                    .context("--theme requires a path argument")?;
+                let val = iter.next().context("--theme requires a path argument")?;
                 args.theme_path = Some(PathBuf::from(val));
             }
             "--scale" => {
@@ -284,10 +282,8 @@ fn run_headless(controller: &mut KickerShellController) -> Result<()> {
 fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     let notification_center = Arc::new(RwLock::new(NotificationCenter::new()));
     let tray_registry = Arc::new(RwLock::new(TrayRegistry::new()));
-    let daemons = start_background_daemons(
-        Arc::clone(&notification_center),
-        Arc::clone(&tray_registry),
-    )?;
+    let daemons =
+        start_background_daemons(Arc::clone(&notification_center), Arc::clone(&tray_registry))?;
 
     let conn = Connection::connect_to_env().context("failed to connect to Wayland display")?;
     let (globals, mut event_queue) =
@@ -302,13 +298,8 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
 
     let cfg = controller.panel().layer_config();
     let surface = compositor.create_surface(&qh);
-    let layer = layer_shell.create_layer_surface(
-        &qh,
-        surface,
-        cfg.layer,
-        Some("kde35-kicker"),
-        None,
-    );
+    let layer =
+        layer_shell.create_layer_surface(&qh, surface, cfg.layer, Some("kde35-kicker"), None);
 
     layer.set_anchor(cfg.anchor);
     layer.set_exclusive_zone(cfg.exclusive_zone);
@@ -522,12 +513,8 @@ fn attach_pixmap_to_surface(
     let height = pixmap.height() as i32;
     let stride = width * 4;
 
-    let (buffer, canvas) = match pool.create_buffer(
-        width,
-        height,
-        stride,
-        wl_shm::Format::Argb8888,
-    ) {
+    let (buffer, canvas) = match pool.create_buffer(width, height, stride, wl_shm::Format::Argb8888)
+    {
         Ok(res) => res,
         Err(err) => {
             warn!(error = %err, "failed to allocate shm buffer");
@@ -536,7 +523,12 @@ fn attach_pixmap_to_surface(
     };
 
     // tiny-skia stores premultiplied RGBA8; wl_shm::Format::Argb8888 on little-endian is BGRA8.
-    for (dst, src) in canvas.as_chunks_mut::<4>().0.iter_mut().zip(pixmap.pixels().iter()) {
+    for (dst, src) in canvas
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(pixmap.pixels().iter())
+    {
         dst[0] = src.blue();
         dst[1] = src.green();
         dst[2] = src.red();
@@ -968,7 +960,8 @@ impl SeatHandler for WaylandKickerApp {
         }
     }
 
-    fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {}
+    fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
+    }
 }
 
 impl PointerHandler for WaylandKickerApp {

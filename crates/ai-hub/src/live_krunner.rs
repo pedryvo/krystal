@@ -22,7 +22,9 @@ use tiny_skia::{Pixmap, PixmapPaint, Transform};
 use crate::krunner::{KRunnerAi, KRunnerError, QueryRoute, RoutedQuery};
 use crate::mcp::{McpServer, ServiceDispatcher, UnixSocketDispatcher};
 use crate::providers::ProviderRouter;
-use crate::selection::{SelectionAction, SelectionActionMenu, SelectionError, default_quick_notes_path};
+use crate::selection::{
+    SelectionAction, SelectionActionMenu, SelectionError, default_quick_notes_path,
+};
 
 /// Errors produced by [`LiveKRunnerController`].
 #[derive(Debug, Error)]
@@ -312,13 +314,12 @@ impl LiveKRunnerController {
                         dry_run: true,
                     });
                 }
-                let child = Command::new(&command)
-                    .args(&args)
-                    .spawn()
-                    .map_err(|err| LiveKRunnerError::AppLaunchFailed {
+                let child = Command::new(&command).args(&args).spawn().map_err(|err| {
+                    LiveKRunnerError::AppLaunchFailed {
                         command: command.clone(),
                         reason: err.to_string(),
-                    })?;
+                    }
+                })?;
                 Ok(LiveKRunnerExecution::DirectCommand {
                     command,
                     args,
@@ -333,8 +334,14 @@ impl LiveKRunnerController {
                 payload,
                 ..
             } => {
-                self.execute_plugin_route(&plugin_id, &action, &query, &payload, selected_item.as_ref())
-                    .await
+                self.execute_plugin_route(
+                    &plugin_id,
+                    &action,
+                    &query,
+                    &payload,
+                    selected_item.as_ref(),
+                )
+                .await
             }
             QueryRoute::NaturalLanguagePlan {
                 original_prompt,
@@ -453,12 +460,12 @@ impl LiveKRunnerController {
         let resolved_id = self.resolve_plugin_id(plugin_id)?;
         self.ensure_plugin_spawned(&resolved_id).ok()?;
 
-        let rpc_query = if plugin_id == "quick-notes" && !query.to_ascii_lowercase().starts_with("nota:")
-        {
-            format!("nota: {query}")
-        } else {
-            query.to_string()
-        };
+        let rpc_query =
+            if plugin_id == "quick-notes" && !query.to_ascii_lowercase().starts_with("nota:") {
+                format!("nota: {query}")
+            } else {
+                query.to_string()
+            };
 
         let resp = self
             .plugin_host
@@ -553,10 +560,7 @@ impl LiveKRunnerController {
         let mut rpc_params = match plugin_id {
             "calc-convert" => json!({ "query": query }),
             "quick-notes" => {
-                let text = payload
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or(query);
+                let text = payload.get("text").and_then(Value::as_str).unwrap_or(query);
                 json!({ "text": text, "query": format!("nota: {text}") })
             }
             "system-toggle" => {
@@ -607,10 +611,7 @@ impl LiveKRunnerController {
                 })
             }
             "quick-notes" => {
-                let text = payload
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or(query);
+                let text = payload.get("text").and_then(Value::as_str).unwrap_or(query);
                 let saved = crate::selection::save_quick_note(
                     self.selection_menu.quick_notes_path(),
                     text,
@@ -786,8 +787,12 @@ impl LiveKRunnerWindow {
         } else {
             1.0
         };
-        let phys_w = ((self.logical_width.max(1) as f32) * scale).round().max(1.0) as u32;
-        let phys_h = ((self.logical_height.max(1) as f32) * scale).round().max(1.0) as u32;
+        let phys_w = ((self.logical_width.max(1) as f32) * scale)
+            .round()
+            .max(1.0) as u32;
+        let phys_h = ((self.logical_height.max(1) as f32) * scale)
+            .round()
+            .max(1.0) as u32;
         RenderContext::new(scale, phys_w, phys_h)
     }
 
@@ -843,7 +848,9 @@ impl WindowApp for LiveKRunnerWindow {
         }
 
         let mut frame = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
-            .ok_or_else(|| ThemeError::Render("failed to allocate krunner frame pixmap".to_string()))?;
+            .ok_or_else(|| {
+                ThemeError::Render("failed to allocate krunner frame pixmap".to_string())
+            })?;
         let x = ((ctx.physical_width as i32 - krunner_pixmap.width() as i32) / 2).max(0);
         let y = ((ctx.physical_height as i32 - krunner_pixmap.height() as i32) / 5).max(0);
         frame.draw_pixmap(
@@ -980,7 +987,8 @@ pub fn render_krunner_offscreen(
         width: layout.input_rect.width.max(1),
         height: layout.input_rect.height.max(1),
     };
-    let input_pixmap = renderer.render_surface_to_pixmap(ctx, SemanticSurface::Panel, input_local)?;
+    let input_pixmap =
+        renderer.render_surface_to_pixmap(ctx, SemanticSurface::Panel, input_local)?;
     canvas.draw_pixmap(
         input_local.x,
         input_local.y,
@@ -1012,9 +1020,16 @@ pub fn render_krunner_offscreen(
         input_color,
     );
     let text_x = input_local.x + layout.padding_px as i32;
-    let text_y = input_local.y
-        + ((input_local.height as i32 - rasterized_input.height as i32) / 2).max(0);
-    blit_rgba_clipped(&mut canvas, &rasterized_input.pixels, rasterized_input.width, rasterized_input.height, text_x, text_y);
+    let text_y =
+        input_local.y + ((input_local.height as i32 - rasterized_input.height as i32) / 2).max(0);
+    blit_rgba_clipped(
+        &mut canvas,
+        &rasterized_input.pixels,
+        rasterized_input.width,
+        rasterized_input.height,
+        text_x,
+        text_y,
+    );
 
     // 2. Render result rows.
     if let Some(results_rect) = layout.results_rect {
@@ -1116,8 +1131,10 @@ pub fn render_selection_menu_offscreen(
     let renderer = VectorThemeRenderer::new(manifest.clone());
     let mut text_engine = TextEngine::from_manifest(manifest);
 
-    let mut frame = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
-        .ok_or_else(|| ThemeError::Render("failed to allocate selection menu pixmap".to_string()))?;
+    let mut frame =
+        Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1)).ok_or_else(|| {
+            ThemeError::Render("failed to allocate selection menu pixmap".to_string())
+        })?;
 
     let win_pixmap = renderer.render_surface_to_pixmap(
         ctx,
@@ -1225,8 +1242,8 @@ pub fn render_selection_menu_offscreen(
             ctx.scale_factor,
             label_color,
         );
-        let label_y = item.bounds.y
-            + ((item.bounds.height as i32 - label_raster.height as i32) / 2).max(0);
+        let label_y =
+            item.bounds.y + ((item.bounds.height as i32 - label_raster.height as i32) / 2).max(0);
         blit_rgba_clipped(
             &mut frame,
             &label_raster.pixels,
@@ -1244,8 +1261,8 @@ pub fn render_selection_menu_offscreen(
         );
         let hint_x = (item.bounds.x + item.bounds.width as i32 - pad_px - hint_raster.width as i32)
             .max(item.text_x + label_raster.width as i32 + pad_px);
-        let hint_y = item.bounds.y
-            + ((item.bounds.height as i32 - hint_raster.height as i32) / 2).max(0);
+        let hint_y =
+            item.bounds.y + ((item.bounds.height as i32 - hint_raster.height as i32) / 2).max(0);
         blit_rgba_clipped(
             &mut frame,
             &hint_raster.pixels,
@@ -1280,14 +1297,7 @@ fn blend_rgba_bytes(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
 }
 
 /// Alpha-composites straight-alpha RGBA8 pixels onto `dst` (`tiny_skia::Pixmap` premultiplied RGBA8).
-fn blit_rgba_clipped(
-    dst: &mut Pixmap,
-    src: &[u8],
-    src_w: u32,
-    src_h: u32,
-    dst_x: i32,
-    dst_y: i32,
-) {
+fn blit_rgba_clipped(dst: &mut Pixmap, src: &[u8], src_w: u32, src_h: u32, dst_x: i32, dst_y: i32) {
     if src_w == 0 || src_h == 0 || src.is_empty() {
         return;
     }
@@ -1451,7 +1461,10 @@ mod tests {
             .update_query("250 usd em brl")
             .await
             .expect("update_query should succeed");
-        assert!(!results.is_empty(), "calc-convert must produce a result row");
+        assert!(
+            !results.is_empty(),
+            "calc-convert must produce a result row"
+        );
         assert!(
             results[0].title.contains("1437.50") && results[0].title.contains("BRL"),
             "unexpected calc-convert title: {}",

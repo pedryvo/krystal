@@ -265,10 +265,7 @@ impl TextEngine {
                 let x_offset = glyph.font_size * glyph.x_offset;
                 let y_offset = glyph.font_size * glyph.y_offset;
 
-                let (raw_x, raw_y) = (
-                    glyph.x + x_offset,
-                    run.line_y + glyph.y - y_offset,
-                );
+                let (raw_x, raw_y) = (glyph.x + x_offset, run.line_y + glyph.y - y_offset);
 
                 // In RigidGrid mode, snap glyph positions to integer pixels so cosmic-text
                 // selects SubpixelBin::Zero and avoids fractional subpixel blur.
@@ -359,8 +356,8 @@ impl TextEngine {
                             if mask == 0 {
                                 continue;
                             }
-                            let src_a = ((mask as u16 * placed.glyph_color[3] as u16 + 127) / 255)
-                                as u8;
+                            let src_a =
+                                ((mask as u16 * placed.glyph_color[3] as u16 + 127) / 255) as u8;
                             if src_a == 0 {
                                 continue;
                             }
@@ -425,8 +422,8 @@ impl TextEngine {
                                 + image.data[src_i + 1] as u16
                                 + image.data[src_i + 2] as u16)
                                 / 3) as u8;
-                            let src_a = ((lum as u16 * placed.glyph_color[3] as u16 + 127) / 255)
-                                as u8;
+                            let src_a =
+                                ((lum as u16 * placed.glyph_color[3] as u16 + 127) / 255) as u8;
                             if src_a == 0 {
                                 continue;
                             }
@@ -454,12 +451,7 @@ impl TextEngine {
         }
     }
 
-    fn shape_buffer(
-        &mut self,
-        text: &str,
-        style: &TextStyle,
-        scale_factor: f32,
-    ) -> (Buffer, f32) {
+    fn shape_buffer(&mut self, text: &str, style: &TextStyle, scale_factor: f32) -> (Buffer, f32) {
         let raw_font_px = style.physical_font_px(scale_factor).max(1.0);
         let ratio = sanitize_positive(style.line_height_ratio, DEFAULT_LINE_HEIGHT_RATIO);
         let raw_line_height = (raw_font_px * ratio).max(1.0);
@@ -551,7 +543,10 @@ mod tests {
         assert!((ui_style.effective_pt() - 10.5).abs() < f32::EPSILON);
         assert_eq!(ui_style.hinting, TextHintingMode::Smooth);
 
-        let mono_style = ui_style.clone().with_monospace(true).with_size_multiplier(1.2);
+        let mono_style = ui_style
+            .clone()
+            .with_monospace(true)
+            .with_size_multiplier(1.2);
         assert_eq!(mono_style.active_family(), "Fira Code");
         assert!((mono_style.effective_pt() - 12.6).abs() < 1e-5);
     }

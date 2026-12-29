@@ -373,7 +373,11 @@ impl PlayQueue {
         }
 
         let mut order: Vec<usize> = (0..len).collect();
-        let mut state = if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed };
+        let mut state = if seed == 0 {
+            0x9e37_79b9_7f4a_7c15
+        } else {
+            seed
+        };
         for i in (1..len).rev() {
             state ^= state << 13;
             state ^= state >> 7;
@@ -542,13 +546,15 @@ impl AudioEngine {
     /// the engine gracefully falls back to headless mode.
     #[must_use]
     pub fn new() -> Self {
-        let output = OutputStream::try_default().ok().and_then(|(stream, handle)| {
-            Sink::try_new(&handle).ok().map(|sink| AudioOutput {
-                _stream: stream,
-                _handle: handle,
-                sink,
-            })
-        });
+        let output = OutputStream::try_default()
+            .ok()
+            .and_then(|(stream, handle)| {
+                Sink::try_new(&handle).ok().map(|sink| AudioOutput {
+                    _stream: stream,
+                    _handle: handle,
+                    sink,
+                })
+            });
 
         Self {
             output,
@@ -710,10 +716,7 @@ impl AudioEngine {
         if self.state != PlaybackState::Playing {
             return None;
         }
-        let finished = self
-            .output
-            .as_ref()
-            .is_some_and(|out| out.sink.empty());
+        let finished = self.output.as_ref().is_some_and(|out| out.sink.empty());
         if !finished {
             return None;
         }
@@ -1043,7 +1046,10 @@ mod tests {
             snap.metadata.as_ref().map(|m| m.title.as_str()),
             Some("Track 0")
         );
-        assert_eq!(snap.metadata.as_ref().map(|m| m.length_us), Some(180_000_000));
+        assert_eq!(
+            snap.metadata.as_ref().map(|m| m.length_us),
+            Some(180_000_000)
+        );
         assert_eq!(snap.signal.state, PlaybackState::Playing);
         assert_eq!(snap.signal.track_id.as_deref(), Some("trk-0"));
 

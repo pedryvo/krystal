@@ -27,11 +27,7 @@ fn load_manifest(plugin_dir_name: &str) -> (PathBuf, PluginManifest) {
     (dir, manifest)
 }
 
-fn spawn_plugin(
-    plugin_dir: &Path,
-    manifest: &PluginManifest,
-    envs: &[(&str, &str)],
-) -> Child {
+fn spawn_plugin(plugin_dir: &Path, manifest: &PluginManifest, envs: &[(&str, &str)]) -> Child {
     let entrypoint = plugin_dir.join(&manifest.extension.entrypoint);
     assert!(
         entrypoint.exists(),
@@ -74,13 +70,41 @@ fn rpc_roundtrip(
 #[test]
 fn all_seven_manifests_parse_cleanly() {
     let expected = [
-        ("calc-convert", "org.kde35.calc-convert", PluginSlot::KRunnerProvider),
-        ("quick-notes", "org.kde35.quick-notes", PluginSlot::KRunnerProvider),
-        ("system-toggle", "org.kde35.system-toggle", PluginSlot::KRunnerProvider),
-        ("batch-image-opt", "org.kde35.batch-image-opt", PluginSlot::FilesAction),
-        ("ai-summarize-rename", "org.kde35.ai-summarize-rename", PluginSlot::FilesAction),
-        ("lyrics-story", "org.kde35.lyrics-story", PluginSlot::AmarokPanel),
-        ("auto-playlist-mood", "org.kde35.auto-playlist-mood", PluginSlot::AmarokPanel),
+        (
+            "calc-convert",
+            "org.kde35.calc-convert",
+            PluginSlot::KRunnerProvider,
+        ),
+        (
+            "quick-notes",
+            "org.kde35.quick-notes",
+            PluginSlot::KRunnerProvider,
+        ),
+        (
+            "system-toggle",
+            "org.kde35.system-toggle",
+            PluginSlot::KRunnerProvider,
+        ),
+        (
+            "batch-image-opt",
+            "org.kde35.batch-image-opt",
+            PluginSlot::FilesAction,
+        ),
+        (
+            "ai-summarize-rename",
+            "org.kde35.ai-summarize-rename",
+            PluginSlot::FilesAction,
+        ),
+        (
+            "lyrics-story",
+            "org.kde35.lyrics-story",
+            PluginSlot::AmarokPanel,
+        ),
+        (
+            "auto-playlist-mood",
+            "org.kde35.auto-playlist-mood",
+            PluginSlot::AmarokPanel,
+        ),
     ];
 
     for (dir_name, expected_id, expected_slot) in expected {
@@ -102,17 +126,38 @@ fn smoke_test_calc_convert() {
     let mut stdin = child.stdin.take().expect("stdin");
     let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
 
-    let math = rpc_roundtrip(&mut stdin, &mut stdout, 1, "krunner.query", json!({ "query": "2 + 3 * 4" }));
+    let math = rpc_roundtrip(
+        &mut stdin,
+        &mut stdout,
+        1,
+        "krunner.query",
+        json!({ "query": "2 + 3 * 4" }),
+    );
     let matches = math.result.expect("math result")["matches"]
         .as_array()
         .expect("matches array")
         .clone();
     assert_eq!(matches[0]["title"], "14");
 
-    let unit = rpc_roundtrip(&mut stdin, &mut stdout, 2, "krunner.query", json!({ "query": "10 km to m" }));
-    assert_eq!(unit.result.expect("unit result")["matches"][0]["title"], "10000 m");
+    let unit = rpc_roundtrip(
+        &mut stdin,
+        &mut stdout,
+        2,
+        "krunner.query",
+        json!({ "query": "10 km to m" }),
+    );
+    assert_eq!(
+        unit.result.expect("unit result")["matches"][0]["title"],
+        "10000 m"
+    );
 
-    let curr = rpc_roundtrip(&mut stdin, &mut stdout, 3, "krunner.query", json!({ "query": "100 usd em brl" }));
+    let curr = rpc_roundtrip(
+        &mut stdin,
+        &mut stdout,
+        3,
+        "krunner.query",
+        json!({ "query": "100 usd em brl" }),
+    );
     assert!(
         curr.result.expect("currency result")["matches"][0]["title"]
             .as_str()
@@ -176,7 +221,13 @@ fn smoke_test_system_toggle() {
     let mut stdin = child.stdin.take().expect("stdin");
     let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
 
-    let all = rpc_roundtrip(&mut stdin, &mut stdout, 1, "krunner.query", json!({ "query": "" }));
+    let all = rpc_roundtrip(
+        &mut stdin,
+        &mut stdout,
+        1,
+        "krunner.query",
+        json!({ "query": "" }),
+    );
     let matches = all.result.expect("all result")["matches"]
         .as_array()
         .expect("matches")
@@ -185,8 +236,17 @@ fn smoke_test_system_toggle() {
         .iter()
         .filter_map(|m| m["category"].as_str())
         .collect();
-    for required in ["wifi", "bluetooth", "brightness", "night_light", "theme_switch"] {
-        assert!(categories.contains(&required), "missing category {required}");
+    for required in [
+        "wifi",
+        "bluetooth",
+        "brightness",
+        "night_light",
+        "theme_switch",
+    ] {
+        assert!(
+            categories.contains(&required),
+            "missing category {required}"
+        );
     }
 
     let run = rpc_roundtrip(
@@ -266,7 +326,12 @@ fn smoke_test_ai_summarize_rename() {
     let ops = res["operations"].as_array().unwrap();
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0]["op"], "rename");
-    assert!(ops[0]["to"].as_str().unwrap().ends_with("quarterly-report-final.txt"));
+    assert!(
+        ops[0]["to"]
+            .as_str()
+            .unwrap()
+            .ends_with("quarterly-report-final.txt")
+    );
 
     drop(stdin);
     let status = child.wait().expect("wait child");

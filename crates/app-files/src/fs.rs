@@ -90,8 +90,10 @@ pub fn infer_mime_and_icon(name: &str, is_dir: bool) -> (Option<String>, String)
             Some("text/plain".to_string()),
             "mimetypes/file-doc".to_string(),
         ),
-        Some("rs" | "toml" | "json" | "yaml" | "yml" | "xml" | "html" | "css" | "js" | "ts"
-        | "py" | "c" | "cpp" | "h" | "sh") => (
+        Some(
+            "rs" | "toml" | "json" | "yaml" | "yml" | "xml" | "html" | "css" | "js" | "ts" | "py"
+            | "c" | "cpp" | "h" | "sh",
+        ) => (
             Some("text/x-source".to_string()),
             "mimetypes/file-doc".to_string(),
         ),
@@ -362,11 +364,28 @@ pub struct OpProgress {
 /// Lifecycle event emitted by [`FileOpQueue`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpEvent {
-    Started { op_id: u64, total: usize },
-    Progress { op_id: u64, progress: OpProgress },
-    Completed { op_id: u64, completed: usize, total: usize },
-    Cancelled { op_id: u64, completed: usize, total: usize },
-    Failed { op_id: u64, error: String },
+    Started {
+        op_id: u64,
+        total: usize,
+    },
+    Progress {
+        op_id: u64,
+        progress: OpProgress,
+    },
+    Completed {
+        op_id: u64,
+        completed: usize,
+        total: usize,
+    },
+    Cancelled {
+        op_id: u64,
+        completed: usize,
+        total: usize,
+    },
+    Failed {
+        op_id: u64,
+        error: String,
+    },
 }
 
 /// Handle to an enqueued [`FileOp`], supporting cancellation, per-op event streaming, and awaiting completion.
@@ -972,7 +991,9 @@ mod tests {
                     assert_eq!(progress.completed, copy_progress_count);
                     assert!(progress.current_path.is_some());
                 }
-                OpEvent::Completed { completed, total, .. } => {
+                OpEvent::Completed {
+                    completed, total, ..
+                } => {
                     assert_eq!(completed, FILE_COUNT);
                     assert_eq!(total, FILE_COUNT);
                     saw_copy_completed = true;
@@ -983,8 +1004,7 @@ mod tests {
         assert_eq!(copy_progress_count, FILE_COUNT);
         assert!(saw_copy_completed);
 
-        let copied_entries =
-            list_dir(&copy_dir, &ListOptions::default()).expect("list copied dir");
+        let copied_entries = list_dir(&copy_dir, &ListOptions::default()).expect("list copied dir");
         assert_eq!(copied_entries.len(), FILE_COUNT);
 
         // 2. Move the 1,000 copied files to move_dir via FileOpQueue
@@ -1008,7 +1028,9 @@ mod tests {
                     assert_eq!(progress.completed, move_progress_count);
                     assert!(progress.current_path.is_some());
                 }
-                OpEvent::Completed { completed, total, .. } => {
+                OpEvent::Completed {
+                    completed, total, ..
+                } => {
                     assert_eq!(completed, FILE_COUNT);
                     assert_eq!(total, FILE_COUNT);
                     saw_move_completed = true;
@@ -1021,7 +1043,10 @@ mod tests {
 
         heartbeat_running.store(false, Ordering::Relaxed);
         let ticks = heartbeat.await.expect("join heartbeat");
-        assert!(ticks > 0, "tokio runtime should keep ticking without blocking");
+        assert!(
+            ticks > 0,
+            "tokio runtime should keep ticking without blocking"
+        );
 
         assert_eq!(
             list_dir(&copy_dir, &ListOptions::default())

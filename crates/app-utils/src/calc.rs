@@ -243,9 +243,9 @@ impl WindowApp for CalcApp {
             width: content.width,
             height: display_h,
         };
-        let card = self
-            .renderer
-            .render_surface_to_pixmap(ctx, SemanticSurface::Card, display_rect)?;
+        let card =
+            self.renderer
+                .render_surface_to_pixmap(ctx, SemanticSurface::Card, display_rect)?;
         composite_pixmap(&mut pixmap, &card, display_rect.x, display_rect.y);
 
         // Inner LCD inset box.
@@ -300,14 +300,11 @@ impl WindowApp for CalcApp {
             text_rgba,
         );
         if disp_raster.width > 0 && disp_raster.height > 0 {
-            let dx = (lcd_rect.x + lcd_rect.width as i32
-                - inset_pad
-                - disp_raster.width as i32)
+            let dx = (lcd_rect.x + lcd_rect.width as i32 - inset_pad - disp_raster.width as i32)
                 .max(lcd_rect.x + inset_pad);
-            let dy = (lcd_rect.y + lcd_rect.height as i32
-                - inset_pad / 2
-                - disp_raster.height as i32)
-                .max(lcd_rect.y);
+            let dy =
+                (lcd_rect.y + lcd_rect.height as i32 - inset_pad / 2 - disp_raster.height as i32)
+                    .max(lcd_rect.y);
             crate::ui_helpers::blit_rgba_over(
                 &mut pixmap,
                 &disp_raster.pixels,
@@ -850,12 +847,11 @@ mod tests {
         app.push_token("sqrt(9)+pow(2,3)");
         app.evaluate();
 
-        let px_1x = WindowHost::render_once_headless(&mut app, 360, 480, 1.0)
-            .expect("render 1.0x");
+        let px_1x = WindowHost::render_once_headless(&mut app, 360, 480, 1.0).expect("render 1.0x");
         assert_eq!((px_1x.width(), px_1x.height()), (360, 480));
 
-        let px_15x = WindowHost::render_once_headless(&mut app, 360, 480, 1.5)
-            .expect("render 1.5x");
+        let px_15x =
+            WindowHost::render_once_headless(&mut app, 360, 480, 1.5).expect("render 1.5x");
         assert_eq!((px_15x.width(), px_15x.height()), (540, 720));
     }
 }
