@@ -1,6 +1,7 @@
 //! `kde35-rs` Wayland compositor library crate.
 
 pub mod backend_winit;
+pub mod blur;
 pub mod ipc;
 pub mod ssd;
 pub mod state;
