@@ -7,8 +7,16 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+kde35-protocol = { path = "../kde35-protocol" }
+
 tiny-skia = { workspace = true }
+walkdir = { workspace = true }
+notify = { workspace = true }
+trash = { workspace = true }
+tokio = { workspace = true }
+thiserror = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }

@@ -1,9 +1,9 @@
-//! Konqueror-inspired 2-pane file manager UI for kde35-rs (`app-files`).
+//! `app-files` — Classic Konqueror File Manager mode (no KHTML) for `kde35-rs`.
 
+pub mod fs;
 pub mod ui;
 
 pub use ui::{
-    AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget, FileItem,
-    FileManagerLayout, FileManagerRenderer, FileManagerState, FileTab, ItemCellLayout,
-    ToolbarAction, TreeNode, TreeRowLayout, ViewMode, VisibleTreeNode, compute_layout,
+    AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget,
+    FileItem, FileManagerLayout, FileManagerRenderer, FileTab, TreeNode, ViewMode,
 };
