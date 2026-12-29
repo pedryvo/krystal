@@ -70,6 +70,8 @@ if [[ -z "$PKG_VERSION" ]]; then
     PKG_VERSION="$(sed -nE 's/^version = "([^"]+)"/\1/p' "${REPO_ROOT}/Cargo.toml" | head -n1)"
     PKG_VERSION="${PKG_VERSION:-0.1.0}"
 fi
+# RPM forbids '-' in Version; use '~' so pre-releases sort before final releases.
+PKG_VERSION="${PKG_VERSION//-/~}"
 
 SPEC_FILE="${REPO_ROOT}/packaging/rpm/krystal.spec"
 CORE_BINS=(

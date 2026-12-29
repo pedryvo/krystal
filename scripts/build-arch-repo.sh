@@ -71,6 +71,12 @@ if [[ -z "$PKG_VERSION" ]]; then
     PKG_VERSION="$(sed -nE 's/^version = "([^"]+)"/\1/p' "${REPO_ROOT}/Cargo.toml" | head -n1)"
     PKG_VERSION="${PKG_VERSION:-0.1.0}"
 fi
+# Arch pkgver forbids '-'; use '_' so pacman accepts pre-releases cleanly.
+PKG_VERSION="${PKG_VERSION//-/_}"
+# Ensure OUTPUT_DIR is absolute since tar runs inside STAGE_DIR.
+if [[ "$OUTPUT_DIR" != /* ]]; then
+    OUTPUT_DIR="${PWD}/${OUTPUT_DIR}"
+fi
 
 PKG_NAME="krystal"
 PKG_FILENAME="${PKG_NAME}-${PKG_VERSION}-${PKG_REL}-${PKG_ARCH}.pkg.tar.zst"
