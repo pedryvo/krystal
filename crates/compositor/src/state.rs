@@ -118,9 +118,11 @@ use tracing::{debug, info, warn};
 
 use crate::{
     events::DesktopEvent,
+    rules::WindowRuleEngine,
+    session_lock::SessionLockManager,
     ssd::{DecorationMode, DecorationPolicy, DecorationState},
     virtual_desktops::DesktopSwitchAnimation,
-    window_anim::{ScratchpadState, WindowAnimator},
+    window_anim::{AnimGeometry, ScratchpadState, WindowAnimKind, WindowAnimator},
     wobbly::WobblyManager,
 };
 
@@ -255,6 +257,44 @@ pub struct ScreencopyRequest {
     pub with_damage: bool,
 }
 
+/// Binds a Wayland [`ListeningSocket`], honoring `WAYLAND_DISPLAY` when set and
+/// falling back to `ListeningSocket::bind_auto("wayland", 1..33)` otherwise.
+pub fn bind_wayland_socket() -> anyhow::Result<(smithay::reexports::wayland_server::ListeningSocket, String)> {
+    use anyhow::Context;
+    use smithay::reexports::wayland_server::ListeningSocket;
+
+    if let Ok(explicit) = std::env::var("WAYLAND_DISPLAY")
+        && !explicit.trim().is_empty()
+    {
+        match ListeningSocket::bind(explicit.trim()) {
+            Ok(listener) => {
+                let name = listener
+                    .socket_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(explicit.trim())
+                    .to_owned();
+                return Ok((listener, name));
+            }
+            Err(err) => {
+                warn!(
+                    wayland_display = %explicit,
+                    ?err,
+                    "failed to bind WAYLAND_DISPLAY socket, falling back to bind_auto"
+                );
+            }
+        }
+    }
+
+    let listener = ListeningSocket::bind_auto("wayland", 1..33)
+        .context("bind Wayland listening socket")?;
+    let name = listener
+        .socket_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("wayland-0")
+        .to_owned();
+    Ok((listener, name))
+}
+
 /// Core Smithay compositor state managing Wayland globals, input, outputs, and windows.
 pub struct CompositorState {
     pub display_handle: DisplayHandle,
@@ -300,6 +340,8 @@ pub struct CompositorState {
     pub xdg_toplevel_icon_manager: XdgToplevelIconManager,
     pub presentation_state: PresentationState,
     pub session_lock_manager_state: SessionLockManagerState,
+    pub session_lock_manager: SessionLockManager,
+    pub rule_engine: WindowRuleEngine,
     pub space: Space<Window>,
     pub outputs: Vec<Output>,
     pub windows: Vec<ManagedWindow>,
@@ -402,6 +444,8 @@ impl CompositorState {
             xdg_toplevel_icon_manager,
             presentation_state,
             session_lock_manager_state,
+            session_lock_manager: SessionLockManager::new(),
+            rule_engine: load_default_rule_engine(),
             space: Space::default(),
             outputs: Vec::new(),
             windows: Vec::new(),
@@ -434,6 +478,30 @@ impl CompositorState {
     /// Drains all queued `zwlr_screencopy_v1` requests for renderer fulfillment.
     pub fn take_screencopy_requests(&mut self) -> Vec<ScreencopyRequest> {
         std::mem::take(&mut self.pending_screencopy_requests)
+    }
+
+    /// Consumes pending `zwlr_screencopy_v1` requests and signals `frame.ready(...)`
+    /// with the current monotonic timestamp.
+    pub fn fulfill_screencopy_requests(&mut self, elapsed_ms: u32) -> usize {
+        let requests = self.take_screencopy_requests();
+        let count = requests.len();
+        let secs = u64::from(elapsed_ms / 1000);
+        let tv_sec_hi = (secs >> 32) as u32;
+        let tv_sec_lo = secs as u32;
+        let tv_nsec = (elapsed_ms % 1000) * 1_000_000;
+        for req in requests {
+            req.frame.flags(zwlr_screencopy_frame_v1::Flags::empty());
+            if req.with_damage {
+                req.frame.damage(
+                    req.region.loc.x.max(0) as u32,
+                    req.region.loc.y.max(0) as u32,
+                    req.region.size.w.max(0) as u32,
+                    req.region.size.h.max(0) as u32,
+                );
+            }
+            req.frame.ready(tv_sec_hi, tv_sec_lo, tv_nsec);
+        }
+        count
     }
 
     /// Queues a [`DesktopEvent`] for broadcast on `events.sock`.
@@ -594,18 +662,60 @@ impl CompositorState {
         self.next_window_id += 1;
 
         let (app_id, title) = read_toplevel_metadata(window.toplevel());
-        let location = self.next_window_origin();
-        let geometry = Rectangle::new(location, (800, 600).into());
+        let resolved_rule = self.rule_engine.evaluate(
+            (!app_id.is_empty()).then_some(app_id.as_str()),
+            (!title.is_empty()).then_some(title.as_str()),
+        );
 
-        self.space.map_element(window.clone(), location, true);
+        let workspace = resolved_rule.desktop.unwrap_or(self.active_workspace);
+        let size: (i32, i32) = resolved_rule
+            .size
+            .map(|(w, h)| (w.max(1) as i32, h.max(1) as i32))
+            .unwrap_or((800, 600));
+        let location = if resolved_rule.center {
+            let (out_w, out_h) = self
+                .outputs
+                .first()
+                .and_then(|o| o.current_mode().map(|m| (m.size.w, m.size.h)))
+                .unwrap_or((1920, 1080));
+            let scale = self.primary_scale_factor().max(0.5);
+            let logical_w = (f64::from(out_w) / scale).round() as i32;
+            let logical_h = (f64::from(out_h) / scale).round() as i32;
+            Point::from((((logical_w - size.0) / 2).max(0), ((logical_h - size.1) / 2).max(0)))
+        } else {
+            self.next_window_origin()
+        };
+        let geometry = Rectangle::new(location, size.into());
+
+        if let Some(toplevel) = window.toplevel()
+            && resolved_rule.size.is_some()
+        {
+            toplevel.with_pending_state(|state| {
+                state.size = Some(size.into());
+            });
+            toplevel.send_pending_configure();
+        }
+
+        if workspace == self.active_workspace {
+            self.space.map_element(window.clone(), location, true);
+        }
+
+        let target_geom = AnimGeometry::new(
+            geometry.loc.x as f32,
+            geometry.loc.y as f32,
+            geometry.size.w as f32,
+            geometry.size.h as f32,
+        );
+        self.window_animator
+            .start(id, WindowAnimKind::Open, target_geom, target_geom);
 
         self.windows.push(ManagedWindow {
             id,
             window: Some(window),
             app_id: app_id.clone(),
             title: title.clone(),
-            workspace: self.active_workspace,
-            floating: false,
+            workspace,
+            floating: resolved_rule.floating,
             geometry,
         });
 
@@ -618,7 +728,7 @@ impl CompositorState {
             window_id: id,
             app_id,
             title,
-            workspace: self.active_workspace,
+            workspace,
         });
 
         self.focus_window(id);
@@ -672,6 +782,7 @@ impl CompositorState {
         let target_workspace = self.windows[idx].workspace;
         if target_workspace != self.active_workspace {
             self.active_workspace = target_workspace;
+            self.sync_space_for_active_workspace();
         }
 
         // Deactivate previously focused Wayland toplevel if different.
@@ -764,6 +875,7 @@ impl CompositorState {
 
         self.active_workspace = workspace;
         self.scratchpad.set_active_desktop(workspace);
+        self.sync_space_for_active_workspace();
         self.push_event(DesktopEvent::DesktopSwitched {
             previous,
             current: workspace,
@@ -802,6 +914,7 @@ impl CompositorState {
             return false;
         };
         win.workspace = workspace;
+        self.sync_space_for_active_workspace();
 
         if self.focused_window_id == Some(window_id) && workspace != self.active_workspace {
             let next_focus = self
@@ -874,6 +987,21 @@ impl CompositorState {
         }
     }
 
+    fn sync_space_for_active_workspace(&mut self) {
+        let active_ws = self.active_workspace;
+        for managed in &self.windows {
+            if let Some(win) = &managed.window {
+                if managed.workspace == active_ws {
+                    if self.space.element_location(win).is_none() {
+                        self.space.map_element(win.clone(), managed.geometry.loc, false);
+                    }
+                } else {
+                    self.space.unmap_elem(win);
+                }
+            }
+        }
+    }
+
     fn next_window_origin(&self) -> Point<i32, Logical> {
         let count = self
             .windows
@@ -882,6 +1010,20 @@ impl CompositorState {
             .count() as i32;
         Point::from((32 + (count * 28) % 240, 32 + (count * 28) % 180))
     }
+}
+
+fn load_default_rule_engine() -> WindowRuleEngine {
+    for path in WindowRuleEngine::default_user_config_paths() {
+        if path.is_file() {
+            match WindowRuleEngine::from_file(&path) {
+                Ok(engine) => return engine,
+                Err(err) => {
+                    warn!(path = %path.display(), %err, "failed to load window rules, using defaults");
+                }
+            }
+        }
+    }
+    WindowRuleEngine::defaults()
 }
 
 fn read_toplevel_metadata(toplevel: Option<&ToplevelSurface>) -> (String, String) {
@@ -1489,12 +1631,23 @@ impl SessionLockHandler for CompositorState {
     }
 
     fn lock(&mut self, confirmation: SessionLocker) {
+        if let Err(err) = self.session_lock_manager.begin_lock(None) {
+            warn!(?err, "session lock requested while already locking/locked");
+        }
         confirmation.lock();
     }
 
-    fn unlock(&mut self) {}
+    fn unlock(&mut self) {
+        self.session_lock_manager.force_unlock();
+    }
 
-    fn new_surface(&mut self, _surface: ExtLockSurface, _output: WlOutput) {}
+    fn new_surface(&mut self, _surface: ExtLockSurface, _output: WlOutput) {
+        if self.session_lock_manager.state() == crate::session_lock::LockState::Locking
+            && let Err(err) = self.session_lock_manager.commit_lock_surface()
+        {
+            warn!(?err, "failed to commit session lock surface");
+        }
+    }
 }
 
 #[cfg(test)]

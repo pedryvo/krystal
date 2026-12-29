@@ -8,13 +8,22 @@ use std::{
         net::{UnixListener, UnixStream},
     },
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use anyhow::{Context, Result};
-use kde35_protocol::ipc::{IpcError, IpcNotification, IpcRequest, IpcResponse, error_codes};
+use kde35_protocol::{
+    TileDirection,
+    ipc::{IpcError, IpcNotification, IpcRequest, IpcResponse, error_codes},
+};
 use serde::Deserialize;
 use serde_json::json;
-use smithay::{output::Mode as OutputMode, utils::Transform as SmithayTransform};
+use smithay::{
+    output::Mode as OutputMode,
+    reexports::wayland_protocols::xdg::shell::server::xdg_toplevel,
+    utils::{Rectangle, Transform as SmithayTransform},
+};
+use theme_engine::{ThemeLoader, ThemeManifest};
 use tracing::{debug, info, warn};
 
 use crate::{
@@ -125,11 +134,23 @@ impl Drop for IpcServer {
 
 fn handle_connection(stream: UnixStream, state: &mut CompositorState) -> Result<()> {
     stream.set_nonblocking(false)?;
+    stream.set_read_timeout(Some(Duration::from_millis(50)))?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
     let mut line = String::new();
 
-    while reader.read_line(&mut line)? > 0 {
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(err)
+                if err.kind() == ErrorKind::WouldBlock || err.kind() == ErrorKind::TimedOut =>
+            {
+                break;
+            }
+            Err(err) => return Err(err.into()),
+        }
         let trimmed = line.trim();
         if !trimmed.is_empty() {
             if let Ok(req) = serde_json::from_str::<IpcRequest>(trimmed) {
@@ -158,7 +179,6 @@ fn handle_connection(stream: UnixStream, state: &mut CompositorState) -> Result<
                 writer.flush()?;
             }
         }
-        line.clear();
     }
 
     Ok(())
@@ -172,6 +192,12 @@ struct WindowListParams {
 #[derive(Debug, Deserialize)]
 struct WindowIdParams {
     window_id: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct WindowTileParams {
+    window_id: u64,
+    direction: TileDirection,
 }
 
 #[derive(Debug, Deserialize)]
@@ -242,6 +268,50 @@ struct ThemeReloadedParams {
     theme_name: Option<String>,
     #[serde(default)]
     revision: Option<u64>,
+    #[serde(default)]
+    manifest_path: Option<PathBuf>,
+}
+
+fn load_theme_manifest_for_reload(
+    theme_id: &str,
+    manifest_path: Option<&Path>,
+) -> Option<ThemeManifest> {
+    if let Some(path) = manifest_path
+        && path.is_file()
+        && let Ok(manifest) = ThemeLoader::load_from_file(path)
+    {
+        return Some(manifest);
+    }
+
+    let mut candidates = Vec::new();
+    let filename = format!("{theme_id}.toml");
+    if let Ok(xdg_config) = std::env::var("XDG_CONFIG_HOME") {
+        candidates.push(PathBuf::from(xdg_config).join("kde35/themes").join(&filename));
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        let home = PathBuf::from(home);
+        candidates.push(home.join(".config/kde35/themes").join(&filename));
+        candidates.push(home.join(".local/share/kde35/themes").join(&filename));
+    }
+    if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME") {
+        candidates.push(PathBuf::from(xdg_data).join("kde35/themes").join(&filename));
+    }
+    candidates.push(PathBuf::from("/usr/share/kde35/themes").join(&filename));
+    candidates.push(PathBuf::from("assets/themes").join(&filename));
+    candidates.push(PathBuf::from("themes").join(&filename));
+
+    for path in candidates {
+        if path.is_file() {
+            match ThemeLoader::load_from_file(&path) {
+                Ok(manifest) => return Some(manifest),
+                Err(err) => {
+                    warn!(path = %path.display(), %err, "failed to load ThemeManifest on reload");
+                }
+            }
+        }
+    }
+
+    None
 }
 
 fn handle_notification(state: &mut CompositorState, notif: &IpcNotification) {
@@ -253,10 +323,38 @@ fn handle_notification(state: &mut CompositorState, notif: &IpcNotification) {
             .revision
             .unwrap_or_else(|| state.theme_revision.saturating_add(1));
         state.theme_revision = revision;
-        let theme_id = params
+        let requested_id = params
             .theme_id
+            .clone()
             .unwrap_or_else(|| state.theme.id.clone());
-        let theme_name = params.theme_name.unwrap_or_else(|| theme_id.clone());
+
+        if let Some(manifest) =
+            load_theme_manifest_for_reload(&requested_id, params.manifest_path.as_deref())
+        {
+            info!(
+                theme_id = %manifest.id,
+                theme_name = %manifest.name,
+                revision,
+                "reloaded ThemeManifest in compositor state"
+            );
+            state.theme = manifest;
+        } else if requested_id != state.theme.id {
+            state.theme.id = requested_id.clone();
+            if let Some(name) = &params.theme_name {
+                state.theme.name = name.clone();
+            }
+        }
+
+        let theme_id = params.theme_id.unwrap_or_else(|| state.theme.id.clone());
+        let theme_name = params
+            .theme_name
+            .unwrap_or_else(|| {
+                if state.theme.id == theme_id {
+                    state.theme.name.clone()
+                } else {
+                    theme_id.clone()
+                }
+            });
         state.push_event(DesktopEvent::ThemeReloaded {
             theme_id,
             theme_name,
@@ -330,6 +428,82 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
             IpcResponse::ok(
                 req.id.clone(),
                 json!({ "closed": closed, "window_id": params.window_id }),
+            )
+        }
+        "compositor.window.tile" => {
+            let params: WindowTileParams = match serde_json::from_value(req.params.clone()) {
+                Ok(p) => p,
+                Err(err) => {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(error_codes::INVALID_PARAMS, err.to_string()),
+                    );
+                }
+            };
+            let Some((output_w, output_h)) = state
+                .outputs
+                .first()
+                .and_then(|o| o.current_mode().map(|m| (m.size.w, m.size.h)))
+                .or(Some((1920, 1080)))
+            else {
+                unreachable!()
+            };
+            let scale = state.primary_scale_factor().max(0.5);
+            let logical_w = ((f64::from(output_w) / scale).round() as i32).max(2);
+            let logical_h = ((f64::from(output_h) / scale).round() as i32).max(2);
+
+            let rect = match params.direction {
+                TileDirection::Left => {
+                    Rectangle::new((0, 0).into(), (logical_w / 2, logical_h).into())
+                }
+                TileDirection::Right => Rectangle::new(
+                    (logical_w / 2, 0).into(),
+                    (logical_w - logical_w / 2, logical_h).into(),
+                ),
+                TileDirection::Up => {
+                    Rectangle::new((0, 0).into(), (logical_w, logical_h / 2).into())
+                }
+                TileDirection::Down => Rectangle::new(
+                    (0, logical_h / 2).into(),
+                    (logical_w, logical_h - logical_h / 2).into(),
+                ),
+                TileDirection::Grid | TileDirection::MasterStack => {
+                    Rectangle::new((0, 0).into(), (logical_w / 2, logical_h).into())
+                }
+            };
+
+            let tiled_info = if let Some(win) = state
+                .windows
+                .iter_mut()
+                .find(|w| w.id == params.window_id)
+            {
+                win.floating = false;
+                win.geometry = rect;
+                let wl_win = win.window.clone();
+                let info = win.to_window_info(state.focused_window_id == Some(win.id), scale);
+                if let Some(wl_win) = wl_win {
+                    state.space.map_element(wl_win.clone(), rect.loc, false);
+                    if let Some(toplevel) = wl_win.toplevel() {
+                        toplevel.with_pending_state(|s| {
+                            s.size = Some(rect.size);
+                            s.states.set(xdg_toplevel::State::TiledLeft);
+                        });
+                        toplevel.send_pending_configure();
+                    }
+                }
+                Some(info)
+            } else {
+                None
+            };
+
+            IpcResponse::ok(
+                req.id.clone(),
+                json!({
+                    "tiled": tiled_info.is_some(),
+                    "window_id": params.window_id,
+                    "direction": params.direction,
+                    "window": tiled_info,
+                }),
             )
         }
         "compositor.workspace.switch" => {
@@ -790,6 +964,83 @@ mod tests {
                 revision: 5,
             }
         );
+
+        drop(server);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ipc_window_tile_and_theme_reloaded_manifest() {
+        let display: Display<CompositorState> = Display::new().unwrap();
+        let mut state = CompositorState::new(&display.handle());
+        state.add_output(
+            "TEST-1",
+            OutputMode {
+                size: (1920, 1080).into(),
+                refresh: 60_000,
+            },
+            1.0,
+            (0, 0).into(),
+        );
+        let id = state.register_headless_window(
+            "org.kde35.Term",
+            "Terminal",
+            Rectangle::new((10, 10).into(), (800, 600).into()),
+        );
+
+        let tile_req = IpcRequest::new(
+            10,
+            "compositor.window.tile",
+            json!({ "window_id": id, "direction": "right" }),
+        );
+        let tile_resp = handle_request(&mut state, &tile_req);
+        let tile_res = tile_resp.result.expect("window.tile result");
+        assert_eq!(tile_res["tiled"], true);
+        assert_eq!(tile_res["window"]["x"], 960);
+        assert_eq!(tile_res["window"]["width"], 960);
+        assert_eq!(tile_res["window"]["height"], 1080);
+
+        let dir = std::env::temp_dir().join(format!("kde35-ipc-theme-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let manifest_path = dir.join("custom-test.toml");
+        let mut manifest = ThemeManifest::plastik_2026();
+        manifest.id = "custom-test".to_string();
+        manifest.name = "Custom Test".to_string();
+        fs::write(&manifest_path, manifest.to_toml_string().unwrap()).unwrap();
+
+        let notif = IpcNotification::new(
+            "theme.reloaded",
+            Some(json!({
+                "theme_id": "custom-test",
+                "manifest_path": manifest_path,
+                "revision": 42
+            })),
+        );
+        handle_notification(&mut state, &notif);
+        assert_eq!(state.theme.id, "custom-test");
+        assert_eq!(state.theme.name, "Custom Test");
+        assert_eq!(state.theme_revision, 42);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ipc_handle_connection_times_out_on_idle_client() {
+        let dir = std::env::temp_dir().join(format!("kde35-ipc-timeout-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let ipc_sock = dir.join("compositor.sock");
+
+        let display: Display<CompositorState> = Display::new().unwrap();
+        let mut state = CompositorState::new(&display.handle());
+        let mut server = IpcServer::bind(ipc_sock.clone()).expect("bind IpcServer");
+
+        // Connect and stay open without sending anything; poll must return quickly.
+        let _idle_client = UnixStream::connect(&ipc_sock).expect("connect idle client");
+        let start = std::time::Instant::now();
+        server.poll(&mut state);
+        assert!(start.elapsed() < Duration::from_secs(1));
 
         drop(server);
         let _ = fs::remove_dir_all(&dir);

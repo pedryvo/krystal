@@ -54,7 +54,14 @@ impl PluginSandboxPolicy {
         let mut scrubbed = BTreeMap::new();
         for (k, v) in vars {
             let key = k.into();
-            if SAFE_ENV_ALLOWLIST.contains(&key.as_str()) {
+            let allow_session_ipc = self.ipc
+                && matches!(
+                    key.as_str(),
+                    "XDG_RUNTIME_DIR" | "DBUS_SESSION_BUS_ADDRESS" | "WAYLAND_DISPLAY"
+                );
+            let allow_home = !matches!(self.filesystem, FilesystemPermission::Enabled(false))
+                && key == "HOME";
+            if SAFE_ENV_ALLOWLIST.contains(&key.as_str()) || allow_session_ipc || allow_home {
                 let val = v.into();
                 if !val.is_empty() {
                     scrubbed.insert(key, val);
@@ -107,6 +114,12 @@ impl PluginSandboxPolicy {
         }
         if !self.ipc {
             argv.push("--unshare-ipc".to_string());
+        }
+
+        for sys_dir in ["/usr", "/lib", "/bin", "/etc"] {
+            argv.push("--ro-bind".to_string());
+            argv.push(sys_dir.to_string());
+            argv.push(sys_dir.to_string());
         }
 
         let root_str = plugin_root.to_string_lossy().into_owned();

@@ -160,7 +160,11 @@ pub fn help_text() -> String {
          \x20 update [--dry-run]               Orchestrate system, plugin, and theme updates\n\
          \x20 snapshot [--dir <path>] [--list] Create or list config & theme snapshots\n\
          \x20 rollback [id] [--dir <path>]     Restore a snapshot (defaults to latest)\n\
-         \x20 doctor                           Run system health diagnostics (DRM, IPC, PipeWire, fonts)\n",
+         \x20 doctor                           Run system health diagnostics (DRM, IPC, PipeWire, fonts)\n\
+         \x20 init                             Initialize default config, theme, and keybindings\n\
+         \x20 webapp create <name> <url>       Create a standalone desktop web app (.desktop)\n\
+         \x20 shot <area|window|full>          Capture a screenshot and copy it to the clipboard\n\
+         \x20 record <start|stop|gif>          Record screen video or GIF\n",
         version = env!("CARGO_PKG_VERSION")
     )
 }

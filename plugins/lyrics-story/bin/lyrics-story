@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lyrics-story: Amarok Context panel plugin returning lyrics and trivia WidgetNode trees."""
+"""lyrics-story: Kadenza Context panel plugin returning lyrics and trivia WidgetNode trees."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def build_widget_node(track: dict[str, Any] | None) -> dict[str, Any]:
                 },
                 {
                     "type": "label",
-                    "text": "Play a track in Amarok to load lyrics and background trivia.",
+                    "text": "Play a track in Kadenza to load lyrics and background trivia.",
                     "muted": True,
                     "monospace": False,
                 },

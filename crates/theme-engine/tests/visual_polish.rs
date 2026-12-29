@@ -454,7 +454,7 @@ fn external_sync_generator_produces_consistent_palettes_for_all_presets() {
             .unwrap_or_else(|e| panic!("sync_all failed for {}: {e}", manifest.id));
 
         assert_eq!(report.theme_id, manifest.id);
-        assert_eq!(report.files.len(), 10, "expected 10 synced config files");
+        assert_eq!(report.files.len(), 12, "expected 12 synced config files");
 
         for file in &report.files {
             assert!(file.exists(), "missing synced file {}", file.display());

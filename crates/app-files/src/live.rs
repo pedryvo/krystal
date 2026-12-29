@@ -630,10 +630,10 @@ impl LiveFileManager {
         }
 
         match req.method.as_str() {
-            "app_files.dir.list" => self.ipc_dir_list(req),
-            "app_files.path.open" => self.ipc_path_open(req),
-            "app_files.batch.propose" => self.ipc_batch_propose(req),
-            "app_files.batch.apply" => self.ipc_batch_apply(req).await,
+            "app_files.dir.list" | "files.dir.list" => self.ipc_dir_list(req),
+            "app_files.path.open" | "files.path.open" => self.ipc_path_open(req),
+            "app_files.batch.propose" | "files.batch.propose" => self.ipc_batch_propose(req),
+            "app_files.batch.apply" | "files.batch.apply" => self.ipc_batch_apply(req).await,
             other => IpcResponse::err(
                 Some(req.id.clone()),
                 IpcError::new(-32601, format!("method not found: {other}")),

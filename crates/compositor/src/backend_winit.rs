@@ -28,7 +28,7 @@ use smithay::{
     },
     output::{Mode as OutputMode, Scale},
     reexports::{
-        wayland_server::{Display, ListeningSocket},
+        wayland_server::Display,
         winit::platform::pump_events::PumpStatus,
     },
     utils::{Physical, Point, Rectangle, SERIAL_COUNTER, Scale as UtilsScale, Size, Transform},
@@ -119,6 +119,7 @@ pub struct LiveCompositorRuntime {
     active_modifiers: KeyModifiers,
     pending_global_shortcuts: Vec<GlobalShortcut>,
     minimized_windows: Vec<u64>,
+    applied_theme_revision: u64,
     switcher_buffer: Option<MemoryRenderBuffer>,
     lock_buffer: Option<MemoryRenderBuffer>,
 }
@@ -161,6 +162,7 @@ impl LiveCompositorRuntime {
             active_modifiers: KeyModifiers::default(),
             pending_global_shortcuts: Vec::new(),
             minimized_windows: Vec::new(),
+            applied_theme_revision: 1,
             switcher_buffer: None,
             lock_buffer: None,
         })
@@ -296,6 +298,150 @@ impl LiveCompositorRuntime {
         self.switcher_buffer = None;
         self.lock_buffer = None;
         Ok(())
+    }
+
+    /// Reloads [`ThemeManifest`] into this runtime whenever [`CompositorState::theme_revision`]
+    /// advances (e.g. from an IPC `theme.reloaded` notification).
+    pub fn sync_theme_from_state(&mut self, state: &CompositorState) {
+        if self.applied_theme_revision != state.theme_revision {
+            match self.set_theme(state.theme.clone()) {
+                Ok(()) => {
+                    self.applied_theme_revision = state.theme_revision;
+                    info!(
+                        theme_id = %state.theme.id,
+                        revision = state.theme_revision,
+                        "synced reloaded ThemeManifest to LiveCompositorRuntime"
+                    );
+                }
+                Err(err) => {
+                    warn!(?err, "failed to sync reloaded ThemeManifest to runtime");
+                }
+            }
+        }
+    }
+
+    /// Synchronizes [`SessionLockManager`] state from the Wayland `ext-session-lock-v1` handler.
+    pub fn sync_lock_from_state(&mut self, state: &CompositorState) {
+        use crate::session_lock::LockState;
+
+        match (state.session_lock_manager.state(), self.lock_manager.state()) {
+            (LockState::Locking, LockState::Unlocked) => {
+                let _ = self.lock_manager.begin_lock(None);
+            }
+            (LockState::Locked, LockState::Unlocked) => {
+                let _ = self.lock_manager.begin_lock(None);
+                let _ = self.lock_manager.commit_lock_surface();
+            }
+            (LockState::Locked, LockState::Locking) => {
+                let _ = self.lock_manager.commit_lock_surface();
+            }
+            (LockState::Unlocked, LockState::Locking | LockState::Locked) => {
+                self.lock_manager.force_unlock();
+            }
+            _ => {}
+        }
+    }
+
+    /// Executes a [`GlobalShortcut`] triggered by the keyboard router.
+    pub fn execute_global_shortcut(&mut self, _state: &mut CompositorState, shortcut: GlobalShortcut) {
+        match shortcut {
+            GlobalShortcut::KRunner => {
+                spawn_detached("kde35-krunner");
+            }
+            GlobalShortcut::PowerUserMenu => {
+                spawn_detached("kde35-powermenu");
+            }
+            GlobalShortcut::DictationToggle => {
+                spawn_detached("kde35-dictation --toggle");
+            }
+        }
+    }
+
+    /// Executes a [`KeybindAction`] dispatched by the keyboard router.
+    pub fn execute_keybind_action(
+        &mut self,
+        state: &mut CompositorState,
+        action: &KeybindAction,
+    ) {
+        match action {
+            KeybindAction::Exec(cmd) => {
+                spawn_detached(cmd);
+            }
+            KeybindAction::CloseWindow => {
+                if let Some(id) = state.focused_window_id {
+                    state.close_window(id);
+                    let _ = self.input_router.tiling_mut().remove_window(id);
+                    self.minimized_windows.retain(|w| *w != id);
+                }
+            }
+            KeybindAction::MaximizeWindow => {
+                if let Some(id) = state.focused_window_id {
+                    let area = self.input_router.tiling().usable_workarea();
+                    self.apply_logical_frame_to_state(state, id, area);
+                }
+            }
+            KeybindAction::ToggleWorkspaceTiling => {
+                let outcome = self.input_router.tiling_mut().toggle_workspace_tiling();
+                self.apply_tiling_outcome(state, &outcome);
+            }
+            KeybindAction::ToggleWindowFloating => {
+                let outcome = self.input_router.tiling_mut().toggle_focused_floating();
+                self.apply_tiling_outcome(state, &outcome);
+            }
+            KeybindAction::FocusDir(dir) => {
+                let outcome = self.input_router.tiling_mut().focus_in_direction(*dir);
+                self.apply_tiling_outcome(state, &outcome);
+            }
+            KeybindAction::MoveOrSnapDir(dir) => {
+                let outcome = self.input_router.tiling_mut().move_or_snap_focused(*dir);
+                self.apply_tiling_outcome(state, &outcome);
+            }
+            KeybindAction::SwitcherNext => {
+                let _ = self.handle_alt_tab(state, false, Instant::now());
+            }
+            KeybindAction::SwitcherPrev => {
+                let _ = self.handle_alt_tab(state, true, Instant::now());
+            }
+            KeybindAction::SwitchDesktop(ws) => {
+                self.switch_virtual_desktop(state, *ws);
+            }
+            KeybindAction::MoveToDesktop(ws) => {
+                if let Some(id) = state.focused_window_id {
+                    state.move_window_to_workspace(id, *ws);
+                }
+            }
+            KeybindAction::ToggleScratchpad => {
+                let _ = state.scratchpad.toggle_scratchpad();
+            }
+            KeybindAction::MoveToScratchpad => {
+                if let Some(id) = state.focused_window_id {
+                    state.scratchpad.move_window_to_scratchpad(id);
+                }
+            }
+            KeybindAction::KRunner => {
+                self.execute_global_shortcut(state, GlobalShortcut::KRunner);
+            }
+            KeybindAction::PowerUserMenu => {
+                self.execute_global_shortcut(state, GlobalShortcut::PowerUserMenu);
+            }
+            KeybindAction::DictationToggle => {
+                spawn_detached("kde35-dictation --toggle");
+            }
+            KeybindAction::LockSession => {
+                let _ = self.lock_manager.begin_lock(None);
+                let _ = self.lock_manager.commit_lock_surface();
+                let _ = state.session_lock_manager.begin_lock(None);
+                let _ = state.session_lock_manager.commit_lock_surface();
+            }
+            KeybindAction::AudioVolumeUp => spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"),
+            KeybindAction::AudioVolumeDown => spawn_detached("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),
+            KeybindAction::AudioMute => spawn_detached("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+            KeybindAction::MediaPlayPause => spawn_detached("playerctl play-pause"),
+            KeybindAction::MediaNext => spawn_detached("playerctl next"),
+            KeybindAction::MediaPrev => spawn_detached("playerctl previous"),
+            KeybindAction::BrightnessUp => spawn_detached("brightnessctl set +5%"),
+            KeybindAction::BrightnessDown => spawn_detached("brightnessctl set 5%-"),
+        }
     }
 
     /// Records input activity and ticks idle timers, returning any emitted [`IdleEvent`]s.
@@ -960,13 +1106,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         start_time,
     )?;
 
-    let listener = ListeningSocket::bind_auto("wayland", 1..33)
-        .context("bind Wayland listening socket")?;
-    let socket_name = listener
-        .socket_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("wayland-0")
-        .to_owned();
+    let (listener, socket_name) = crate::state::bind_wayland_socket()?;
     info!(wayland_display = %socket_name, "Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
@@ -975,11 +1115,14 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     let [r, g, b, a] = parse_hex_color(&state.theme.colors.surface);
     let clear_color = Color32F::new(r, g, b, a);
     let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
+    let mut last_frame_time = Instant::now();
 
     while state.running {
         let mut current_size = backend.window_size();
         let mut current_scale = backend.scale_factor();
         let now = Instant::now();
+        let dt_secs = now.saturating_duration_since(last_frame_time).as_secs_f32().clamp(0.0, 0.1);
+        last_frame_time = now;
 
         let status = winit_evt_loop.dispatch_new_events(|event| match event {
             WinitEvent::Resized { size, scale_factor } => {
@@ -1036,7 +1179,15 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         }
 
         ipc_server.poll(&mut state);
+        runtime.sync_theme_from_state(&state);
+        runtime.sync_lock_from_state(&state);
         display.dispatch_clients(&mut state)?;
+
+        let _ = runtime.tick_wobbly(dt_secs);
+        if state.window_animator.active_count() > 0 {
+            let _ = state.window_animator.advance(dt_secs * 1000.0);
+        }
+        let _ = runtime.tick_desktop_transition(dt_secs * 1000.0);
 
         backend
             .bind()
@@ -1051,11 +1202,12 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
                 }
             };
 
+        let render_scale = runtime.fractional_scale().as_f32();
         let render_result = if runtime.lock_manager.should_suppress_normal_rendering() {
             render_output::<GlesRenderer, LiveRenderElements<GlesRenderer>, _, _>(
                 &output,
                 backend.renderer(),
-                1.0,
+                render_scale,
                 0,
                 std::iter::empty::<&Space<Window>>(),
                 &custom_elements,
@@ -1066,7 +1218,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
             render_output::<GlesRenderer, LiveRenderElements<GlesRenderer>, _, _>(
                 &output,
                 backend.renderer(),
-                1.0,
+                render_scale,
                 0,
                 [&state.space],
                 &custom_elements,
@@ -1084,6 +1236,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         };
 
         let elapsed_ms = start_time.elapsed().as_millis() as u32;
+        state.fulfill_screencopy_requests(elapsed_ms);
         state.send_frames(elapsed_ms);
         state.space.refresh();
 
@@ -1153,6 +1306,14 @@ fn handle_input_event(
                             typed_char,
                             now,
                         ) {
+                            LiveKeyOutcome::GlobalShortcut(shortcut) => {
+                                runtime.execute_global_shortcut(comp_state, shortcut);
+                                FilterResult::Intercept(())
+                            }
+                            LiveKeyOutcome::KeybindAction(action) => {
+                                runtime.execute_keybind_action(comp_state, &action);
+                                FilterResult::Intercept(())
+                            }
                             LiveKeyOutcome::ForwardToClient => FilterResult::Forward,
                             _ => FilterResult::Intercept(()),
                         }
@@ -1262,7 +1423,18 @@ fn handle_input_event(
     }
 }
 
-fn keysym_to_input_key(sym: Keysym) -> InputKey {
+fn spawn_detached(command: &str) {
+    debug!(%command, "spawning detached keybind command");
+    if let Err(err) = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .spawn()
+    {
+        warn!(%command, ?err, "failed to spawn keybind command");
+    }
+}
+
+pub(crate) fn keysym_to_input_key(sym: Keysym) -> InputKey {
     match sym {
         Keysym::Left => InputKey::Left,
         Keysym::Right => InputKey::Right,

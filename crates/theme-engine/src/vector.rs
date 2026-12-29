@@ -1,11 +1,12 @@
 use std::collections::HashMap;
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use resvg::tiny_skia::{
-    self, Color, FillRule, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, Point, Rect,
-    SpreadMode, Stroke, Transform,
+    self, Color, FillRule, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, Point,
+    PremultipliedColorU8, Rect, SpreadMode, Stroke, Transform,
 };
 use resvg::usvg;
 
@@ -14,6 +15,7 @@ use crate::manifest::{ThemeManifest, WindowButtonLayout};
 use crate::renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
+use crate::text::{RasterizedText, TextEngine};
 
 /// Parses a `#RGB`, `#RRGGBB`, or `#RRGGBBAA` hex color string into a `tiny_skia::Color`.
 pub fn parse_hex_color(hex: &str) -> Result<Color, ThemeError> {
@@ -200,6 +202,9 @@ impl IconCache {
         })?;
 
         let reference_dir = root.join("reference");
+        if let Some(crystal_obj) = parsed.get("crystal_svg").and_then(|v| v.as_object()) {
+            cache.index_icon_group(crystal_obj, &reference_dir);
+        }
         if let Some(icons_obj) = parsed.get("icons").and_then(|v| v.as_object()) {
             cache.index_icon_group(icons_obj, &reference_dir);
         }
@@ -833,26 +838,39 @@ pub fn draw_window_buttons(
 }
 
 /// Concrete `tiny-skia` + `resvg` vector implementation of `ThemeRenderer`.
-#[derive(Debug)]
 pub struct VectorThemeRenderer {
     manifest: ThemeManifest,
     icon_cache: Mutex<IconCache>,
+    text_engine: Mutex<TextEngine>,
+}
+
+impl fmt::Debug for VectorThemeRenderer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VectorThemeRenderer")
+            .field("manifest", &self.manifest)
+            .field("icon_cache", &self.icon_cache)
+            .finish_non_exhaustive()
+    }
 }
 
 impl VectorThemeRenderer {
     /// Creates a new `VectorThemeRenderer` for `manifest` with an empty `IconCache`.
     pub fn new(manifest: ThemeManifest) -> Self {
+        let text_engine = Mutex::new(TextEngine::from_manifest(&manifest));
         Self {
             manifest,
             icon_cache: Mutex::new(IconCache::new()),
+            text_engine,
         }
     }
 
     /// Creates a `VectorThemeRenderer` with a pre-populated `IconCache`.
     pub fn with_icon_cache(manifest: ThemeManifest, icon_cache: IconCache) -> Self {
+        let text_engine = Mutex::new(TextEngine::from_manifest(&manifest));
         Self {
             manifest,
             icon_cache: Mutex::new(icon_cache),
+            text_engine,
         }
     }
 
@@ -922,7 +940,7 @@ impl VectorThemeRenderer {
                 draw_window_buttons(&mut pixmap, local_rect, &self.manifest, ctx, active)?;
             }
             SemanticSurface::WindowFrame { active } => {
-                if preset == "aero" || preset == "glass" {
+                if preset.contains("aero") || preset.contains("glass") {
                     draw_aero_glass_highlight(&mut pixmap, local_rect, &self.manifest, ctx)?;
                 } else {
                     draw_plastik_bevel(&mut pixmap, local_rect, &self.manifest, ctx, false)?;
@@ -950,7 +968,7 @@ impl VectorThemeRenderer {
                 }
             }
             SemanticSurface::Panel | SemanticSurface::Menu | SemanticSurface::Tooltip => {
-                if preset == "aero" || preset == "glass" {
+                if preset.contains("aero") || preset.contains("glass") {
                     draw_aero_glass_highlight(&mut pixmap, local_rect, &self.manifest, ctx)?;
                 } else {
                     draw_plastik_bevel(&mut pixmap, local_rect, &self.manifest, ctx, false)?;
@@ -990,15 +1008,35 @@ impl VectorThemeRenderer {
 
         match widget {
             SemanticWidget::Button {
+                label,
                 pressed,
                 hovered,
                 focused,
-                ..
             } => {
-                if preset == "aqua" {
+                let is_aqua = preset.contains("aqua");
+                if is_aqua {
                     draw_aqua_pill(&mut pixmap, local_rect, &self.manifest, ctx, hovered, pressed)?;
                 } else {
                     draw_plastik_bevel(&mut pixmap, local_rect, &self.manifest, ctx, pressed)?;
+                }
+                if !label.is_empty() {
+                    let text_hex = if is_aqua {
+                        &self.manifest.colors.text_on_accent
+                    } else {
+                        &self.manifest.colors.text
+                    };
+                    let rgba = color_to_rgba_u8(parse_hex_color(text_hex)?);
+                    if let Ok(mut engine) = self.text_engine.lock() {
+                        let raster = engine.rasterize_text(
+                            &label,
+                            ctx.scale_factor,
+                            self.manifest.text.hinting_mode,
+                            rgba,
+                        );
+                        let dst_x = ((bounds.width as i32 - raster.width as i32) / 2).max(0);
+                        let dst_y = ((bounds.height as i32 - raster.height as i32) / 2).max(0);
+                        composite_rasterized_text(&mut pixmap, &raster, dst_x, dst_y);
+                    }
                 }
                 if focused {
                     let accent = parse_hex_color(&self.manifest.colors.accent)?;
@@ -1034,12 +1072,12 @@ impl VectorThemeRenderer {
                     draw_aqua_pill(&mut pixmap, fill_rect, &self.manifest, ctx, false, false)?;
                 }
             }
-            SemanticWidget::Label { muted, .. } => {
-                let text = parse_hex_color(&self.manifest.colors.text)?;
+            SemanticWidget::Label { text, muted } => {
+                let text_col = parse_hex_color(&self.manifest.colors.text)?;
                 let tint = if muted {
-                    with_alpha(text, 0.06)
+                    with_alpha(text_col, 0.06)
                 } else {
-                    with_alpha(text, 0.12)
+                    with_alpha(text_col, 0.12)
                 };
                 if let Some(path) = build_rounded_rect_path(
                     0.0,
@@ -1052,6 +1090,26 @@ impl VectorThemeRenderer {
                     paint.set_color(tint);
                     paint.anti_alias = true;
                     pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+                }
+                if !text.is_empty() {
+                    let ink_hex = if muted {
+                        &self.manifest.colors.text_muted
+                    } else {
+                        &self.manifest.colors.text
+                    };
+                    let rgba = color_to_rgba_u8(parse_hex_color(ink_hex)?);
+                    if let Ok(mut engine) = self.text_engine.lock() {
+                        let raster = engine.rasterize_text(
+                            &text,
+                            ctx.scale_factor,
+                            self.manifest.text.hinting_mode,
+                            rgba,
+                        );
+                        let pad = metrics.padding.round() as i32;
+                        let dst_x = pad.min((bounds.width as i32 - raster.width as i32).max(0));
+                        let dst_y = ((bounds.height as i32 - raster.height as i32) / 2).max(0);
+                        composite_rasterized_text(&mut pixmap, &raster, dst_x, dst_y);
+                    }
                 }
             }
             SemanticWidget::Separator => {
@@ -1098,6 +1156,70 @@ impl ThemeRenderer for VectorThemeRenderer {
         bounds: RenderRect,
     ) -> Result<(), ThemeError> {
         self.render_widget_to_pixmap(ctx, widget, bounds).map(|_| ())
+    }
+}
+
+fn color_to_rgba_u8(color: Color) -> [u8; 4] {
+    [
+        (color.red() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color.green() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color.blue() * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color.alpha() * 255.0).round().clamp(0.0, 255.0) as u8,
+    ]
+}
+
+fn composite_rasterized_text(
+    pixmap: &mut Pixmap,
+    raster: &RasterizedText,
+    dst_x: i32,
+    dst_y: i32,
+) {
+    if raster.width == 0 || raster.height == 0 {
+        return;
+    }
+    let pw = pixmap.width() as i32;
+    let ph = pixmap.height() as i32;
+    let pixels = pixmap.pixels_mut();
+    for sy in 0..raster.height as i32 {
+        let py = dst_y + sy;
+        if py < 0 || py >= ph {
+            continue;
+        }
+        for sx in 0..raster.width as i32 {
+            let px = dst_x + sx;
+            if px < 0 || px >= pw {
+                continue;
+            }
+            let src_idx = ((sy as u32 * raster.width + sx as u32) * 4) as usize;
+            let a = raster.pixels[src_idx + 3];
+            if a == 0 {
+                continue;
+            }
+            let alpha = a as f32 / 255.0;
+            let r = (raster.pixels[src_idx] as f32 * alpha).round() as u8;
+            let g = (raster.pixels[src_idx + 1] as f32 * alpha).round() as u8;
+            let b = (raster.pixels[src_idx + 2] as f32 * alpha).round() as u8;
+            if let Some(src_pm) = PremultipliedColorU8::from_rgba(r, g, b, a) {
+                let dst_idx = (py * pw + px) as usize;
+                let dst_pm = pixels[dst_idx];
+                let inv_a = 1.0 - alpha;
+                let out_r = (src_pm.red() as f32 + dst_pm.red() as f32 * inv_a)
+                    .round()
+                    .min(255.0) as u8;
+                let out_g = (src_pm.green() as f32 + dst_pm.green() as f32 * inv_a)
+                    .round()
+                    .min(255.0) as u8;
+                let out_b = (src_pm.blue() as f32 + dst_pm.blue() as f32 * inv_a)
+                    .round()
+                    .min(255.0) as u8;
+                let out_a = (src_pm.alpha() as f32 + dst_pm.alpha() as f32 * inv_a)
+                    .round()
+                    .min(255.0) as u8;
+                if let Some(out_pm) = PremultipliedColorU8::from_rgba(out_r, out_g, out_b, out_a) {
+                    pixels[dst_idx] = out_pm;
+                }
+            }
+        }
     }
 }
 

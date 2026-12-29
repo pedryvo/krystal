@@ -520,23 +520,23 @@ impl Default for ControlCenterConfig {
             voice_language: VoiceLanguage::Auto,
             plugins: vec![
                 PluginToggle {
-                    id: "kicker-ai-search".to_string(),
-                    name: "Kicker AI Search".to_string(),
+                    id: "org.kde35.calc-convert".to_string(),
+                    name: "Calc & Unit Convert".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "amarok-lyrics".to_string(),
-                    name: "Kadenza Lyrics Fetcher".to_string(),
+                    id: "org.kde35.lyrics-story".to_string(),
+                    name: "Kadenza Lyrics Story".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "files-batch-rename".to_string(),
-                    name: "Krate AI Batch Rename".to_string(),
+                    id: "org.kde35.ai-summarize-rename".to_string(),
+                    name: "Krate AI Summarize & Rename".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "clipboard-history".to_string(),
-                    name: "Klipper History".to_string(),
+                    id: "org.kde35.clipboard-history".to_string(),
+                    name: "Clipboard History".to_string(),
                     enabled: false,
                 },
             ],

@@ -10,7 +10,7 @@ use compositor::{
 };
 use smithay::{
     output::Mode as OutputMode,
-    reexports::wayland_server::{Display, ListeningSocket},
+    reexports::wayland_server::Display,
 };
 use tracing::{info, warn};
 
@@ -93,13 +93,7 @@ fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Res
         (0, 0).into(),
     );
 
-    let listener = ListeningSocket::bind_auto("wayland", 1..33)
-        .context("bind Wayland listening socket")?;
-    let socket_name = listener
-        .socket_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("wayland-0")
-        .to_owned();
+    let (listener, socket_name) = compositor::state::bind_wayland_socket()?;
     info!(wayland_display = %socket_name, "headless Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
@@ -126,6 +120,7 @@ fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Res
         ipc_server.poll(&mut state);
         display.dispatch_clients(&mut state)?;
         state.send_frames(0);
+        state.fulfill_screencopy_requests(0);
         state.space.refresh();
         display.flush_clients()?;
 
