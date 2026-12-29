@@ -2,14 +2,18 @@
 //! server-side decoration (SSD) pointer hit-testing/grabs, and lazy `Xwayland` startup.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use anyhow::Result;
 use theme_engine::ThemeManifest;
 use tracing::{debug, info};
 
 use crate::compat::XwaylandManager;
+use crate::keybinds::{KeybindAction, KeybindRegistry};
 use crate::ssd::{ResizeEdge, SsdGeometry, SsdHitTarget};
-use crate::tiling::{ActionOutcome, KeyCode, KeyModifiers, Rect, TilingEngine, WindowId};
+use crate::tiling::{
+    ActionOutcome, KeyAction, KeyCode, KeyModifiers, Rect, TilingEngine, WindowId,
+};
 
 /// Minimum window dimensions (in physical pixels) enforced during interactive resize.
 const MIN_RESIZE_WIDTH: u32 = 120;
@@ -22,12 +26,112 @@ pub enum InputKey {
     Right,
     Up,
     Down,
+    Return,
+    Escape,
+    Tab,
+    Space,
+    Print,
+    BackSpace,
+    Delete,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
     KeyT,
     KeyF,
     KeyD,
-    F2,
-    Space,
+    KeyQ,
+    KeyE,
+    KeyC,
+    KeyM,
+    KeyL,
+    KeyS,
+    KeyR,
+    Char(char),
+    Digit(u8),
+    XF86AudioRaiseVolume,
+    XF86AudioLowerVolume,
+    XF86AudioMute,
+    XF86AudioPlay,
+    XF86AudioNext,
+    XF86AudioPrev,
+    XF86MonBrightnessUp,
+    XF86MonBrightnessDown,
     Other(u32),
+}
+
+impl InputKey {
+    /// Parses a key name from TOML or Hyprland `.conf` (case-insensitive).
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        match lower.as_str() {
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "up" => Some(Self::Up),
+            "down" => Some(Self::Down),
+            "return" | "enter" | "kp_enter" => Some(Self::Return),
+            "escape" | "esc" => Some(Self::Escape),
+            "tab" | "iso_left_tab" => Some(Self::Tab),
+            "space" => Some(Self::Space),
+            "print" | "sys_req" => Some(Self::Print),
+            "backspace" => Some(Self::BackSpace),
+            "delete" => Some(Self::Delete),
+            "f1" => Some(Self::F1),
+            "f2" => Some(Self::F2),
+            "f3" => Some(Self::F3),
+            "f4" => Some(Self::F4),
+            "f5" => Some(Self::F5),
+            "f6" => Some(Self::F6),
+            "f7" => Some(Self::F7),
+            "f8" => Some(Self::F8),
+            "f9" => Some(Self::F9),
+            "f10" => Some(Self::F10),
+            "f11" => Some(Self::F11),
+            "f12" => Some(Self::F12),
+            "t" => Some(Self::KeyT),
+            "f" => Some(Self::KeyF),
+            "d" => Some(Self::KeyD),
+            "q" => Some(Self::KeyQ),
+            "e" => Some(Self::KeyE),
+            "c" => Some(Self::KeyC),
+            "m" => Some(Self::KeyM),
+            "l" => Some(Self::KeyL),
+            "s" => Some(Self::KeyS),
+            "r" => Some(Self::KeyR),
+            "xf86audioraisevolume" => Some(Self::XF86AudioRaiseVolume),
+            "xf86audiolowervolume" => Some(Self::XF86AudioLowerVolume),
+            "xf86audiomute" => Some(Self::XF86AudioMute),
+            "xf86audioplay" => Some(Self::XF86AudioPlay),
+            "xf86audionext" => Some(Self::XF86AudioNext),
+            "xf86audioprev" => Some(Self::XF86AudioPrev),
+            "xf86monbrightnessup" => Some(Self::XF86MonBrightnessUp),
+            "xf86monbrightnessdown" => Some(Self::XF86MonBrightnessDown),
+            _ if lower.len() == 1 => {
+                let ch = lower.chars().next()?;
+                if let Some(d) = ch.to_digit(10) {
+                    Some(Self::Digit(d as u8))
+                } else if ch.is_ascii_alphabetic() {
+                    Some(Self::Char(ch))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
 }
 
 impl From<KeyCode> for InputKey {
@@ -61,6 +165,8 @@ pub enum KeyDispatchOutcome {
     GlobalShortcut(GlobalShortcut),
     /// A tiling/window-management keybinding was routed to [`TilingEngine`].
     Tiling(ActionOutcome),
+    /// A configurable keybinding action (exec, close, maximize, desktops, media, lock, switcher).
+    Action(KeybindAction),
     /// The key event was not consumed by the compositor and should go to the focused client.
     Unhandled,
 }
@@ -189,6 +295,7 @@ pub enum XwaylandLaunchReason {
 pub struct InputRouter {
     tiling: TilingEngine,
     xwayland: XwaylandManager,
+    keybinds: KeybindRegistry,
     active_grab: Option<PointerGrab>,
     maximized_restore_frames: HashMap<WindowId, Rect>,
     pointer_position: (i32, i32),
@@ -201,6 +308,7 @@ impl InputRouter {
         Self {
             tiling,
             xwayland,
+            keybinds: KeybindRegistry::defaults(),
             active_grab: None,
             maximized_restore_frames: HashMap::new(),
             pointer_position: (0, 0),
@@ -250,27 +358,68 @@ impl InputRouter {
         self.pointer_position
     }
 
-    /// Routes a keyboard press event through global shortcuts and [`TilingEngine`].
+    /// Returns a shared reference to the active [`KeybindRegistry`].
+    #[must_use]
+    pub const fn keybinds(&self) -> &KeybindRegistry {
+        &self.keybinds
+    }
+
+    /// Replaces the active [`KeybindRegistry`] (e.g. after hot-reload).
+    pub fn set_keybinds(&mut self, keybinds: KeybindRegistry) {
+        self.keybinds = keybinds;
+    }
+
+    /// Reloads keybindings from `path` (`.toml` or `.conf`) into this router.
+    pub fn reload_keybinds(&mut self, path: &Path) -> Result<()> {
+        let reg = KeybindRegistry::from_file(path)?;
+        self.keybinds = reg;
+        Ok(())
+    }
+
+    /// Routes a keyboard press event through [`KeybindRegistry`] and [`TilingEngine`].
     pub fn handle_key_press(&mut self, mods: KeyModifiers, key: InputKey) -> KeyDispatchOutcome {
-        if let Some(global) = match_global_shortcut(mods, key) {
-            debug!(?global, "dispatched global shortcut");
-            return KeyDispatchOutcome::GlobalShortcut(global);
-        }
+        let Some(action) = self.keybinds.lookup(mods, key).cloned() else {
+            return KeyDispatchOutcome::Unhandled;
+        };
 
-        if let Some(tiling_key) = to_tiling_key(key) {
-            let outcome = self.tiling.handle_key_event(mods, tiling_key);
-            if outcome != ActionOutcome::NoOp {
+        match action {
+            KeybindAction::KRunner => {
+                debug!("dispatched global shortcut KRunner");
+                KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::KRunner)
+            }
+            KeybindAction::PowerUserMenu => {
+                debug!("dispatched global shortcut PowerUserMenu");
+                KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::PowerUserMenu)
+            }
+            KeybindAction::DictationToggle => {
+                debug!("dispatched global shortcut DictationToggle");
+                KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::DictationToggle)
+            }
+            KeybindAction::ToggleWorkspaceTiling => {
+                let outcome = self.tiling.handle_action(KeyAction::ToggleWorkspaceTiling);
                 debug!(?outcome, "dispatched tiling keybinding");
-                return KeyDispatchOutcome::Tiling(outcome);
+                KeyDispatchOutcome::Tiling(outcome)
             }
-            // Even if NoOp (e.g., no neighbor), if it matched a tiling binding, report Tiling(NoOp)
-            // so the compositor does not leak Super+Arrow/T/F to the client.
-            if crate::tiling::match_keybinding(mods, tiling_key).is_some() {
-                return KeyDispatchOutcome::Tiling(outcome);
+            KeybindAction::ToggleWindowFloating => {
+                let outcome = self.tiling.handle_action(KeyAction::ToggleWindowFloating);
+                debug!(?outcome, "dispatched tiling keybinding");
+                KeyDispatchOutcome::Tiling(outcome)
+            }
+            KeybindAction::FocusDir(dir) => {
+                let outcome = self.tiling.handle_action(KeyAction::FocusDirection(dir));
+                debug!(?outcome, "dispatched tiling keybinding");
+                KeyDispatchOutcome::Tiling(outcome)
+            }
+            KeybindAction::MoveOrSnapDir(dir) => {
+                let outcome = self.tiling.handle_action(KeyAction::MoveOrSnap(dir));
+                debug!(?outcome, "dispatched tiling keybinding");
+                KeyDispatchOutcome::Tiling(outcome)
+            }
+            other => {
+                debug!(?other, "dispatched keybind action");
+                KeyDispatchOutcome::Action(other)
             }
         }
-
-        KeyDispatchOutcome::Unhandled
     }
 
     /// Routes a pointer button press/release event against an optional top-most [`SsdWindowTarget`].
@@ -439,18 +588,6 @@ pub const fn match_global_shortcut(mods: KeyModifiers, key: InputKey) -> Option<
         // Super+D -> Dictation toggle
         (true, false, InputKey::KeyD) => Some(GlobalShortcut::DictationToggle),
         _ => None,
-    }
-}
-
-const fn to_tiling_key(key: InputKey) -> Option<KeyCode> {
-    match key {
-        InputKey::Left => Some(KeyCode::Left),
-        InputKey::Right => Some(KeyCode::Right),
-        InputKey::Up => Some(KeyCode::Up),
-        InputKey::Down => Some(KeyCode::Down),
-        InputKey::KeyT => Some(KeyCode::KeyT),
-        InputKey::KeyF => Some(KeyCode::KeyF),
-        InputKey::KeyD | InputKey::F2 | InputKey::Space | InputKey::Other(_) => None,
     }
 }
 
@@ -805,5 +942,75 @@ mod tests {
             router.xwayland().state(),
             XwaylandState::Failed { .. }
         ));
+    }
+
+    #[test]
+    fn dispatches_default_desktop_close_and_media_keybinds() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut router = make_router(&manifest);
+
+        let super_mods = KeyModifiers {
+            super_key: true,
+            ..Default::default()
+        };
+
+        for desktop in 1..=8u32 {
+            assert_eq!(
+                router.handle_key_press(super_mods, InputKey::Digit(desktop as u8)),
+                KeyDispatchOutcome::Action(KeybindAction::SwitchDesktop(desktop))
+            );
+        }
+
+        assert_eq!(
+            router.handle_key_press(super_mods, InputKey::KeyQ),
+            KeyDispatchOutcome::Action(KeybindAction::CloseWindow)
+        );
+        assert_eq!(
+            router.handle_key_press(KeyModifiers::default(), InputKey::XF86AudioMute),
+            KeyDispatchOutcome::Action(KeybindAction::AudioMute)
+        );
+    }
+
+    #[test]
+    fn dispatches_user_customized_keybinds_rebind_and_unbind() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut router = make_router(&manifest);
+
+        let custom = KeybindRegistry::from_conf_str(
+            r#"
+$mainMod = SUPER
+unbind = ALT, F2
+unbind = ALT, F4
+bind = $mainMod, R, krunner
+"#,
+            None,
+        )
+        .expect("parse custom keybinds");
+        router.set_keybinds(custom);
+
+        let alt_mods = KeyModifiers {
+            alt: true,
+            ..Default::default()
+        };
+        let super_mods = KeyModifiers {
+            super_key: true,
+            ..Default::default()
+        };
+
+        // Alt+F2 and Alt+F4 were unbound
+        assert_eq!(
+            router.handle_key_press(alt_mods, InputKey::F2),
+            KeyDispatchOutcome::Unhandled
+        );
+        assert_eq!(
+            router.handle_key_press(alt_mods, InputKey::F4),
+            KeyDispatchOutcome::Unhandled
+        );
+
+        // Super+R now dispatches KRunner
+        assert_eq!(
+            router.handle_key_press(super_mods, InputKey::KeyR),
+            KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::KRunner)
+        );
     }
 }

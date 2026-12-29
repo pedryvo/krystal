@@ -1,0 +1,294 @@
+# Krystal (kde35-rs) default keybindings — TOML format
+# Copy to ~/.config/krystal/bindings.toml to customize.
+# Supports: variables, source = [...], [[unbind]], [[bind]].
+
+# Optional extra config files to include (relative to this file or ~/...)
+source = []
+
+[variables]
+mainMod = "SUPER"
+terminal = "ghostty"
+
+# --- Apps & Shell ---
+[[bind]]
+mods = ["$mainMod"]
+key = "Return"
+action = "exec"
+args = "$terminal"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "E"
+action = "exec"
+args = "app-files"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "C"
+action = "exec"
+args = "kde35-control"
+
+[[bind]]
+mods = ["ALT"]
+key = "F2"
+action = "krunner"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "Space"
+action = "krunner"
+
+[[bind]]
+mods = ["$mainMod", "ALT"]
+key = "Space"
+action = "power_user_menu"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "D"
+action = "dictation_toggle"
+
+# --- Windows & Tiling ---
+[[bind]]
+mods = ["$mainMod"]
+key = "Q"
+action = "close_window"
+
+[[bind]]
+mods = ["ALT"]
+key = "F4"
+action = "close_window"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "M"
+action = "maximize_window"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "T"
+action = "toggle_workspace_tiling"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "F"
+action = "toggle_window_floating"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "Left"
+action = "focus_dir"
+args = "left"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "Right"
+action = "focus_dir"
+args = "right"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "Up"
+action = "focus_dir"
+args = "up"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "Down"
+action = "focus_dir"
+args = "down"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "Left"
+action = "move_or_snap_dir"
+args = "left"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "Right"
+action = "move_or_snap_dir"
+args = "right"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "Up"
+action = "move_or_snap_dir"
+args = "up"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "Down"
+action = "move_or_snap_dir"
+args = "down"
+
+[[bind]]
+mods = ["ALT"]
+key = "Tab"
+action = "switcher_next"
+
+[[bind]]
+mods = ["ALT", "SHIFT"]
+key = "Tab"
+action = "switcher_prev"
+
+# --- Virtual Desktops (1..8) ---
+[[bind]]
+mods = ["$mainMod"]
+key = "1"
+action = "switch_desktop"
+args = "1"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "2"
+action = "switch_desktop"
+args = "2"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "3"
+action = "switch_desktop"
+args = "3"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "4"
+action = "switch_desktop"
+args = "4"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "5"
+action = "switch_desktop"
+args = "5"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "6"
+action = "switch_desktop"
+args = "6"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "7"
+action = "switch_desktop"
+args = "7"
+
+[[bind]]
+mods = ["$mainMod"]
+key = "8"
+action = "switch_desktop"
+args = "8"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "1"
+action = "move_to_desktop"
+args = "1"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "2"
+action = "move_to_desktop"
+args = "2"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "3"
+action = "move_to_desktop"
+args = "3"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "4"
+action = "move_to_desktop"
+args = "4"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "5"
+action = "move_to_desktop"
+args = "5"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "6"
+action = "move_to_desktop"
+args = "6"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "7"
+action = "move_to_desktop"
+args = "7"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "8"
+action = "move_to_desktop"
+args = "8"
+
+# --- Session, Screenshots & Media ---
+[[bind]]
+mods = ["$mainMod"]
+key = "L"
+action = "lock_session"
+
+[[bind]]
+mods = []
+key = "Print"
+action = "exec"
+args = "kde35 shot area"
+
+[[bind]]
+mods = ["$mainMod", "SHIFT"]
+key = "S"
+action = "exec"
+args = "kde35 shot area"
+
+[[bind]]
+mods = ["SHIFT"]
+key = "Print"
+action = "exec"
+args = "kde35 shot full"
+
+[[bind]]
+mods = []
+key = "XF86AudioRaiseVolume"
+action = "audio_volume_up"
+
+[[bind]]
+mods = []
+key = "XF86AudioLowerVolume"
+action = "audio_volume_down"
+
+[[bind]]
+mods = []
+key = "XF86AudioMute"
+action = "audio_mute"
+
+[[bind]]
+mods = []
+key = "XF86AudioPlay"
+action = "media_play_pause"
+
+[[bind]]
+mods = []
+key = "XF86AudioNext"
+action = "media_next"
+
+[[bind]]
+mods = []
+key = "XF86AudioPrev"
+action = "media_prev"
+
+[[bind]]
+mods = []
+key = "XF86MonBrightnessUp"
+action = "brightness_up"
+
+[[bind]]
+mods = []
+key = "XF86MonBrightnessDown"
+action = "brightness_down"

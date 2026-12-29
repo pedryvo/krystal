@@ -228,7 +228,7 @@ impl WorkspaceState {
 }
 
 /// Cardinal direction for focus navigation, window swapping, and half-screen snapping.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Direction {
     Left,
     Right,
@@ -251,7 +251,7 @@ impl TryFrom<TileDirection> for Direction {
 }
 
 /// Modifier state for compositor keybinding dispatch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct KeyModifiers {
     pub super_key: bool,
     pub shift: bool,
