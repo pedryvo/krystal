@@ -24,6 +24,7 @@ pub enum InputKey {
     Down,
     KeyT,
     KeyF,
+    KeyD,
     F2,
     Space,
     Other(u32),
@@ -49,6 +50,8 @@ pub enum GlobalShortcut {
     KRunner,
     /// `Super+Alt+Space`: open/toggle the Power User Menu.
     PowerUserMenu,
+    /// `Super+D`: toggle voice dictation via Superwhisper.
+    DictationToggle,
 }
 
 /// Result of routing a keyboard press event through [`InputRouter`].
@@ -419,7 +422,7 @@ impl InputRouter {
     }
 }
 
-/// Matches global shell shortcuts (`Alt+F2`, `Super+Space`, `Super+Alt+Space`).
+/// Matches global shell shortcuts (`Alt+F2`, `Super+Space`, `Super+Alt+Space`, `Super+D`).
 #[must_use]
 pub const fn match_global_shortcut(mods: KeyModifiers, key: InputKey) -> Option<GlobalShortcut> {
     if mods.ctrl || mods.shift {
@@ -433,6 +436,8 @@ pub const fn match_global_shortcut(mods: KeyModifiers, key: InputKey) -> Option<
         (true, false, InputKey::Space) => Some(GlobalShortcut::KRunner),
         // Super+Alt+Space -> Power User Menu
         (true, true, InputKey::Space) => Some(GlobalShortcut::PowerUserMenu),
+        // Super+D -> Dictation toggle
+        (true, false, InputKey::KeyD) => Some(GlobalShortcut::DictationToggle),
         _ => None,
     }
 }
@@ -445,7 +450,7 @@ const fn to_tiling_key(key: InputKey) -> Option<KeyCode> {
         InputKey::Down => Some(KeyCode::Down),
         InputKey::KeyT => Some(KeyCode::KeyT),
         InputKey::KeyF => Some(KeyCode::KeyF),
-        InputKey::F2 | InputKey::Space | InputKey::Other(_) => None,
+        InputKey::KeyD | InputKey::F2 | InputKey::Space | InputKey::Other(_) => None,
     }
 }
 
@@ -765,6 +770,12 @@ mod tests {
         assert_eq!(
             router.handle_key_press(super_alt_mods, InputKey::Space),
             KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::PowerUserMenu)
+        );
+
+        // Super+D -> DictationToggle
+        assert_eq!(
+            router.handle_key_press(super_mods, InputKey::KeyD),
+            KeyDispatchOutcome::GlobalShortcut(GlobalShortcut::DictationToggle)
         );
 
         // Unbound key -> Unhandled

@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.dictation-superwhisper"
+name = "Superwhisper Dictation"
+version = "0.1.0"
+icon = "audio-input-microphone"
+description = "Kicker voice dictation status and toggle applet powered by Superwhisper"
+
+[extension]
+slot = "kicker_applet"
+runtime = "process"
+entrypoint = "./run.py"
+
+[permissions]
+network = false
+filesystem = ["~/.local/bin/superwhisper"]
+ipc = false

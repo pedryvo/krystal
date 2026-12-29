@@ -4,6 +4,7 @@ pub mod backend_drm;
 pub mod backend_winit;
 pub mod blur;
 pub mod compat;
+pub mod displays;
 pub mod input_router;
 pub mod ipc;
 pub mod render_pipeline;

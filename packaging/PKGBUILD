@@ -28,6 +28,9 @@ optdepends=(
   'slurp: region selection for screenshots and recording'
   'wl-clipboard: Wayland clipboard integration'
   'wf-recorder: screen recording via kde35 record'
+  'pipewire: audio routing and 10-band EQ via kde35-audio'
+  'wireplumber: PipeWire session management for kde35-audio'
+  'superwhisper: voice dictation via kde35 dictation'
   'python: Python-based built-in plugins'
 )
 makedepends=(
@@ -76,6 +79,13 @@ package() {
   install -Dm755 target/release/kde35-session "${pkgdir}/usr/bin/kde35-session"
   ln -s kde35-cli "${pkgdir}/usr/bin/kde35"
 
+  # Audio, displays & auxiliary binaries (installed when present in workspace build)
+  for extra_bin in kde35-audio kde35-displays dictation-superwhisper volume-mixer; do
+    if [[ -f "target/release/${extra_bin}" ]]; then
+      install -Dm755 "target/release/${extra_bin}" "${pkgdir}/usr/bin/${extra_bin}"
+    fi
+  done
+
   # Wayland session & xdg-desktop-portal config
   install -Dm644 packaging/kde35-rs.desktop "${pkgdir}/usr/share/wayland-sessions/kde35-rs.desktop"
   install -Dm644 packaging/portals.conf "${pkgdir}/usr/share/xdg-desktop-portal/kde35-rs-portals.conf"
@@ -84,7 +94,7 @@ package() {
   install -dm755 "${pkgdir}/usr/share/kde35-rs/themes"
   install -Dm644 themes/*.toml "${pkgdir}/usr/share/kde35-rs/themes/"
 
-  # Built-in plugins
+  # Built-in plugins (including dictation-superwhisper & volume-mixer plugins)
   install -dm755 "${pkgdir}/usr/share/kde35-rs/plugins"
   cp -a plugins/. "${pkgdir}/usr/share/kde35-rs/plugins/"
 

@@ -110,6 +110,7 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
 | `compositor.workspace.switch` | `{ "workspace": u32, "output"?: string }` | `{ "previous": u32, "current": u32 }` |
 | `compositor.screenshot.capture` | `{ "mode": ScreenshotMode, "output_path"?: string, "copy_to_clipboard"?: bool }` | `{ "path": string, "width": u32, "height": u32 }` |
 | `compositor.blur.set` | `{ "enabled": bool, "strength"?: u32, "passes"?: u32 }` | `{ "enabled": bool, "strength": u32, "passes": u32 }` |
+| `compositor.output.configure` | `{ "name": string, "width": i32, "height": i32, "refresh_mhz": i32, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "transform"?: string, "vrr_enabled"?: bool, "primary"?: bool, "mirror_of"?: string }` | `{ "configured": bool, "name": string, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "vrr_enabled": bool, "primary": bool, "mirror_of": string? }` |
 
 #### D-Bus (`org.kde35.Compositor1`)
 - **Methods:** `ListWindows() -> s` (JSON `WindowInfo[]`), `FocusWindow(t window_id) -> b`, `CloseWindow(t window_id) -> b`, `TileWindow(t window_id, s direction) -> b`, `SwitchWorkspace(u workspace, s output) -> b`, `CaptureScreenshot(s mode, s output_path, b copy_to_clipboard) -> s`, `SetBlur(b enabled, u strength, u passes) -> b`.

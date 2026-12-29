@@ -9,6 +9,7 @@ use std::process::Command as ProcessCommand;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use ai_hub::dictation::{DictationStatus, SuperwhisperClient};
 use anyhow::{Context, Result, bail};
 use kde35_protocol::domain::{PluginSlot as ProtocolPluginSlot, TileDirection, WindowInfo};
 use kde35_protocol::ipc::{IpcNotification, IpcRequest, IpcResponse};
@@ -17,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use theme_engine::{ExternalSyncGenerator, ThemeLoader, ThemeManifest};
 
-use crate::cli::{AiCommand, CliArgs, Command, PluginCommand, ThemeCommand, WindowCommand};
+use crate::cli::{
+    AiCommand, CliArgs, Command, DictationCommand, PluginCommand, ThemeCommand, WindowCommand,
+};
 
 static SNAPSHOT_SEQ: AtomicU64 = AtomicU64::new(0);
 const IPC_TIMEOUT: Duration = Duration::from_secs(5);
@@ -122,6 +125,17 @@ pub enum CommandOutput {
         prompt: String,
         response: Value,
     },
+    DictationStatus {
+        action: String,
+        status: DictationStatus,
+    },
+    DictationRead {
+        text: Option<String>,
+    },
+    DictationTranscribe {
+        file: PathBuf,
+        text: String,
+    },
     Update(UpdateReport),
     SnapshotCreate(SnapshotManifest),
     SnapshotList {
@@ -220,6 +234,24 @@ impl CommandOutput {
                 } else {
                     serde_json::to_string_pretty(response).unwrap_or_else(|_| response.to_string())
                 }
+            }
+            Self::DictationStatus { action, status } => {
+                let last = status
+                    .last_dictation
+                    .as_deref()
+                    .map(|t| format!(" | last: {t}"))
+                    .unwrap_or_default();
+                format!(
+                    "dictation {action}: phase={} ready={}{last}",
+                    status.phase, status.ready
+                )
+            }
+            Self::DictationRead { text } => match text {
+                Some(t) => t.clone(),
+                None => "No recent dictation.".to_string(),
+            },
+            Self::DictationTranscribe { file, text } => {
+                format!("{}: {text}", file.display())
             }
             Self::Update(report) => {
                 let header = if report.dry_run {
@@ -345,6 +377,7 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
         Command::Plugin(cmd) => execute_plugin(cmd, ctx),
         Command::Window(cmd) => execute_window(cmd, ctx),
         Command::Ai(cmd) => execute_ai(cmd, ctx),
+        Command::Dictation(cmd) => execute_dictation(cmd),
         Command::Update { dry_run } => execute_update(*dry_run, ctx),
         Command::Snapshot { dir, list } => {
             let snapshots_dir = dir.as_deref().unwrap_or(&ctx.snapshots_dir);
@@ -654,6 +687,43 @@ fn execute_ai(cmd: &AiCommand, ctx: &CliContext) -> Result<CommandOutput> {
                 response,
             })
         }
+    }
+}
+
+fn execute_dictation(cmd: &DictationCommand) -> Result<CommandOutput> {
+    let client = SuperwhisperClient::new();
+    execute_dictation_with_client(cmd, &client)
+}
+
+/// Executes a `kde35 dictation` subcommand against a provided [`SuperwhisperClient`].
+pub fn execute_dictation_with_client(
+    cmd: &DictationCommand,
+    client: &SuperwhisperClient,
+) -> Result<CommandOutput> {
+    match cmd {
+        DictationCommand::Start => Ok(CommandOutput::DictationStatus {
+            action: "start".to_string(),
+            status: client.start()?,
+        }),
+        DictationCommand::Stop => Ok(CommandOutput::DictationStatus {
+            action: "stop".to_string(),
+            status: client.stop()?,
+        }),
+        DictationCommand::Toggle => Ok(CommandOutput::DictationStatus {
+            action: "toggle".to_string(),
+            status: client.toggle()?,
+        }),
+        DictationCommand::Status => Ok(CommandOutput::DictationStatus {
+            action: "status".to_string(),
+            status: client.status()?,
+        }),
+        DictationCommand::Read => Ok(CommandOutput::DictationRead {
+            text: client.read_last()?,
+        }),
+        DictationCommand::Transcribe { file } => Ok(CommandOutput::DictationTranscribe {
+            file: file.clone(),
+            text: client.transcribe_file(file)?,
+        }),
     }
 }
 

@@ -1,0 +1,212 @@
+name: Multi-Distro Release Repos
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 0.1.0)'
+        required: false
+        default: '0.1.0'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-binaries:
+    name: Build Release Binaries
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VER="${{ github.event.inputs.version }}"
+          else
+            VER="$(sed -nE 's/^version = "([^"]+)"/\1/p' Cargo.toml | head -n1)"
+          fi
+          echo "version=${VER:-0.1.0}" >> "$GITHUB_OUTPUT"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libpixman-1-dev \
+            libegl-dev \
+            libgles-dev \
+            libgbm-dev \
+            libasound2-dev \
+            libsqlite3-dev \
+            libdbus-1-dev \
+            libfontconfig1-dev \
+            libudev-dev \
+            libseat-dev \
+            libinput-dev \
+            libdrm-dev
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build workspace binaries
+        run: |
+          cargo build --release --workspace --exclude compositor
+          cargo build --release -p compositor --features drm-kms
+
+      - name: Stage binaries artifact
+        run: |
+          mkdir -p dist-binaries
+          for bin in compositor shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session kde35-audio kde35-displays dictation-superwhisper volume-mixer; do
+            if [[ -f "target/release/${bin}" ]]; then
+              install -Dm755 "target/release/${bin}" "dist-binaries/${bin}"
+            fi
+          done
+
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-binaries
+          path: dist-binaries/
+
+  package-arch:
+    name: Build Arch pacman Repo
+    needs: build-binaries
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Arch packaging tools
+        run: pacman -Syu --noconfirm zstd tar
+
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: release-binaries
+          path: dist-binaries
+
+      - name: Build Arch repository
+        run: |
+          chmod +x dist-binaries/*
+          ./scripts/build-arch-repo.sh \
+            --binaries-dir dist-binaries \
+            --output-dir arch-repo \
+            --version "${{ needs.build-binaries.outputs.version }}"
+
+      - name: Upload arch-repo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-repo
+          path: arch-repo/
+
+  package-deb:
+    name: Build Debian/Ubuntu APT Repo
+    needs: build-binaries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Debian packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gzip
+
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: release-binaries
+          path: dist-binaries
+
+      - name: Build APT repository
+        run: |
+          chmod +x dist-binaries/*
+          ./scripts/build-deb-repo.sh \
+            --binaries-dir dist-binaries \
+            --output-dir apt-repo \
+            --version "${{ needs.build-binaries.outputs.version }}"
+
+      - name: Upload apt-repo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apt-repo
+          path: apt-repo/
+
+  package-rpm:
+    name: Build Fedora/RHEL RPM Repo
+    needs: build-binaries
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install RPM packaging tools
+        run: dnf install -y rpm-build createrepo_c
+
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: release-binaries
+          path: dist-binaries
+
+      - name: Build RPM repository
+        run: |
+          chmod +x dist-binaries/*
+          ./scripts/build-rpm-repo.sh \
+            --binaries-dir dist-binaries \
+            --output-dir rpm-repo \
+            --version "${{ needs.build-binaries.outputs.version }}"
+
+      - name: Upload rpm-repo artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm-repo
+          path: rpm-repo/
+
+  release:
+    name: Publish Multi-Distro Release
+    needs: [build-binaries, package-arch, package-deb, package-rpm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download repo artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: Archive repository bundles
+        run: |
+          mkdir -p release-bundles
+          tar -czf release-bundles/arch-repo.tar.gz -C release-artifacts arch-repo
+          tar -czf release-bundles/apt-repo.tar.gz -C release-artifacts apt-repo
+          tar -czf release-bundles/rpm-repo.tar.gz -C release-artifacts rpm-repo
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-bundles/arch-repo.tar.gz
+            release-bundles/apt-repo.tar.gz
+            release-bundles/rpm-repo.tar.gz
+          generate_release_notes: true

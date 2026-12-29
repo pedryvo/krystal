@@ -8,8 +8,8 @@ pub mod utils;
 use anyhow::Result;
 
 pub use cli::{
-    AiCommand, CliArgs, CliParseError, Command, ParseOutcome, PluginCommand, ThemeCommand,
-    WindowCommand, help_text, parse_args, version_text,
+    AiCommand, CliArgs, CliParseError, Command, DictationCommand, ParseOutcome, PluginCommand,
+    ThemeCommand, WindowCommand, help_text, parse_args, version_text,
 };
 pub use commands::{CliContext, CommandOutput, execute};
 
@@ -480,5 +480,136 @@ entrypoint = "./broken"
         assert_eq!(val["dry_run"], true);
         let steps = val["steps"].as_array().unwrap();
         assert!(steps.iter().any(|s| s["target"] == "theme:plastik-2026" && s["status"] == "planned"));
+    }
+
+    #[test]
+    fn dictation_cli_parsing_supports_all_subcommands() {
+        assert_eq!(
+            parse_args(["dictation", "start"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dictation(DictationCommand::Start),
+            })
+        );
+        assert_eq!(
+            parse_args(["dictation", "stop"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dictation(DictationCommand::Stop),
+            })
+        );
+        assert_eq!(
+            parse_args(["dictation", "toggle"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dictation(DictationCommand::Toggle),
+            })
+        );
+        assert_eq!(
+            parse_args(["--json", "dictation", "status"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: true,
+                command: Command::Dictation(DictationCommand::Status),
+            })
+        );
+        assert_eq!(
+            parse_args(["dictation", "read"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dictation(DictationCommand::Read),
+            })
+        );
+        assert_eq!(
+            parse_args(["dictation", "transcribe", "/tmp/voice.wav"]).unwrap(),
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Dictation(DictationCommand::Transcribe {
+                    file: PathBuf::from("/tmp/voice.wav"),
+                }),
+            })
+        );
+
+        assert!(matches!(
+            parse_args(["dictation"]).unwrap_err(),
+            CliParseError::MissingArgument(_)
+        ));
+        assert!(matches!(
+            parse_args(["dictation", "transcribe"]).unwrap_err(),
+            CliParseError::MissingArgument("file")
+        ));
+    }
+
+    #[test]
+    fn dictation_execute_with_mock_client_covers_all_actions() {
+        use ai_hub::dictation::{DictationPhase, MockDictationRunner, SuperwhisperClient};
+        use std::sync::Arc;
+
+        let runner = Arc::new(MockDictationRunner::stateful(
+            DictationPhase::Idle,
+            Some("hello world"),
+        ));
+        let client = SuperwhisperClient::with_runner(runner);
+
+        let st = commands::execute_dictation_with_client(&DictationCommand::Status, &client)
+            .expect("status");
+        assert!(st.format_human().contains("phase=idle"));
+
+        let tog = commands::execute_dictation_with_client(&DictationCommand::Toggle, &client)
+            .expect("toggle");
+        assert!(tog.format_human().contains("phase=recording"));
+
+        let read =
+            commands::execute_dictation_with_client(&DictationCommand::Read, &client).expect("read");
+        assert_eq!(read.format_human(), "hello world");
+
+        let tr = commands::execute_dictation_with_client(
+            &DictationCommand::Transcribe {
+                file: PathBuf::from("/tmp/clip.wav"),
+            },
+            &client,
+        )
+        .expect("transcribe");
+        assert_eq!(tr.format_human(), "/tmp/clip.wav: transcribed:/tmp/clip.wav");
+    }
+
+    #[test]
+    fn dictation_plugin_run_py_renders_valid_widget_node() {
+        use std::io::Write;
+        use std::process::{Command as ProcCommand, Stdio};
+
+        let plugin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../plugins/dictation-superwhisper");
+        let manifest_str =
+            fs::read_to_string(plugin_dir.join("plugin.toml")).expect("read plugin.toml");
+        let manifest =
+            plugin_host::PluginManifest::from_toml_str(&manifest_str).expect("valid plugin.toml");
+        assert_eq!(manifest.extension.slot, plugin_host::PluginSlot::KickerApplet);
+
+        let mut child = ProcCommand::new("python3")
+            .arg(plugin_dir.join("run.py"))
+            .env("SUPERWHISPER_BIN", "/nonexistent/superwhisper")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("spawn run.py");
+
+        {
+            let stdin = child.stdin.as_mut().expect("stdin");
+            writeln!(stdin, r#"{{"jsonrpc":"2.0","id":1,"method":"render"}}"#).unwrap();
+        }
+        let output = child.wait_with_output().expect("wait run.py");
+        assert!(output.status.success());
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let resp: serde_json::Value = serde_json::from_str(stdout.trim()).expect("jsonrpc response");
+        assert_eq!(resp["id"], 1);
+        let widget: plugin_host::WidgetNode =
+            serde_json::from_value(resp["result"].clone()).expect("valid WidgetNode");
+        match widget {
+            plugin_host::WidgetNode::Row { children, .. } => {
+                assert_eq!(children.len(), 3);
+            }
+            other => panic!("expected Row WidgetNode, got {other:?}"),
+        }
     }
 }
