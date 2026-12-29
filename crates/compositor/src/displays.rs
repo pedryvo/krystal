@@ -196,6 +196,7 @@ impl MonitorSpec {
                 1.0
             },
             placement: OutputPlacement::Explicit(Point::from((self.logical_x, self.logical_y))),
+            vrr_enabled: self.vrr_enabled,
         }
     }
 }

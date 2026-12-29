@@ -8,9 +8,15 @@ use smithay::{
         allocator::dmabuf::Dmabuf,
         renderer::utils::on_commit_buffer_handler,
     },
-    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_foreign_toplevel_list,
-    delegate_fractional_scale, delegate_layer_shell, delegate_output, delegate_seat, delegate_shm,
-    delegate_viewporter, delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_alpha_modifier, delegate_compositor, delegate_content_type, delegate_cursor_shape,
+    delegate_data_device, delegate_dmabuf, delegate_foreign_toplevel_list,
+    delegate_fractional_scale, delegate_idle_inhibit, delegate_input_method_manager,
+    delegate_keyboard_shortcuts_inhibit, delegate_layer_shell, delegate_output,
+    delegate_pointer_constraints, delegate_pointer_gestures, delegate_presentation,
+    delegate_primary_selection, delegate_relative_pointer, delegate_seat, delegate_session_lock,
+    delegate_shm, delegate_single_pixel_buffer, delegate_text_input_manager, delegate_viewporter,
+    delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_xdg_system_bell, delegate_xdg_toplevel_icon,
     desktop::{LayerSurface as DesktopLayerSurface, Space, Window, layer_map_for_output},
     input::{
         Seat, SeatHandler, SeatState,
@@ -21,7 +27,7 @@ use smithay::{
     reexports::{
         wayland_protocols::xdg::{
             decoration::zv1::server::zxdg_toplevel_decoration_v1 as xdg_decoration,
-            shell::server::xdg_toplevel,
+            shell::server::xdg_toplevel::{self, XdgToplevel},
         },
         wayland_protocols_wlr::screencopy::v1::server::{
             zwlr_screencopy_frame_v1::{self, ZwlrScreencopyFrameV1},
@@ -38,12 +44,15 @@ use smithay::{
     },
     utils::{Logical, Point, Rectangle, Serial, Transform as SmithayTransform},
     wayland::{
+        alpha_modifier::AlphaModifierState,
         buffer::BufferHandler,
         compositor::{
             CompositorClientState, CompositorHandler,
             CompositorState as SmithayCompositorState, SurfaceAttributes, TraversalAction,
             with_states, with_surface_tree_downward,
         },
+        content_type::ContentTypeState,
+        cursor_shape::CursorShapeManagerState,
         dmabuf::{
             DmabufFeedback, DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState,
             ImportNotifier,
@@ -54,13 +63,32 @@ use smithay::{
         fractional_scale::{
             self, FractionalScaleHandler, FractionalScaleManagerState,
         },
+        idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState},
+        input_method::{
+            InputMethodHandler, InputMethodManagerState, PopupSurface as ImePopupSurface,
+        },
+        keyboard_shortcuts_inhibit::{
+            KeyboardShortcutsInhibitHandler, KeyboardShortcutsInhibitState,
+            KeyboardShortcutsInhibitor,
+        },
         output::{OutputHandler, OutputManagerState},
+        pointer_constraints::{
+            PointerConstraintsHandler, PointerConstraintsState, with_pointer_constraint,
+        },
+        pointer_gestures::PointerGesturesState,
+        presentation::PresentationState,
+        relative_pointer::RelativePointerManagerState,
         seat::WaylandFocus,
         selection::{
             SelectionHandler,
             data_device::{
                 ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
             },
+            primary_selection::{PrimarySelectionHandler, PrimarySelectionState},
+        },
+        session_lock::{
+            LockSurface as ExtLockSurface, SessionLockHandler, SessionLockManagerState,
+            SessionLocker,
         },
         shell::{
             wlr_layer::{
@@ -74,7 +102,15 @@ use smithay::{
             },
         },
         shm::{ShmHandler, ShmState},
+        single_pixel_buffer::SinglePixelBufferState,
+        tablet_manager::TabletSeatHandler,
+        text_input::TextInputManagerState,
         viewporter::ViewporterState,
+        xdg_activation::{
+            XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData,
+        },
+        xdg_system_bell::{XdgSystemBellHandler, XdgSystemBellState},
+        xdg_toplevel_icon::{XdgToplevelIconHandler, XdgToplevelIconManager},
     },
 };
 use theme_engine::ThemeManifest;
@@ -84,6 +120,11 @@ use crate::{
     ssd::{DecorationMode, DecorationPolicy, DecorationState},
     virtual_desktops::DesktopSwitchAnimation,
     window_anim::{ScratchpadState, WindowAnimator},
+};
+
+pub use crate::protocols::{
+    ActivationHandoff, ActivationTokenEntry, IdleInhibitReason, IdleInhibitTracker, ImeInputState,
+    PointerConstraintMode, PointerConstraintState, XdgActivationTracker,
 };
 
 /// Default workspace index (1-based, matching `kde35-protocol` contracts).
@@ -235,7 +276,28 @@ pub struct CompositorState {
     pub keyboard: Option<KeyboardHandle<Self>>,
     pub pointer: Option<PointerHandle<Self>>,
     pub data_device_state: DataDeviceState,
+    pub primary_selection_state: PrimarySelectionState,
     pub output_manager_state: OutputManagerState,
+    pub idle_inhibit_manager_state: IdleInhibitManagerState,
+    pub idle_inhibit_tracker: IdleInhibitTracker,
+    pub pointer_constraints_state: PointerConstraintsState,
+    pub pointer_constraint_state: PointerConstraintState,
+    pub relative_pointer_manager_state: RelativePointerManagerState,
+    pub xdg_activation_state: XdgActivationState,
+    pub xdg_activation_tracker: XdgActivationTracker,
+    pub text_input_manager_state: TextInputManagerState,
+    pub input_method_manager_state: InputMethodManagerState,
+    pub ime_input_state: ImeInputState,
+    pub cursor_shape_manager_state: CursorShapeManagerState,
+    pub pointer_gestures_state: PointerGesturesState,
+    pub single_pixel_buffer_state: SinglePixelBufferState,
+    pub alpha_modifier_state: AlphaModifierState,
+    pub content_type_state: ContentTypeState,
+    pub keyboard_shortcuts_inhibit_state: KeyboardShortcutsInhibitState,
+    pub xdg_system_bell_state: XdgSystemBellState,
+    pub xdg_toplevel_icon_manager: XdgToplevelIconManager,
+    pub presentation_state: PresentationState,
+    pub session_lock_manager_state: SessionLockManagerState,
     pub space: Space<Window>,
     pub outputs: Vec<Output>,
     pub windows: Vec<ManagedWindow>,
@@ -263,7 +325,25 @@ impl CompositorState {
         let shm_state = ShmState::new::<Self>(dh, Vec::new());
         let dmabuf_state = DmabufState::new();
         let data_device_state = DataDeviceState::new::<Self>(dh);
+        let primary_selection_state = PrimarySelectionState::new::<Self>(dh);
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(dh);
+        let idle_inhibit_manager_state = IdleInhibitManagerState::new::<Self>(dh);
+        let pointer_constraints_state = PointerConstraintsState::new::<Self>(dh);
+        let relative_pointer_manager_state = RelativePointerManagerState::new::<Self>(dh);
+        let xdg_activation_state = XdgActivationState::new::<Self>(dh);
+        let text_input_manager_state = TextInputManagerState::new::<Self>(dh);
+        let input_method_manager_state = InputMethodManagerState::new::<Self, _>(dh, |_| true);
+        let cursor_shape_manager_state = CursorShapeManagerState::new::<Self>(dh);
+        let pointer_gestures_state = PointerGesturesState::new::<Self>(dh);
+        let single_pixel_buffer_state = SinglePixelBufferState::new::<Self>(dh);
+        let alpha_modifier_state = AlphaModifierState::new::<Self>(dh);
+        let content_type_state = ContentTypeState::new::<Self>(dh);
+        let keyboard_shortcuts_inhibit_state = KeyboardShortcutsInhibitState::new::<Self>(dh);
+        let xdg_system_bell_state = XdgSystemBellState::new::<Self>(dh);
+        let xdg_toplevel_icon_manager = XdgToplevelIconManager::new::<Self>(dh);
+        // Linux CLOCK_MONOTONIC = 1.
+        let presentation_state = PresentationState::new::<Self>(dh, 1);
+        let session_lock_manager_state = SessionLockManagerState::new::<Self, _>(dh, |_| true);
 
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(dh, "kde35-seat");
@@ -295,7 +375,28 @@ impl CompositorState {
             keyboard,
             pointer,
             data_device_state,
+            primary_selection_state,
             output_manager_state,
+            idle_inhibit_manager_state,
+            idle_inhibit_tracker: IdleInhibitTracker::new(),
+            pointer_constraints_state,
+            pointer_constraint_state: PointerConstraintState::new(),
+            relative_pointer_manager_state,
+            xdg_activation_state,
+            xdg_activation_tracker: XdgActivationTracker::default(),
+            text_input_manager_state,
+            input_method_manager_state,
+            ime_input_state: ImeInputState::new(),
+            cursor_shape_manager_state,
+            pointer_gestures_state,
+            single_pixel_buffer_state,
+            alpha_modifier_state,
+            content_type_state,
+            keyboard_shortcuts_inhibit_state,
+            xdg_system_bell_state,
+            xdg_toplevel_icon_manager,
+            presentation_state,
+            session_lock_manager_state,
             space: Space::default(),
             outputs: Vec::new(),
             windows: Vec::new(),
@@ -1138,7 +1239,174 @@ delegate_shm!(CompositorState);
 delegate_dmabuf!(CompositorState);
 delegate_seat!(CompositorState);
 delegate_data_device!(CompositorState);
+delegate_primary_selection!(CompositorState);
 delegate_output!(CompositorState);
+delegate_idle_inhibit!(CompositorState);
+delegate_pointer_constraints!(CompositorState);
+delegate_relative_pointer!(CompositorState);
+delegate_xdg_activation!(CompositorState);
+delegate_text_input_manager!(CompositorState);
+delegate_input_method_manager!(CompositorState);
+delegate_cursor_shape!(CompositorState);
+delegate_pointer_gestures!(CompositorState);
+delegate_single_pixel_buffer!(CompositorState);
+delegate_alpha_modifier!(CompositorState);
+delegate_content_type!(CompositorState);
+delegate_keyboard_shortcuts_inhibit!(CompositorState);
+delegate_xdg_system_bell!(CompositorState);
+delegate_xdg_toplevel_icon!(CompositorState);
+delegate_presentation!(CompositorState);
+delegate_session_lock!(CompositorState);
+
+impl PrimarySelectionHandler for CompositorState {
+    fn primary_selection_state(&self) -> &PrimarySelectionState {
+        &self.primary_selection_state
+    }
+}
+
+impl IdleInhibitHandler for CompositorState {
+    fn inhibit(&mut self, surface: WlSurface) {
+        self.idle_inhibit_tracker
+            .inhibit_surface(format!("{:?}", surface.id()));
+    }
+
+    fn uninhibit(&mut self, surface: WlSurface) {
+        self.idle_inhibit_tracker
+            .uninhibit_surface(&format!("{:?}", surface.id()));
+    }
+}
+
+impl PointerConstraintsHandler for CompositorState {
+    fn new_constraint(&mut self, surface: &WlSurface, pointer: &PointerHandle<Self>) {
+        let surface_id = format!("{:?}", surface.id());
+        let region = self
+            .space
+            .elements()
+            .find(|w| w.wl_surface().as_deref() == Some(surface))
+            .map(|w| w.geometry())
+            .unwrap_or_else(|| Rectangle::new((0, 0).into(), (1920, 1080).into()));
+        let anchor = pointer.current_location();
+
+        with_pointer_constraint(surface, pointer, |constraint| {
+            if let Some(constraint) = constraint {
+                match *constraint {
+                    smithay::wayland::pointer_constraints::PointerConstraint::Locked(_) => {
+                        self.pointer_constraint_state
+                            .lock_pointer(surface_id.clone(), region, anchor);
+                    }
+                    smithay::wayland::pointer_constraints::PointerConstraint::Confined(_) => {
+                        self.pointer_constraint_state
+                            .confine_pointer(surface_id.clone(), region);
+                    }
+                }
+                constraint.activate();
+            }
+        });
+    }
+
+    fn cursor_position_hint(
+        &mut self,
+        surface: &WlSurface,
+        _pointer: &PointerHandle<Self>,
+        location: Point<f64, Logical>,
+    ) {
+        self.pointer_constraint_state
+            .set_cursor_hint(&format!("{:?}", surface.id()), location);
+    }
+}
+
+impl XdgActivationHandler for CompositorState {
+    fn activation_state(&mut self) -> &mut XdgActivationState {
+        &mut self.xdg_activation_state
+    }
+
+    fn request_activation(
+        &mut self,
+        token: XdgActivationToken,
+        token_data: XdgActivationTokenData,
+        surface: WlSurface,
+    ) {
+        let now = std::time::Instant::now();
+        let surface_id = format!("{:?}", surface.id());
+        self.xdg_activation_tracker.register_token(
+            token.as_str(),
+            token_data.app_id.clone(),
+            None,
+            now,
+        );
+        if let Some(_handoff) = self
+            .xdg_activation_tracker
+            .activate(token.as_str(), surface_id, now)
+            && let Some(win_id) = self
+                .windows
+                .iter()
+                .find(|w| {
+                    w.window
+                        .as_ref()
+                        .and_then(|win| win.wl_surface())
+                        .as_deref()
+                        == Some(&surface)
+                })
+                .map(|w| w.id)
+        {
+            self.focus_window(win_id);
+        }
+    }
+}
+
+impl InputMethodHandler for CompositorState {
+    fn new_popup(&mut self, _surface: ImePopupSurface) {
+        self.ime_input_state.popup_opened();
+    }
+
+    fn dismiss_popup(&mut self, _surface: ImePopupSurface) {
+        self.ime_input_state.popup_dismissed();
+    }
+
+    fn popup_repositioned(&mut self, _surface: ImePopupSurface) {}
+
+    fn parent_geometry(&self, _parent: &WlSurface) -> Rectangle<i32, Logical> {
+        self.ime_input_state.cursor_rect
+    }
+}
+
+impl TabletSeatHandler for CompositorState {}
+
+impl KeyboardShortcutsInhibitHandler for CompositorState {
+    fn keyboard_shortcuts_inhibit_state(&mut self) -> &mut KeyboardShortcutsInhibitState {
+        &mut self.keyboard_shortcuts_inhibit_state
+    }
+
+    fn new_inhibitor(&mut self, inhibitor: KeyboardShortcutsInhibitor) {
+        inhibitor.activate();
+    }
+}
+
+impl XdgSystemBellHandler for CompositorState {
+    fn ring(&mut self, surface: Option<WlSurface>) {
+        debug!(?surface, "xdg_system_bell ring");
+    }
+}
+
+impl XdgToplevelIconHandler for CompositorState {
+    fn set_icon(&mut self, toplevel: XdgToplevel, wl_surface: WlSurface) {
+        debug!(?toplevel, ?wl_surface, "xdg_toplevel_icon updated");
+    }
+}
+
+impl SessionLockHandler for CompositorState {
+    fn lock_state(&mut self) -> &mut SessionLockManagerState {
+        &mut self.session_lock_manager_state
+    }
+
+    fn lock(&mut self, confirmation: SessionLocker) {
+        confirmation.lock();
+    }
+
+    fn unlock(&mut self) {}
+
+    fn new_surface(&mut self, _surface: ExtLockSurface, _output: WlOutput) {}
+}
 
 #[cfg(test)]
 mod tests {
@@ -1273,6 +1541,10 @@ mod tests {
         assert!(state.layer_surfaces.is_empty());
         assert!(state.foreign_toplevel_tracker.is_empty());
         assert!(state.take_screencopy_requests().is_empty());
+        assert!(!state.idle_inhibit_tracker.is_inhibited());
+        assert!(state.pointer_constraint_state.is_empty());
+        assert_eq!(state.xdg_activation_tracker.active_token_count(), 0);
+        assert!(!state.ime_input_state.enabled);
     }
 
     #[test]

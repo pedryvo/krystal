@@ -278,7 +278,17 @@ impl LiveCompositorRuntime {
 
     /// Records input activity and ticks idle timers, returning any emitted [`IdleEvent`]s.
     pub fn tick_idle(&mut self, now: Instant) -> Vec<IdleEvent> {
-        self.idle_notifier.tick(now)
+        self.idle_notifier.tick(now, None)
+    }
+
+    /// Ticks idle timers while respecting active [`CompositorState::idle_inhibit_tracker`] inhibitors.
+    pub fn tick_idle_with_state(
+        &mut self,
+        now: Instant,
+        state: &CompositorState,
+    ) -> Vec<IdleEvent> {
+        self.idle_notifier
+            .tick(now, Some(&state.idle_inhibit_tracker))
     }
 
     /// Lazily starts `Xwayland` when an X11 client or explicit request requires it.
