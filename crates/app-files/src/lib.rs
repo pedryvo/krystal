@@ -6,5 +6,6 @@ pub mod ui;
 
 pub use ui::{
     AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget,
-    FileItem, FileManagerLayout, FileManagerRenderer, FileTab, TreeNode, ViewMode,
+    FileItem, FileManagerLayout, FileManagerRenderer, FileManagerState, FileTab, TreeNode,
+    ViewMode,
 };
