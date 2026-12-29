@@ -100,7 +100,11 @@
     body {
       background: var(--bg-grad);
       background-attachment: fixed;
-      padding: 68px 0 72px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 68px 0 44px;
       transition: background 0.35s ease;
     }
 
@@ -205,6 +209,8 @@
     .container {
       position: relative;
       z-index: 1;
+      flex: 1 0 auto;
+      width: 100%;
       max-width: 1020px;
       margin: 0 auto;
       padding: 18px 20px 28px;
@@ -556,9 +562,26 @@
       html { scroll-behavior: auto; }
     }
     @media (max-width: 640px) {
+      body {
+        background-attachment: scroll;
+        padding: 58px 0 0;
+      }
       .nav-links { display: none; }
       .hero { padding: 30px 18px 26px; }
       .section-body { padding: 18px; }
+      .taskbar {
+        position: relative;
+        height: auto;
+        min-height: 48px;
+        margin-top: 12px;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .tray {
+        gap: 8px;
+        font-size: 11.5px;
+      }
     }
   </style>
 </head>
@@ -574,7 +597,7 @@
       <a href="https://github.com/pedryvo/krystal/releases">Releases</a>
       <a href="https://github.com/pedryvo/krystal">GitHub</a>
     </nav>
-    <span class="ver-pill">v0.1.0-alpha.2</span>
+    <span class="ver-pill">v0.1.0-alpha.3</span>
   </header>
 
   <div class="bubbles" aria-hidden="true">
