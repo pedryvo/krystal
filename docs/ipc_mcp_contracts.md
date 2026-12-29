@@ -1,8 +1,8 @@
-# `kde35-rs` — IPC, D-Bus & MCP Contracts
+# `kde35-rs` (Krystal) — IPC, D-Bus & MCP Contracts
 
-> **Status:** Phase 0 Frozen Contract  
+> **Status:** Phases 0–17 Contract (`v0.1.0`)  
 > **Rust Crate:** `crates/kde35-protocol` (`kde35-protocol`)  
-> **Applies To:** `compositor`, `theme-engine`, `shell-kicker`, `app-files`, `app-amarok`, `plugin-host`, `ai-hub`, `kde35-cli`
+> **Applies To:** `compositor`, `theme-engine`, `shell-kicker`, `app-files` (`krate`), `app-amarok` (`kadenza`, `kde35-audio`), `app-utils` (`kde35-apps`), `plugin-host`, `ai-hub`, `kde35-cli` (`kde35-control`, `kde35-displays`, `kde35-session`)
 
 ---
 
@@ -116,7 +116,7 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
 | `compositor.output.configure` | `{ "name": string, "width": i32, "height": i32, "refresh_mhz": i32, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "transform"?: string, "vrr_enabled"?: bool, "primary"?: bool, "mirror_of"?: string }` | `{ "configured": bool, "name": string, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "vrr_enabled": bool, "primary": bool, "mirror_of": string? }` |
 
 #### D-Bus (`org.kde35.Compositor1`)
-- **Methods:** `ListWindows() -> s` (JSON `WindowInfo[]`), `FocusWindow(t window_id) -> b`, `CloseWindow(t window_id) -> b`, `TileWindow(t window_id, s direction) -> b`, `SwitchWorkspace(u workspace, s output) -> b`, `CaptureScreenshot(s mode, s output_path, b copy_to_clipboard) -> s`, `SetBlur(b enabled, u strength, u passes) -> b`.
+- **Methods:** `ListWindows() -> s` (JSON `WindowInfo[]`), `FocusWindow(t window_id) -> b`, `CloseWindow(t window_id) -> b`, `TileWindow(t window_id, s direction) -> b`, `SwitchWorkspace(u workspace, s output) -> b`, `SetDesktopAnimation(s animation) -> s` (mirrors `compositor.desktop.animation`), `SetEffects(s payload_json) -> s` (mirrors `compositor.effects.set`), `Dispatch(s action, as args) -> s` (mirrors `compositor.dispatch`), `ConfigureOutput(s payload_json) -> s` (mirrors `compositor.output.configure`), `CaptureScreenshot(s mode, s output_path, b copy_to_clipboard) -> s`, `SetBlur(b enabled, u strength, u passes) -> b`.
 - **Signals:**
   - `WindowEvent(s payload_json)` -> `WindowEventSignal` (`event`: `opened | closed | focused | moved | workspace_changed`, `window_id`, `app_id`, `title`, `workspace`)
   - `WorkspaceChanged(s payload_json)` -> `WorkspaceChangedSignal` (`previous`, `current`, `output`)
@@ -227,6 +227,84 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
      }
    }
    ```
+8. **`compositor.desktop.animation`**
+   ```json
+   {
+     "name": "compositor.desktop.animation",
+     "description": "Get or set the virtual desktop switch animation style.",
+     "inputSchema": {
+       "type": "object",
+       "properties": {
+         "animation": {
+           "type": "string",
+           "enum": ["slide_horizontal", "cube_rotate", "cross_fade", "zoom_out_in", "instant"]
+         }
+       }
+     }
+   }
+   ```
+9. **`compositor.effects.set`**
+   ```json
+   {
+     "name": "compositor.effects.set",
+     "description": "Configure Compiz-style wobbly windows, spring physics presets, and open/close/minimize effects.",
+     "inputSchema": {
+       "type": "object",
+       "properties": {
+         "effect": {
+           "type": "string",
+           "enum": ["none", "wobbly", "jelly_bounce", "magic_lamp", "burn_dissolve", "zoom_fade"]
+         },
+         "preset": {
+           "type": "string",
+           "enum": ["subtle", "classic_compiz", "super_jelly", "custom"]
+         },
+         "stiffness": { "type": "number" },
+         "friction": { "type": "number" },
+         "max_offset_px": { "type": "number" }
+       }
+     }
+   }
+   ```
+10. **`compositor.dispatch`**
+    ```json
+    {
+      "name": "compositor.dispatch",
+      "description": "Dispatch a compositor keybinding action dynamically (e.g. toggle_scratchpad, switcher_next, power_user_menu).",
+      "inputSchema": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": { "type": "string" },
+          "args": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+    ```
+11. **`compositor.output.configure`**
+    ```json
+    {
+      "name": "compositor.output.configure",
+      "description": "Configure monitor resolution, refresh rate, logical position, HiDPI scale factor, rotation, VRR, primary flag, or mirroring.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["name", "width", "height", "refresh_mhz", "logical_x", "logical_y", "scale_factor"],
+        "properties": {
+          "name": { "type": "string" },
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
+          "refresh_mhz": { "type": "integer", "minimum": 1 },
+          "logical_x": { "type": "integer" },
+          "logical_y": { "type": "integer" },
+          "scale_factor": { "type": "number", "minimum": 0.5, "maximum": 4.0 },
+          "transform": { "type": "string" },
+          "vrr_enabled": { "type": "boolean" },
+          "primary": { "type": "boolean" },
+          "mirror_of": { "type": "string" }
+        }
+      }
+    }
+    ```
 
 ---
 

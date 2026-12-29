@@ -86,8 +86,6 @@ OPTIONAL_BINS=(
     "kde35-displays"
     "kde35-apps"
     "kde35-control"
-    "dictation-superwhisper"
-    "volume-mixer"
 )
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -126,7 +124,7 @@ trap 'rm -rf "${TOPDIR}"' EXIT
 
 mkdir -p "${TOPDIR}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 PAYLOAD_DIR="${TOPDIR}/SOURCES/payload"
-mkdir -p "${PAYLOAD_DIR}/binaries" "${PAYLOAD_DIR}/packaging/applications" "${PAYLOAD_DIR}/themes" "${PAYLOAD_DIR}/plugins"
+mkdir -p "${PAYLOAD_DIR}/binaries" "${PAYLOAD_DIR}/packaging/applications" "${PAYLOAD_DIR}/assets" "${PAYLOAD_DIR}/themes" "${PAYLOAD_DIR}/plugins"
 
 for bin in "${CORE_BINS[@]}"; do
     install -Dm755 "${BINARIES_DIR}/${bin}" "${PAYLOAD_DIR}/binaries/${bin}"
@@ -141,10 +139,11 @@ done
 cp "${REPO_ROOT}/packaging/kde35-rs.desktop" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/portals.conf" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/applications/"*.desktop "${PAYLOAD_DIR}/packaging/applications/"
+cp "${REPO_ROOT}/assets/krystal-logo.svg" "${PAYLOAD_DIR}/assets/"
 cp "${REPO_ROOT}/themes/"*.toml "${PAYLOAD_DIR}/themes/"
 cp -a "${REPO_ROOT}/plugins/." "${PAYLOAD_DIR}/plugins/"
 mkdir -p "${PAYLOAD_DIR}/config"
-for cfg in bindings.toml bindings.conf; do
+for cfg in bindings.toml bindings.conf rules.toml; do
     if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
         cp "${REPO_ROOT}/config/${cfg}" "${PAYLOAD_DIR}/config/${cfg}"
     fi

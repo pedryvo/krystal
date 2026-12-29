@@ -90,8 +90,6 @@ OPTIONAL_BINS=(
     "kde35-displays"
     "kde35-apps"
     "kde35-control"
-    "dictation-superwhisper"
-    "volume-mixer"
 )
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -151,12 +149,14 @@ install -Dm644 "${REPO_ROOT}/packaging/portals.conf" \
 install -dm755 "${STAGE_DIR}/usr/share/applications"
 install -Dm644 "${REPO_ROOT}/packaging/applications/"*.desktop \
     "${STAGE_DIR}/usr/share/applications/"
+install -Dm644 "${REPO_ROOT}/assets/krystal-logo.svg" \
+    "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps/krystal.svg"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/themes"
 install -Dm644 "${REPO_ROOT}/themes/"*.toml "${STAGE_DIR}/usr/share/kde35-rs/themes/"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/plugins"
 cp -a "${REPO_ROOT}/plugins/." "${STAGE_DIR}/usr/share/kde35-rs/plugins/"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/config"
-for cfg in bindings.toml bindings.conf; do
+for cfg in bindings.toml bindings.conf rules.toml; do
     if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
         install -Dm644 "${REPO_ROOT}/config/${cfg}" "${STAGE_DIR}/usr/share/kde35-rs/config/${cfg}"
     fi
@@ -172,9 +172,9 @@ pkgname = ${PKG_NAME}
 pkgbase = ${PKG_NAME}
 pkgver = ${PKG_VERSION}-${PKG_REL}
 pkgdesc = Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland
-url = https://github.com/pedryvo/kde35-rs
+url = https://github.com/pedryvo/krystal
 builddate = ${BUILD_DATE}
-packager = pedryvo <https://github.com/pedryvo/kde35-rs>
+packager = pedryvo <https://github.com/pedryvo/krystal>
 size = ${INSTALLED_SIZE}
 arch = ${PKG_ARCH}
 license = GPL-3.0-only

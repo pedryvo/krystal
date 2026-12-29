@@ -4,7 +4,7 @@ Release:        1%{?dist}
 Summary:        Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland
 
 License:        GPL-3.0-only
-URL:            https://github.com/pedryvo/kde35-rs
+URL:            https://github.com/pedryvo/krystal
 
 Requires:       wayland-libs
 Requires:       libxkbcommon
@@ -58,22 +58,23 @@ done
 ln -s kde35-cli %{buildroot}%{_bindir}/kde35
 
 # Optional / Phase 10-14 binaries
-for extra_bin in kde35-audio kde35-displays kde35-apps kde35-control dictation-superwhisper volume-mixer; do
+for extra_bin in kde35-audio kde35-displays kde35-apps kde35-control; do
     if [ -f "%{_sourcedir}/payload/binaries/${extra_bin}" ]; then
         install -Dm755 "%{_sourcedir}/payload/binaries/${extra_bin}" "%{buildroot}%{_bindir}/${extra_bin}"
     fi
 done
 
-# Wayland session & xdg-desktop-portal config
+# Wayland session, xdg-desktop-portal config, .desktop entries & icon
 install -Dm644 %{_sourcedir}/payload/packaging/kde35-rs.desktop %{buildroot}%{_datadir}/wayland-sessions/kde35-rs.desktop
 install -Dm644 %{_sourcedir}/payload/packaging/portals.conf %{buildroot}%{_datadir}/xdg-desktop-portal/kde35-rs-portals.conf
 install -Dm644 %{_sourcedir}/payload/packaging/applications/*.desktop %{buildroot}%{_datadir}/applications/
+install -Dm644 %{_sourcedir}/payload/assets/krystal-logo.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/krystal.svg
 
-# Themes, built-in plugins & default keybindings config
+# Themes, built-in plugins & default keybindings/rules config
 install -Dm644 %{_sourcedir}/payload/themes/*.toml %{buildroot}%{_datadir}/kde35-rs/themes/
 cp -a %{_sourcedir}/payload/plugins/. %{buildroot}%{_datadir}/kde35-rs/plugins/
 install -dm755 %{buildroot}%{_datadir}/kde35-rs/config
-for cfg in bindings.toml bindings.conf; do
+for cfg in bindings.toml bindings.conf rules.toml; do
     if [ -f "%{_sourcedir}/payload/config/${cfg}" ]; then
         install -Dm644 "%{_sourcedir}/payload/config/${cfg}" "%{buildroot}%{_datadir}/kde35-rs/config/${cfg}"
     fi
@@ -90,8 +91,9 @@ done
 %{_datadir}/wayland-sessions/kde35-rs.desktop
 %{_datadir}/xdg-desktop-portal/kde35-rs-portals.conf
 %{_datadir}/applications/*.desktop
+%{_datadir}/icons/hicolor/scalable/apps/krystal.svg
 %{_datadir}/kde35-rs/
 
 %changelog
-* Tue Dec 29 2026 pedryvo <https://github.com/pedryvo/kde35-rs> - 0.1.0-1
+* Tue Dec 29 2026 pedryvo <https://github.com/pedryvo/krystal> - 0.1.0-1
 - Initial multi-distro RPM package for kde35-rs

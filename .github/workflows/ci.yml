@@ -36,16 +36,22 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
 
       - name: Run clippy
         run: cargo clippy --workspace -- -D warnings
 
       - name: Run tests
         run: cargo test --workspace
+
+      - name: Verify packaging scripts and templates
+        run: ./scripts/test-packaging.sh
 
   drm-kms-check:
     name: Check compositor (drm-kms)

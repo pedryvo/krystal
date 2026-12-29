@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Krate
+GenericName=File Manager
+Comment=Two-pane Crystal SVG file manager for Krystal
+Exec=krate
+TryExec=krate
+Icon=system-file-manager
+Categories=System;FileManager;Utility;
+Keywords=files;folder;directory;manager;krate;konqueror;
+Terminal=false
+StartupNotify=true

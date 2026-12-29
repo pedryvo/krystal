@@ -41,7 +41,8 @@ Try **Krystal** inside a nested Wayland window (`winit`) or install directly fro
 git clone https://github.com/pedryvo/krystal.git
 cd krystal
 
-# Launch a nested Krystal session (compositor + shell-kicker + ai-hub)
+# Build all workspace crates, then launch a nested Krystal session (compositor + shell-kicker + ai-hub)
+cargo build --workspace
 cargo run -p kde35-cli --bin kde35-session -- --backend winit
 ```
 
@@ -119,32 +120,42 @@ All compositor and shell shortcuts are **non-hardcoded** and user-customizable v
 | Shortcut | Action |
 | :--- | :--- |
 | `Super+Return` | Launch terminal (`ghostty` / `kitty` / `$TERMINAL`) |
+| `Super+E` / `Super+C` | Open **Krate** file manager / **Krystal Control Center** |
 | `Alt+F2` / `Super+Space` | Open **KRunner AI** command & MCP launcher |
 | `Super+Alt+Space` | Open **Power User Menu** |
 | `Super+D` | Toggle **Superwhisper** voice dictation |
-| `Super+Q` | Close active window |
-| `Super+S` | Toggle **Scratchpad** floating overlay |
-| `Super+T` / `Super+F` / `Super+Shift+F` | Toggle workspace tiling / fullscreen / floating |
-| `Super+Arrows` / `Super+Shift+Arrows` | Focus / move windows across tiling slots |
-| `Alt+Tab` | Open **Window Switcher** |
+| `Super+Q` / `Alt+F4` | Close active window (`killactive`) |
+| `Super+T` / `Super+M` / `Super+F` | Toggle workspace tiling / fullscreen / floating |
+| `Super+Arrows` / `Super+Shift+Arrows` | Focus / swap windows across tiling slots |
+| `Alt+Tab` / `Alt+Shift+Tab` | Cycle next / previous in **Window Switcher** |
 | `Super+1..8` / `Super+Shift+1..8` | Switch to / move window to Virtual Desktop `1..8` |
-| `Ctrl+Alt+Left` / `Right` | Cycle previous / next Virtual Desktop |
 | `Super+L` | Lock session (`ext-session-lock-v1`) |
-| `Print` / `Shift+Print` | Area / full-screen screenshot (`kde35 shot`) |
+| `Print` / `Super+Shift+S` / `Shift+Print` | Area / full-screen screenshot (`kde35 shot`) |
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Adjust master volume / mute |
 | `XF86AudioPlay` / `Next` / `Prev` | Media playback controls (MPRIS2) |
 
-Example `~/.config/krystal/bindings.conf` (Hyprland-style keybindings & `windowrule`s):
+Example `~/.config/krystal/bindings.conf` (Hyprland-style keybindings, see `config/bindings.conf`):
 ```ini
-bind = SUPER, Return, exec, ghostty
-bind = SUPER, Q, close_window
-bind = SUPER, S, toggle_scratchpad
-bind = ALT, F2, krunner
-bind = SUPER, Space, krunner
-bind = SUPER ALT, Space, power_menu
+$mainMod = SUPER
+$terminal = ghostty
 
-windowrule = float, class:^(pavucontrol|kde35-control)$
-windowrule = workspace 2, class:^(firefox)$
+bind = $mainMod, Return, exec, $terminal
+bind = $mainMod, E, exec, krate
+bind = $mainMod, Q, killactive
+bind = $mainMod, M, fullscreen
+bind = $mainMod, T, toggle_workspace_tiling
+bind = $mainMod, F, togglefloating
+bind = ALT, F2, krunner
+bind = $mainMod, Space, krunner
+bind = $mainMod ALT, Space, power_user_menu
+```
+
+Window rules are configured separately in `~/.config/krystal/rules.toml` (see `config/rules.toml`):
+```toml
+[[rule]]
+app_id = "kde35-control"
+floating = true
+center = true
 ```
 
 ---

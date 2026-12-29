@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install kde35-rs Wayland session desktop entry, xdg-desktop-portal config,
-# and (when built) the kde35-compositor binary.
+# themes, plugins, default config, application .desktop files, icon, and
+# built workspace binaries.
 
 set -euo pipefail
 
@@ -57,7 +58,8 @@ done
 
 DESKTOP_SRC="${REPO_ROOT}/packaging/kde35-rs.desktop"
 PORTALS_SRC="${REPO_ROOT}/packaging/portals.conf"
-BIN_SRC="${REPO_ROOT}/target/release/kde35-compositor"
+LOGO_SRC="${REPO_ROOT}/assets/krystal-logo.svg"
+RELEASE_DIR="${REPO_ROOT}/target/release"
 
 if [[ ! -f "$DESKTOP_SRC" ]]; then
     echo "Error: missing ${DESKTOP_SRC}" >&2
@@ -74,6 +76,9 @@ fi
 
 SESSIONS_DIR="${DESTDIR}${PREFIX}/share/wayland-sessions"
 PORTALS_DIR="${DESTDIR}${PREFIX}/share/xdg-desktop-portal"
+APPS_DIR="${DESTDIR}${PREFIX}/share/applications"
+ICON_DST="${DESTDIR}${PREFIX}/share/icons/hicolor/scalable/apps/krystal.svg"
+DATA_DIR="${DESTDIR}${PREFIX}/share/kde35-rs"
 BIN_DIR="${DESTDIR}${PREFIX}/bin"
 
 run_install() {
@@ -89,12 +94,87 @@ run_install() {
     fi
 }
 
+run_copy_dir() {
+    local src="$1"
+    local dst="$2"
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "[dry-run] install -dm755 ${dst} && cp -a ${src}/. ${dst}/"
+    else
+        install -dm755 "${dst}"
+        cp -a "${src}/." "${dst}/"
+        echo "Installed ${dst}/"
+    fi
+}
+
 run_install 644 "${DESKTOP_SRC}" "${SESSIONS_DIR}/kde35-rs.desktop"
 run_install 644 "${PORTALS_SRC}" "${PORTALS_DIR}/kde35-rs-portals.conf"
 
-if [[ -x "${BIN_SRC}" ]]; then
-    run_install 755 "${BIN_SRC}" "${BIN_DIR}/kde35-compositor"
-else
-    echo "Note: ${BIN_SRC} not found; skipping binary install."
-    echo "Build it with: cargo build --release -p compositor --features drm-kms"
+if [[ -f "${LOGO_SRC}" ]]; then
+    run_install 644 "${LOGO_SRC}" "${ICON_DST}"
+fi
+
+for app_desktop in "${REPO_ROOT}/packaging/applications/"*.desktop; do
+    if [[ -f "${app_desktop}" ]]; then
+        run_install 644 "${app_desktop}" "${APPS_DIR}/$(basename "${app_desktop}")"
+    fi
+done
+
+for theme_file in "${REPO_ROOT}/themes/"*.toml; do
+    if [[ -f "${theme_file}" ]]; then
+        run_install 644 "${theme_file}" "${DATA_DIR}/themes/$(basename "${theme_file}")"
+    fi
+done
+
+if [[ -d "${REPO_ROOT}/plugins" ]]; then
+    run_copy_dir "${REPO_ROOT}/plugins" "${DATA_DIR}/plugins"
+fi
+
+for cfg in bindings.toml bindings.conf rules.toml; do
+    if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
+        run_install 644 "${REPO_ROOT}/config/${cfg}" "${DATA_DIR}/config/${cfg}"
+    fi
+done
+
+BIN_MAPPINGS=(
+    "compositor:kde35-compositor"
+    "kde35-session:kde35-session"
+    "kde35-cli:kde35-cli"
+    "ai-hub:ai-hub"
+    "shell-kicker:shell-kicker"
+    "krate:krate"
+    "kadenza:kadenza"
+    "kde35-control:kde35-control"
+    "kde35-audio:kde35-audio"
+    "kde35-displays:kde35-displays"
+    "kde35-apps:kde35-apps"
+)
+
+MISSING_BINS=0
+for mapping in "${BIN_MAPPINGS[@]}"; do
+    src_name="${mapping%%:*}"
+    dst_name="${mapping##*:}"
+    src_path="${RELEASE_DIR}/${src_name}"
+    if [[ -x "${src_path}" ]]; then
+        run_install 755 "${src_path}" "${BIN_DIR}/${dst_name}"
+    elif [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "[dry-run] if built: install -Dm755 ${src_path} ${BIN_DIR}/${dst_name}"
+    else
+        MISSING_BINS=1
+    fi
+done
+
+if [[ -x "${RELEASE_DIR}/kde35-cli" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "[dry-run] ln -sf kde35-cli ${BIN_DIR}/kde35"
+    else
+        ln -sf kde35-cli "${BIN_DIR}/kde35"
+        echo "Linked ${BIN_DIR}/kde35 -> kde35-cli"
+    fi
+fi
+
+if [[ "$MISSING_BINS" -eq 1 ]]; then
+    echo "Note: some release binaries were not found in ${RELEASE_DIR}; build them with:"
+    echo "  cargo build --release --workspace --exclude compositor"
+    echo "  cargo build --release -p compositor --features drm-kms"
 fi

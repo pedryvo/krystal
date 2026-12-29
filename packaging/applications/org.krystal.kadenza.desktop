@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Kadenza
+GenericName=Music Player
+Comment=Three-pane music player with SQLite FTS5 indexing and MPRIS2 for Krystal
+Exec=kadenza
+TryExec=kadenza
+Icon=multimedia-player
+Categories=AudioVideo;Audio;Player;
+Keywords=music;audio;player;amarok;kadenza;mp3;flac;
+Terminal=false
+StartupNotify=true
