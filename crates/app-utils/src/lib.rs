@@ -4,6 +4,7 @@ pub mod blocks;
 pub mod calc;
 pub mod colors;
 mod common;
+pub mod control_center;
 mod game_ui;
 pub mod memory;
 pub mod mines;

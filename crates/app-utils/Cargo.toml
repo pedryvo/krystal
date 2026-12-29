@@ -8,6 +8,10 @@ license.workspace = true
 name = "kde35-apps"
 path = "src/main.rs"
 
+[[bin]]
+name = "kde35-control"
+path = "src/bin/kde35-control.rs"
+
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 kde35-protocol = { path = "../kde35-protocol" }
@@ -16,6 +20,7 @@ tiny-skia = { workspace = true }
 resvg = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+toml = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
