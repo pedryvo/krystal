@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.quick-notes"
+id = "org.krystal.quick-notes"
 name = "Quick Notes"
 version = "0.1.0"
 icon = "knotes"
@@ -12,5 +12,5 @@ entrypoint = "./bin/quick-notes"
 
 [permissions]
 network = false
-filesystem = ["~/.local/share/kde35"]
+filesystem = ["~/.local/share/krystal"]
 ipc = false

@@ -307,7 +307,7 @@ impl XdgActivationTracker {
     ) -> String {
         let seq = self.next_seq;
         self.next_seq = self.next_seq.saturating_add(1);
-        let token = format!("kde35-act-{seq:08x}");
+        let token = format!("krystal-act-{seq:08x}");
         self.register_token(token.clone(), app_id, source_surface, now);
         token
     }
@@ -499,7 +499,7 @@ mod tests {
         let mut tracker = XdgActivationTracker::new(Duration::from_secs(10));
 
         let token = tracker.create_token(
-            Some("org.kde35.Konqueror".to_string()),
+            Some("org.krystal.Konqueror".to_string()),
             Some("surf-launcher".to_string()),
             t0,
         );
@@ -510,7 +510,7 @@ mod tests {
             .activate(&token, "surf-konqueror", t0 + Duration::from_secs(2))
             .expect("valid activation token");
         assert_eq!(handoff.target_surface, "surf-konqueror");
-        assert_eq!(handoff.app_id.as_deref(), Some("org.kde35.Konqueror"));
+        assert_eq!(handoff.app_id.as_deref(), Some("org.krystal.Konqueror"));
         assert_eq!(handoff.source_surface.as_deref(), Some("surf-launcher"));
         assert_eq!(tracker.active_token_count(), 0);
         assert!(

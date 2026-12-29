@@ -11,12 +11,12 @@ from pathlib import Path
 import sys
 from typing import Any
 
-PLUGIN_ID = "org.kde35.quick-notes"
-DEFAULT_NOTES_PATH = "~/.local/share/kde35/notes.md"
+PLUGIN_ID = "org.krystal.quick-notes"
+DEFAULT_NOTES_PATH = "~/.local/share/krystal/notes.md"
 
 
 def resolve_notes_path(cli_path: str | None) -> Path:
-    raw = cli_path or os.environ.get("KDE35_NOTES_FILE") or DEFAULT_NOTES_PATH
+    raw = cli_path or os.environ.get("KRYSTAL_NOTES_FILE") or DEFAULT_NOTES_PATH
     return Path(os.path.expanduser(raw))
 
 

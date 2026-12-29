@@ -68,7 +68,7 @@ void main() {
 }
 "#;
 
-/// Window effect style selectable via `compositor.effects.set` and `kde35-control`.
+/// Window effect style selectable via `compositor.effects.set` and `krystal-control`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum WindowEffectStyle {
@@ -1092,7 +1092,7 @@ fn smoothstep(t: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::{ipc::handle_request, state::CompositorState};
-    use kde35_protocol::ipc::IpcRequest;
+    use krystal_protocol::ipc::IpcRequest;
     use serde_json::json;
     use smithay::reexports::wayland_server::Display;
 

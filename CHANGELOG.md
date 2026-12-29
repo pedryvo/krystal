@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **Krystal** (`kde35-rs`) are documented in this file.
+All notable changes to **Krystal** (`krystal`) are documented in this file.
 
 ## [0.1.0] - 2026-12-29
 
@@ -11,9 +11,9 @@ All notable changes to **Krystal** (`kde35-rs`) are documented in this file.
 - **Built-in Apps:**
   - **Krate (`krate`):** 2-pane Crystal SVG file manager with async operations, Freedesktop trash, and mandatory AI diff confirmation modal.
   - **Kadenza (`kadenza`):** 3-pane music player with SQLite FTS5 search, `lofty` metadata/cover art, `rodio` playback, and MPRIS2.
-  - **Krystal Audio & EQ (`kde35-audio`):** PipeWire mixer and 10-band graphic equalizer.
-  - **Krystal Displays (`kde35-displays`):** HyprMon-style 2D monitor arrangement and HiDPI/VRR configurator.
-  - **Krystal Control Center (`kde35-control`):** Unified KDE 3.5-style settings hub.
-  - **Mini-Apps (`kde35-apps`):** 7 utilities (`calc`, `notes`, `shot`, `view`, `sysmon`, `colors`, `timer`) and 3 classic games (`mines`, `blocks`, `memory`).
+  - **Krystal Audio & EQ (`krystal-audio`):** PipeWire mixer and 10-band graphic equalizer.
+  - **Krystal Displays (`krystal-displays`):** HyprMon-style 2D monitor arrangement and HiDPI/VRR configurator.
+  - **Krystal Control Center (`krystal-control`):** Unified KDE 3.5-style settings hub.
+  - **Mini-Apps (`krystal-apps`):** 7 utilities (`calc`, `notes`, `shot`, `view`, `sysmon`, `colors`, `timer`) and 3 classic games (`mines`, `blocks`, `memory`).
 - **AI Hub & Voice (`ai-hub`):** Native MCP server, KRunner AI (`Alt+F2` / `Super+Space`), clipboard daemon, Superwhisper dictation (`Super+D`), and 13 sandboxed declarative plugins (`plugin-host`).
-- **CLI & Packaging (`kde35-cli`, `packaging/`, `scripts/`):** `kde35` CLI, `kde35-session` supervisor, `kde35 doctor`, and automated Arch (`pacman`), Debian/Ubuntu (`apt`), and Fedora/RHEL (`dnf`) repository builders.
+- **CLI & Packaging (`krystal-cli`, `packaging/`, `scripts/`):** `krystal` CLI, `krystal-session` supervisor, `krystal doctor`, and automated Arch (`pacman`), Debian/Ubuntu (`apt`), and Fedora/RHEL (`dnf`) repository builders.

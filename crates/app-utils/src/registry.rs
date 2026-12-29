@@ -1,4 +1,4 @@
-//! Registry and launcher dispatch for the 10 `kde35-apps` mini-utilities and micro-games.
+//! Registry and launcher dispatch for the 10 `krystal-apps` mini-utilities and micro-games.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use theme_engine::ThemeManifest;
 
-/// K-Menu category for a `kde35-apps` mini-application.
+/// K-Menu category for a `krystal-apps` mini-application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AppCategory {
     Utilities,
@@ -23,7 +23,7 @@ impl AppCategory {
     }
 }
 
-/// Metadata for a single `kde35-apps` mini-utility or micro-game.
+/// Metadata for a single `krystal-apps` mini-utility or micro-game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MiniAppEntry {
     /// CLI subcommand name (e.g. `"calc"`).
@@ -40,7 +40,7 @@ pub struct MiniAppEntry {
     pub desktop_id: &'static str,
 }
 
-/// Catalog of all 10 built-in `kde35-apps` mini-utilities and micro-games.
+/// Catalog of all 10 built-in `krystal-apps` mini-utilities and micro-games.
 pub const MINI_APPS: [MiniAppEntry; 10] = [
     MiniAppEntry {
         name: "calc",
@@ -48,7 +48,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/accessories-calculator",
         category: AppCategory::Utilities,
         description: "Scientific and desktop calculator",
-        desktop_id: "kde35-calc",
+        desktop_id: "krystal-calc",
     },
     MiniAppEntry {
         name: "notes",
@@ -56,7 +56,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/kwrite",
         category: AppCategory::Utilities,
         description: "Sticky notes and quick Markdown scratchpad",
-        desktop_id: "kde35-notes",
+        desktop_id: "krystal-notes",
     },
     MiniAppEntry {
         name: "timer",
@@ -64,7 +64,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/clock",
         category: AppCategory::Utilities,
         description: "Countdown timer, stopwatch, and Pomodoro",
-        desktop_id: "kde35-timer",
+        desktop_id: "krystal-timer",
     },
     MiniAppEntry {
         name: "shot",
@@ -72,7 +72,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/camera",
         category: AppCategory::Utilities,
         description: "Screenshot and region capture utility",
-        desktop_id: "kde35-shot",
+        desktop_id: "krystal-shot",
     },
     MiniAppEntry {
         name: "view",
@@ -80,7 +80,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "mime/image",
         category: AppCategory::Utilities,
         description: "Lightweight Crystal image viewer",
-        desktop_id: "kde35-view",
+        desktop_id: "krystal-view",
     },
     MiniAppEntry {
         name: "sysmon",
@@ -88,7 +88,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/ksysguard",
         category: AppCategory::Utilities,
         description: "System CPU, memory, and process monitor",
-        desktop_id: "kde35-sysmon",
+        desktop_id: "krystal-sysmon",
     },
     MiniAppEntry {
         name: "colors",
@@ -96,7 +96,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/colors",
         category: AppCategory::Utilities,
         description: "Color picker, palette, and hex/RGB inspector",
-        desktop_id: "kde35-colors",
+        desktop_id: "krystal-colors",
     },
     MiniAppEntry {
         name: "mines",
@@ -104,7 +104,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/clanbomber",
         category: AppCategory::Games,
         description: "Classic KDE 3.5 Minesweeper",
-        desktop_id: "kde35-mines",
+        desktop_id: "krystal-mines",
     },
     MiniAppEntry {
         name: "blocks",
@@ -112,7 +112,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/package_games_arcade",
         category: AppCategory::Games,
         description: "Classic falling-blocks puzzle game",
-        desktop_id: "kde35-blocks",
+        desktop_id: "krystal-blocks",
     },
     MiniAppEntry {
         name: "memory",
@@ -120,11 +120,11 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         icon_id: "app/package_games_card",
         category: AppCategory::Games,
         description: "Crystal card-matching memory game",
-        desktop_id: "kde35-memory",
+        desktop_id: "krystal-memory",
     },
 ];
 
-/// Parsed launch configuration for `kde35-apps <name>`.
+/// Parsed launch configuration for `krystal-apps <name>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LaunchConfig {
     pub app_name: String,
@@ -160,7 +160,7 @@ pub fn apps_by_category(category: AppCategory) -> Vec<&'static MiniAppEntry> {
 
 /// Formats the `--list` output grouped by category.
 pub fn format_app_list() -> String {
-    let mut out = String::from("Available kde35-apps mini-applications:\n");
+    let mut out = String::from("Available krystal-apps mini-applications:\n");
     for category in [AppCategory::Utilities, AppCategory::Games] {
         let _ = writeln!(out, "\n  [{}]", category.as_str());
         for app in apps_by_category(category) {
@@ -177,11 +177,11 @@ pub fn format_app_list() -> String {
 /// Formats the `--help` usage text.
 pub fn format_help() -> String {
     let mut out = String::from(
-        "kde35-apps — KDE 3.5-inspired mini-utilities and micro-games\n\n\
+        "krystal-apps — KDE 3.5-inspired mini-utilities and micro-games\n\n\
          USAGE:\n\
-         \tkde35-apps <name> [--headless] [--scale <f32>] [--theme <path>]\n\
-         \tkde35-apps --list\n\
-         \tkde35-apps --help\n\n\
+         \tkrystal-apps <name> [--headless] [--scale <f32>] [--theme <path>]\n\
+         \tkrystal-apps --list\n\
+         \tkrystal-apps --help\n\n\
          OPTIONS:\n\
          \t--headless       Run in headless render/smoke mode without opening a Wayland window\n\
          \t--scale <f32>    Override display scale factor (default: 1.0)\n\
@@ -225,7 +225,7 @@ pub fn launch_app_by_name(config: &LaunchConfig) -> Result<()> {
 
     let Some(entry) = find_app(&config.app_name) else {
         bail!(
-            "unknown mini-app '{}'. Run `kde35-apps --list` to see all 10 apps.",
+            "unknown mini-app '{}'. Run `krystal-apps --list` to see all 10 apps.",
             config.app_name
         );
     };
@@ -239,7 +239,7 @@ pub fn launch_app_by_name(config: &LaunchConfig) -> Result<()> {
         theme = %manifest.name,
         headless = config.headless,
         scale = config.scale,
-        "launching kde35-apps mini-app"
+        "launching krystal-apps mini-app"
     );
 
     match entry.name {
@@ -281,7 +281,7 @@ fn run_window_app<A: theme_engine::WindowApp + 'static>(
         let (w, h) = app.initial_size();
         let pixmap = theme_engine::WindowHost::render_once_headless(&mut app, w, h, config.scale)?;
         println!(
-            "kde35-apps: {} ({}) [headless {}x{} scale={:.2}]",
+            "krystal-apps: {} ({}) [headless {}x{} scale={:.2}]",
             entry.name,
             entry.title,
             pixmap.width(),

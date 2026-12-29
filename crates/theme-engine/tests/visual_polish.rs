@@ -440,7 +440,7 @@ fn external_sync_generator_produces_consistent_palettes_for_all_presets() {
         .duration_since(UNIX_EPOCH)
         .expect("system clock after epoch")
         .as_nanos();
-    let temp_root = std::env::temp_dir().join(format!("kde35_visual_polish_sync_{nonce}"));
+    let temp_root = std::env::temp_dir().join(format!("krystal_visual_polish_sync_{nonce}"));
     fs::create_dir_all(&temp_root).expect("create temp sync dir");
 
     for manifest in &presets {
@@ -466,11 +466,12 @@ fn external_sync_generator_produces_consistent_palettes_for_all_presets() {
 
         let gtk3 = fs::read_to_string(preset_dir.join("gtk-3.0/gtk.css")).expect("read gtk3");
         let gtk4 = fs::read_to_string(preset_dir.join("gtk-4.0/gtk.css")).expect("read gtk4");
-        let qt6 = fs::read_to_string(preset_dir.join("qt6ct/colors/kde35.conf")).expect("read qt6");
-        let kvantum = fs::read_to_string(preset_dir.join("Kvantum/kde35/kde35.kvconfig"))
+        let qt6 =
+            fs::read_to_string(preset_dir.join("qt6ct/colors/krystal.conf")).expect("read qt6");
+        let kvantum = fs::read_to_string(preset_dir.join("Kvantum/krystal/krystal.kvconfig"))
             .expect("read kvantum");
         let wallpaper =
-            fs::read_to_string(preset_dir.join("kde35/wallpaper.toml")).expect("read wallpaper");
+            fs::read_to_string(preset_dir.join("krystal/wallpaper.toml")).expect("read wallpaper");
 
         for (name, body) in [
             ("gtk3", &gtk3),

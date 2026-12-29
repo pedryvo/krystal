@@ -1,4 +1,4 @@
-# Krystal (kde35-rs) default keybindings — TOML format
+# Krystal (krystal) default keybindings — TOML format
 # Copy to ~/.config/krystal/bindings.toml to customize.
 # Supports: variables, source = [...], [[unbind]], [[bind]].
 
@@ -26,7 +26,7 @@ args = "krate"
 mods = ["$mainMod"]
 key = "C"
 action = "exec"
-args = "kde35-control"
+args = "krystal-control"
 
 [[bind]]
 mods = ["ALT"]
@@ -239,19 +239,19 @@ action = "lock_session"
 mods = []
 key = "Print"
 action = "exec"
-args = "kde35 shot area"
+args = "krystal shot area"
 
 [[bind]]
 mods = ["$mainMod", "SHIFT"]
 key = "S"
 action = "exec"
-args = "kde35 shot area"
+args = "krystal shot area"
 
 [[bind]]
 mods = ["SHIFT"]
 key = "Print"
 action = "exec"
-args = "kde35 shot full"
+args = "krystal shot full"
 
 [[bind]]
 mods = []

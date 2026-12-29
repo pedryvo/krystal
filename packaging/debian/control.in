@@ -1,5 +1,4 @@
 Package: krystal
-Provides: kde35-rs
 Version: @VERSION@
 Section: x11
 Priority: optional
@@ -10,6 +9,6 @@ Depends: libc6, libwayland-client0, libwayland-server0, libxkbcommon0, libpixman
 Recommends: grim, slurp, wl-clipboard, wf-recorder, pipewire, wireplumber, python3
 Description: Classic KDE 3.5 desktop experience reimagined in Rust + Wayland
  Clean-room KDE 3.5 desktop environment built with Smithay, cosmic-text,
- resvg, and tiny-skia. Includes kde35-compositor, shell-kicker, krate,
- kadenza, ai-hub, kde35-cli, kde35-session, kde35-audio, kde35-displays,
+ resvg, and tiny-skia. Includes krystal-compositor, shell-kicker, krate,
+ kadenza, ai-hub, krystal-cli, krystal-session, krystal-audio, krystal-displays,
  themes, and declarative plugins.

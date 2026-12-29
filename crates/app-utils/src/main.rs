@@ -1,4 +1,4 @@
-//! `kde35-apps` — unified launcher for `app-utils` mini-utilities and micro-games.
+//! `krystal-apps` — unified launcher for `app-utils` mini-utilities and micro-games.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -43,16 +43,16 @@ where
                 theme_path = Some(PathBuf::from(raw));
             }
             other if other.starts_with('-') => {
-                bail!("unknown flag '{other}'. Run `kde35-apps --help` for usage.");
+                bail!("unknown flag '{other}'. Run `krystal-apps --help` for usage.");
             }
             positional => {
                 if app_name.is_some() {
                     if app_name.as_deref() == Some("view") {
-                        // Accept optional file path argument for `kde35-apps view <path>`.
+                        // Accept optional file path argument for `krystal-apps view <path>`.
                         continue;
                     }
                     bail!(
-                        "unexpected extra argument '{positional}'. Run `kde35-apps --help` for usage."
+                        "unexpected extra argument '{positional}'. Run `krystal-apps --help` for usage."
                     );
                 }
                 app_name = Some(positional.to_string());
@@ -93,7 +93,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("kde35-apps: {err}");
+            eprintln!("krystal-apps: {err}");
             ExitCode::FAILURE
         }
     }

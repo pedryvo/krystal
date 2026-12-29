@@ -1,4 +1,4 @@
-//! Declarative plugin host for kde35-rs: plugin.toml loader, sandboxed JSON-RPC/WASM/D-Bus runtimes.
+//! Declarative plugin host for krystal: plugin.toml loader, sandboxed JSON-RPC/WASM/D-Bus runtimes.
 
 pub mod bridge;
 pub mod error;
@@ -29,7 +29,7 @@ mod tests {
     fn plugin_manifest_toml_parsing_and_round_trip() {
         let raw = r#"
 [plugin]
-id = "org.kde35.weather"
+id = "org.krystal.weather"
 name = "Weather Applet"
 version = "0.1.0"
 icon = "weather-clear"
@@ -47,7 +47,7 @@ ipc = false
 "#;
 
         let manifest = PluginManifest::from_toml_str(raw).expect("parse plugin.toml");
-        assert_eq!(manifest.plugin.id, "org.kde35.weather");
+        assert_eq!(manifest.plugin.id, "org.krystal.weather");
         assert_eq!(manifest.extension.slot, PluginSlot::KickerApplet);
         assert_eq!(manifest.extension.runtime, PluginRuntime::Process);
         assert!(manifest.permissions.network);
@@ -95,7 +95,7 @@ ipc = false
             let raw = format!(
                 r#"
 [plugin]
-id = "org.kde35.test"
+id = "org.krystal.test"
 name = "Test"
 version = "0.1.0"
 icon = "system-run"
@@ -200,7 +200,7 @@ entrypoint = "plugin.wasm"
             static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let dir = std::env::temp_dir().join(format!(
-                "kde35-plugin-host-{prefix}-{}-{n}",
+                "krystal-plugin-host-{prefix}-{}-{n}",
                 std::process::id()
             ));
             std::fs::create_dir_all(&dir).expect("create temp dir");
@@ -238,7 +238,7 @@ entrypoint = "plugin.wasm"
             p1.join("plugin.toml"),
             r#"
 [plugin]
-id = "org.kde35.weather"
+id = "org.krystal.weather"
 name = "Weather"
 version = "0.1.0"
 icon = "weather-clear"
@@ -261,7 +261,7 @@ ipc = false
             p2.join("plugin.toml"),
             r#"
 [plugin]
-id = "org.kde35.sysmon"
+id = "org.krystal.sysmon"
 name = "SysMon"
 version = "0.2.0"
 icon = "utilities-system-monitor"
@@ -282,13 +282,13 @@ ipc = true
 
         let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
         assert_eq!(registry.len(), 2);
-        let weather = registry.get("org.kde35.weather").expect("weather plugin");
+        let weather = registry.get("org.krystal.weather").expect("weather plugin");
         assert!(weather.manifest.permissions.network);
         assert!(!weather.manifest.permissions.ipc);
         assert_eq!(registry.list_by_slot(PluginSlot::AmarokPanel).len(), 1);
         assert_eq!(
             registry
-                .resolve_entrypoint("org.kde35.weather")
+                .resolve_entrypoint("org.krystal.weather")
                 .expect("entrypoint"),
             p1.join("./run.sh")
         );
@@ -303,7 +303,7 @@ ipc = true
             p1.join("plugin.toml"),
             r#"
 [plugin]
-id = "org.kde35.bad"
+id = "org.krystal.bad"
 name = "Bad"
 version = "0.1.0"
 icon = "dialog-error"
@@ -344,7 +344,7 @@ done
             plugin_dir.join("plugin.toml"),
             r#"
 [plugin]
-id = "org.kde35.hello"
+id = "org.krystal.hello"
 name = "Hello Applet"
 version = "0.1.0"
 icon = "weather-clear"
@@ -364,14 +364,17 @@ ipc = false
         .expect("write plugin.toml");
 
         let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
-        let plugin = registry.get("org.kde35.hello").expect("registered");
+        let plugin = registry.get("org.krystal.hello").expect("registered");
 
         let mut host = ProcessPluginHost::new();
         host.spawn(plugin).expect("spawn sh plugin");
-        assert_eq!(host.status("org.kde35.hello"), Some(PluginStatus::Running));
+        assert_eq!(
+            host.status("org.krystal.hello"),
+            Some(PluginStatus::Running)
+        );
 
         let widget_tree = host
-            .render_widget("org.kde35.hello", json!({ "width": 320, "height": 80 }))
+            .render_widget("org.krystal.hello", json!({ "width": 320, "height": 80 }))
             .await
             .expect("render_widget RPC");
 
@@ -423,8 +426,11 @@ ipc = false
             bridge_1x.spacing_px(SemanticSpacing::Normal) * 2
         );
 
-        host.stop("org.kde35.hello").await.expect("stop plugin");
-        assert_eq!(host.status("org.kde35.hello"), Some(PluginStatus::Stopped));
+        host.stop("org.krystal.hello").await.expect("stop plugin");
+        assert_eq!(
+            host.status("org.krystal.hello"),
+            Some(PluginStatus::Stopped)
+        );
     }
 
     #[tokio::test]
@@ -446,7 +452,7 @@ exec sleep 10
             plugin_dir.join("plugin.toml"),
             r#"
 [plugin]
-id = "org.kde35.crasher"
+id = "org.krystal.crasher"
 name = "Crasher"
 version = "0.1.0"
 icon = "dialog-warning"
@@ -461,11 +467,11 @@ entrypoint = "./crasher.sh"
         .expect("write crasher plugin.toml");
 
         let registry = PluginRegistry::load_from_dir(root.path()).expect("load registry");
-        let plugin = registry.get("org.kde35.crasher").expect("crasher");
+        let plugin = registry.get("org.krystal.crasher").expect("crasher");
 
         let mut host = ProcessPluginHost::with_timeout(std::time::Duration::from_secs(5));
         host.spawn(plugin).expect("spawn crasher");
-        let pid = host.pid("org.kde35.crasher").expect("child pid");
+        let pid = host.pid("org.krystal.crasher").expect("child pid");
 
         // Kill the child process with SIGKILL (kill -9) mid-flight while host awaits stdout.
         let killer = tokio::spawn(async move {
@@ -479,7 +485,7 @@ entrypoint = "./crasher.sh"
         });
 
         let result = host
-            .call("org.kde35.crasher", "render_widget", json!({}))
+            .call("org.krystal.crasher", "render_widget", json!({}))
             .await;
         killer.await.expect("killer task");
 
@@ -488,15 +494,15 @@ entrypoint = "./crasher.sh"
             "expected ProcessCrashed, got {result:?}"
         );
         assert_eq!(
-            host.status("org.kde35.crasher"),
+            host.status("org.krystal.crasher"),
             Some(PluginStatus::Crashed)
         );
-        assert!(host.pid("org.kde35.crasher").is_none());
-        assert!(host.last_error("org.kde35.crasher").is_some());
+        assert!(host.pid("org.krystal.crasher").is_none());
+        assert!(host.last_error("org.krystal.crasher").is_some());
 
         // Subsequent calls on a crashed plugin must also fail cleanly without panicking.
         let second = host
-            .call("org.kde35.crasher", "render_widget", json!({}))
+            .call("org.krystal.crasher", "render_widget", json!({}))
             .await;
         assert!(matches!(second, Err(PluginError::ProcessCrashed { .. })));
     }

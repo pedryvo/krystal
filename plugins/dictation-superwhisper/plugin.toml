@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.dictation-superwhisper"
+id = "org.krystal.dictation-superwhisper"
 name = "Superwhisper Dictation"
 version = "0.1.0"
 icon = "audio-input-microphone"

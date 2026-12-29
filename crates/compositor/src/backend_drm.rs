@@ -1,4 +1,4 @@
-//! DRM/KMS + `libinput` + `libseat` bare-metal Wayland backend for `kde35-rs`.
+//! DRM/KMS + `libinput` + `libseat` bare-metal Wayland backend for `krystal`.
 //!
 //! Hardware session initialization (`libseat`, `udev`, DRM/KMS, and `libinput`)
 //! is gated behind the `drm-kms` Cargo feature so that development builds and
@@ -1466,12 +1466,12 @@ mod tests {
 
     #[test]
     fn validate_packaging_desktop_entry_and_portals() {
-        let desktop = include_str!("../../../packaging/kde35-rs.desktop");
+        let desktop = include_str!("../../../packaging/krystal.desktop");
         assert!(desktop.contains("[Desktop Entry]"));
-        assert!(desktop.contains("Exec=kde35-session --backend drm"));
+        assert!(desktop.contains("Exec=krystal-session --backend drm"));
         assert!(desktop.contains("Type=Application"));
         assert!(desktop.contains("Name="));
-        assert!(desktop.contains("DesktopNames=kde35-rs"));
+        assert!(desktop.contains("DesktopNames=krystal"));
 
         let portals = include_str!("../../../packaging/portals.conf");
         assert!(portals.contains("[preferred]"));

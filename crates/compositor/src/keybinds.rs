@@ -128,7 +128,7 @@ impl KeybindRegistry {
         );
         reg.bind(
             KeyCombo::new(super_only, InputKey::KeyC),
-            KeybindAction::Exec("kde35-control".to_string()),
+            KeybindAction::Exec("krystal-control".to_string()),
         );
         reg.bind(
             KeyCombo::new(alt_only, InputKey::F2),
@@ -239,15 +239,15 @@ impl KeybindRegistry {
         );
         reg.bind(
             KeyCombo::new(none, InputKey::Print),
-            KeybindAction::Exec("kde35 shot area".to_string()),
+            KeybindAction::Exec("krystal shot area".to_string()),
         );
         reg.bind(
             KeyCombo::new(super_shift, InputKey::KeyS),
-            KeybindAction::Exec("kde35 shot area".to_string()),
+            KeybindAction::Exec("krystal shot area".to_string()),
         );
         reg.bind(
             KeyCombo::new(shift_only, InputKey::Print),
-            KeybindAction::Exec("kde35 shot full".to_string()),
+            KeybindAction::Exec("krystal shot full".to_string()),
         );
         reg.bind(
             KeyCombo::new(none, InputKey::XF86AudioRaiseVolume),
@@ -981,7 +981,7 @@ mod tests {
     fn make_temp_dir(label: &str) -> PathBuf {
         let id = TEST_DIR_COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "kde35-keybinds-test-{}-{}-{}",
+            "krystal-keybinds-test-{}-{}-{}",
             label,
             std::process::id(),
             id
@@ -1020,7 +1020,7 @@ mod tests {
         );
         assert_eq!(
             defaults.lookup(super_only, InputKey::KeyC),
-            Some(&KeybindAction::Exec("kde35-control".to_string()))
+            Some(&KeybindAction::Exec("krystal-control".to_string()))
         );
         assert_eq!(
             defaults.lookup(super_only, InputKey::KeyQ),

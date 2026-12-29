@@ -92,7 +92,7 @@ impl Default for KickerShellConfig {
         let sync_base_dir = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .unwrap_or_else(|| PathBuf::from("/tmp/kde35-config"));
+            .unwrap_or_else(|| PathBuf::from("/tmp/krystal-config"));
 
         let icon_manifest_path = PathBuf::from("assets/manifest.json");
         Self {
@@ -1273,7 +1273,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("clock")
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("kde35-live-shell-{name}-{nanos}"));
+        let dir = std::env::temp_dir().join(format!("krystal-live-shell-{name}-{nanos}"));
         std::fs::create_dir_all(&dir).expect("create temp dir");
         dir
     }
@@ -1398,7 +1398,7 @@ mod tests {
             other => panic!("expected ThemeSwitched, got {other:?}"),
         }
         assert_eq!(ctrl.panel().manifest().id, "liquid-glass");
-        assert!(sync_dir.join("alacritty/kde35-theme.toml").is_file());
+        assert!(sync_dir.join("alacritty/krystal-theme.toml").is_file());
 
         // Hot-reload test: modify liquid-glass.toml on disk and poll ThemeWatcher
         let lg_path = watch_themes_dir.join("liquid-glass.toml");
@@ -1444,12 +1444,12 @@ mod tests {
         // All 6 kicker_applet plugins from plugins/ are loaded
         let ids = ctrl.loaded_applet_ids();
         assert_eq!(ids.len(), 6);
-        assert!(ids.contains(&"org.kde35.weather-glass".to_string()));
-        assert!(ids.contains(&"org.kde35.sysmon-mini".to_string()));
-        assert!(ids.contains(&"org.kde35.media-mini-control".to_string()));
-        assert!(ids.contains(&"org.kde35.clipboard-history".to_string()));
-        assert!(ids.contains(&"org.kde35.dictation-superwhisper".to_string()));
-        assert!(ids.contains(&"org.kde35.volume-mixer".to_string()));
+        assert!(ids.contains(&"org.krystal.weather-glass".to_string()));
+        assert!(ids.contains(&"org.krystal.sysmon-mini".to_string()));
+        assert!(ids.contains(&"org.krystal.media-mini-control".to_string()));
+        assert!(ids.contains(&"org.krystal.clipboard-history".to_string()));
+        assert!(ids.contains(&"org.krystal.dictation-superwhisper".to_string()));
+        assert!(ids.contains(&"org.krystal.volume-mixer".to_string()));
 
         // Offscreen panel rendering includes the applet dock without error
         let panel_pixmap = ctrl.panel_mut().render_offscreen().expect("render panel");

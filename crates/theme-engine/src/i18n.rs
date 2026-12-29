@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Supported UI locales for `kde35-rs` desktop components.
+/// Supported UI locales for `krystal` desktop components.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Locale {
@@ -52,7 +52,7 @@ impl Locale {
     }
 }
 
-/// Typed message keys shared across `kde35-rs` shell, apps, AI hub, and CLI tools.
+/// Typed message keys shared across `krystal` shell, apps, AI hub, and CLI tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MsgKey {
@@ -86,7 +86,7 @@ pub enum MsgKey {
     AiRefactor,
     AiSaveNote,
 
-    // kde35-cli
+    // krystal-cli
     CliThemeApplied,
     CliPluginEnabled,
     CliPluginDisabled,
@@ -214,7 +214,7 @@ impl I18nCatalog {
             (Locale::En, MsgKey::AiSaveNote) => "Save Note",
             (Locale::PtBr, MsgKey::AiSaveNote) => "Salvar Nota",
 
-            // kde35-cli
+            // krystal-cli
             (Locale::En, MsgKey::CliThemeApplied) => "Theme applied",
             (Locale::PtBr, MsgKey::CliThemeApplied) => "Tema aplicado",
             (Locale::En, MsgKey::CliPluginEnabled) => "Plugin enabled",

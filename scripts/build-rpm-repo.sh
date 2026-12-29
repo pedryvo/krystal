@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build kde35-rs RPM package via rpmbuild and generate DNF/YUM repository
+# Build krystal RPM package via rpmbuild and generate DNF/YUM repository
 # metadata (repodata/) via createrepo_c.
 
 set -euo pipefail
@@ -71,21 +71,21 @@ if [[ -z "$PKG_VERSION" ]]; then
     PKG_VERSION="${PKG_VERSION:-0.1.0}"
 fi
 
-SPEC_FILE="${REPO_ROOT}/packaging/rpm/kde35-rs.spec"
+SPEC_FILE="${REPO_ROOT}/packaging/rpm/krystal.spec"
 CORE_BINS=(
     "compositor"
     "shell-kicker"
     "krate"
     "kadenza"
     "ai-hub"
-    "kde35-cli"
-    "kde35-session"
+    "krystal-cli"
+    "krystal-session"
 )
 OPTIONAL_BINS=(
-    "kde35-audio"
-    "kde35-displays"
-    "kde35-apps"
-    "kde35-control"
+    "krystal-audio"
+    "krystal-displays"
+    "krystal-apps"
+    "krystal-control"
 )
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -136,7 +136,7 @@ for opt_bin in "${OPTIONAL_BINS[@]}"; do
     fi
 done
 
-cp "${REPO_ROOT}/packaging/kde35-rs.desktop" "${PAYLOAD_DIR}/packaging/"
+cp "${REPO_ROOT}/packaging/krystal.desktop" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/portals.conf" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/applications/"*.desktop "${PAYLOAD_DIR}/packaging/applications/"
 cp "${REPO_ROOT}/assets/krystal-logo.svg" "${PAYLOAD_DIR}/assets/"

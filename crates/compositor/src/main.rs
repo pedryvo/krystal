@@ -1,4 +1,4 @@
-//! `kde35-rs` Wayland compositor binary.
+//! `krystal` Wayland compositor binary.
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 

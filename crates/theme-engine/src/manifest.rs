@@ -378,7 +378,7 @@ impl ThemeManifest {
         Self {
             id: "plastik-2026".to_string(),
             name: "Plastik 2026".to_string(),
-            author: "kde35-rs".to_string(),
+            author: "krystal".to_string(),
             preset: "plastik".to_string(),
             window_button_layout: WindowButtonLayout::Right,
             colors: ColorTokens::default(),

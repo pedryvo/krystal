@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use kde35_protocol::{PlaybackState, PlaybackStateChangedSignal, TrackInfo};
+use krystal_protocol::{PlaybackState, PlaybackStateChangedSignal, TrackInfo};
 use rodio::{Decoder, OutputStream, OutputStreamHandle, Sink};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -479,7 +479,7 @@ pub struct MprisMetadata {
 impl From<&TrackInfo> for MprisMetadata {
     fn from(track: &TrackInfo) -> Self {
         Self {
-            track_id: format!("/org/kde35/Amarok/Track/{}", track.id),
+            track_id: format!("/org/krystal/Amarok/Track/{}", track.id),
             title: track.title.clone(),
             artist: vec![track.artist.clone()],
             album: track.album.clone(),
@@ -489,7 +489,7 @@ impl From<&TrackInfo> for MprisMetadata {
     }
 }
 
-/// Synchronized MPRIS2 + `kde35-protocol` state snapshot for `media-mini-control` and `ai-hub`.
+/// Synchronized MPRIS2 + `krystal-protocol` state snapshot for `media-mini-control` and `ai-hub`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MprisStateSnapshot {
     pub playback_state: PlaybackState,
@@ -779,7 +779,7 @@ impl AudioEngine {
         clamped
     }
 
-    /// Generates a [`PlaybackStateChangedSignal`] for `kde35-protocol` D-Bus/IPC consumers.
+    /// Generates a [`PlaybackStateChangedSignal`] for `krystal-protocol` D-Bus/IPC consumers.
     #[must_use]
     pub fn playback_signal(&self) -> PlaybackStateChangedSignal {
         let track = self.current_track();

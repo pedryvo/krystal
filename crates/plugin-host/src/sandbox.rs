@@ -1,4 +1,4 @@
-//! Process sandboxing policy for out-of-process `kde35-rs` plugins.
+//! Process sandboxing policy for out-of-process `krystal` plugins.
 //!
 //! Enforces capability declarations from `[permissions]` in `plugin.toml`:
 //! - Environment scrubbing (`env_clear()` + `PATH`/`LANG`/`LC_ALL` allowlist).

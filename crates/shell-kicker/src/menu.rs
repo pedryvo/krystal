@@ -1172,7 +1172,7 @@ mod tests {
                 .expect("system clock after epoch")
                 .as_nanos();
             let dir = std::env::temp_dir()
-                .join(format!("kde35_rs_{prefix}_{}_{nanos}", std::process::id()));
+                .join(format!("krystal_{prefix}_{}_{nanos}", std::process::id()));
             std::fs::create_dir_all(&dir).expect("create temp dir");
             Self { path: dir }
         }

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
-use kde35_protocol::{NotificationSignal, NotificationUrgency};
+use krystal_protocol::{NotificationSignal, NotificationUrgency};
 use serde::Deserialize;
 
 /// Pattern used to match a window's `app_id` or `title`.
@@ -39,7 +39,7 @@ impl MatchPattern {
             return Self::Glob(rest.to_string());
         }
 
-        // Normalize Hyprland-style anchors like `^(kde35-calc)$` or `^(kde35-.*)$`.
+        // Normalize Hyprland-style anchors like `^(krystal-calc)$` or `^(krystal-.*)$`.
         let normalized = if let Some(inner) = trimmed
             .strip_prefix("^(")
             .and_then(|s| s.strip_suffix(")$"))
@@ -199,7 +199,7 @@ impl fmt::Display for ConfigParseError {
 }
 
 /// Collects syntax/parse errors on config reload and produces a high-priority
-/// [`kde35_protocol::NotificationSignal`] error banner payload.
+/// [`krystal_protocol::NotificationSignal`] error banner payload.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ConfigErrorBanner {
     errors: Vec<ConfigParseError>,
@@ -310,11 +310,11 @@ impl WindowRuleEngine {
     pub fn defaults() -> Self {
         let mut engine = Self::empty();
         for app_id in [
-            "kde35-calc",
-            "kde35-colors",
-            "kde35-shot",
-            "kde35-audio",
-            "kde35-displays",
+            "krystal-calc",
+            "krystal-colors",
+            "krystal-shot",
+            "krystal-audio",
+            "krystal-displays",
         ] {
             engine.add_rule(WindowRule {
                 app_id: Some(MatchPattern::Exact(app_id.to_string())),
@@ -820,11 +820,11 @@ mod tests {
     fn default_rules_float_and_center_krystal_utilities() {
         let engine = WindowRuleEngine::defaults();
         for app_id in [
-            "kde35-calc",
-            "kde35-colors",
-            "kde35-shot",
-            "kde35-audio",
-            "kde35-displays",
+            "krystal-calc",
+            "krystal-colors",
+            "krystal-shot",
+            "krystal-audio",
+            "krystal-displays",
         ] {
             let resolved = engine.evaluate(Some(app_id), None);
             assert!(resolved.floating, "{app_id} should be floating");
@@ -846,11 +846,11 @@ mod tests {
         let engine = WindowRuleEngine::from_file(&rules_toml).expect("parse config/rules.toml");
 
         for app_id in [
-            "kde35-calc",
-            "kde35-colors",
-            "kde35-shot",
-            "kde35-audio",
-            "kde35-displays",
+            "krystal-calc",
+            "krystal-colors",
+            "krystal-shot",
+            "krystal-audio",
+            "krystal-displays",
         ] {
             let resolved = engine.evaluate(Some(app_id), None);
             assert!(resolved.floating, "{app_id} should float");
@@ -860,34 +860,34 @@ mod tests {
 
     #[test]
     fn match_pattern_supports_exact_prefix_and_glob_on_app_id_and_title() {
-        let exact = MatchPattern::parse("kde35-calc");
-        assert_eq!(exact, MatchPattern::Exact("kde35-calc".to_string()));
-        assert!(exact.matches("kde35-calc"));
-        assert!(!exact.matches("kde35-calc-2"));
+        let exact = MatchPattern::parse("krystal-calc");
+        assert_eq!(exact, MatchPattern::Exact("krystal-calc".to_string()));
+        assert!(exact.matches("krystal-calc"));
+        assert!(!exact.matches("krystal-calc-2"));
 
-        let hypr_exact = MatchPattern::parse("^(kde35-calc)$");
-        assert_eq!(hypr_exact, MatchPattern::Exact("kde35-calc".to_string()));
-        assert!(hypr_exact.matches("kde35-calc"));
-        assert!(!hypr_exact.matches("other-kde35-calc"));
+        let hypr_exact = MatchPattern::parse("^(krystal-calc)$");
+        assert_eq!(hypr_exact, MatchPattern::Exact("krystal-calc".to_string()));
+        assert!(hypr_exact.matches("krystal-calc"));
+        assert!(!hypr_exact.matches("other-krystal-calc"));
 
-        let prefix = MatchPattern::parse("kde35-*");
-        assert_eq!(prefix, MatchPattern::Prefix("kde35-".to_string()));
-        assert!(prefix.matches("kde35-calc"));
-        assert!(prefix.matches("kde35-shot"));
+        let prefix = MatchPattern::parse("krystal-*");
+        assert_eq!(prefix, MatchPattern::Prefix("krystal-".to_string()));
+        assert!(prefix.matches("krystal-calc"));
+        assert!(prefix.matches("krystal-shot"));
         assert!(!prefix.matches("app-files"));
 
-        let hypr_prefix = MatchPattern::parse("^(kde35-.*)$");
-        assert_eq!(hypr_prefix, MatchPattern::Prefix("kde35-".to_string()));
-        assert!(hypr_prefix.matches("kde35-audio"));
+        let hypr_prefix = MatchPattern::parse("^(krystal-.*)$");
+        assert_eq!(hypr_prefix, MatchPattern::Prefix("krystal-".to_string()));
+        assert!(hypr_prefix.matches("krystal-audio"));
 
         let glob = MatchPattern::parse("*Picture-in-Picture*");
         assert_eq!(glob, MatchPattern::Glob("*Picture-in-Picture*".to_string()));
         assert!(glob.matches("Firefox - Picture-in-Picture"));
         assert!(!glob.matches("Firefox - Settings"));
 
-        let question_glob = MatchPattern::parse("kde35-?-tool");
-        assert!(question_glob.matches("kde35-a-tool"));
-        assert!(!question_glob.matches("kde35-ab-tool"));
+        let question_glob = MatchPattern::parse("krystal-?-tool");
+        assert!(question_glob.matches("krystal-a-tool"));
+        assert!(!question_glob.matches("krystal-ab-tool"));
     }
 
     #[test]
@@ -904,7 +904,7 @@ opacity = 0.92
 no_ssd = true
 
 [[rule]]
-class = "kde35-*"
+class = "krystal-*"
 size = "480x320"
 "#;
         let engine = WindowRuleEngine::from_toml_str(toml_cfg).expect("valid TOML");
@@ -921,8 +921,8 @@ size = "480x320"
         assert!(!wrong_title.floating);
         assert_eq!(wrong_title.desktop, None);
 
-        // Prefix rule overrides size on kde35-calc while keeping default float/center.
-        let calc = engine.evaluate(Some("kde35-calc"), None);
+        // Prefix rule overrides size on krystal-calc while keeping default float/center.
+        let calc = engine.evaluate(Some("krystal-calc"), None);
         assert!(calc.floating);
         assert!(calc.center);
         assert_eq!(calc.size, Some((480, 320)));
@@ -933,7 +933,7 @@ size = "480x320"
         let conf = r#"
 $term = ghostty
 
-windowrulev2 = float, class:^(kde35-calc)$
+windowrulev2 = float, class:^(krystal-calc)$
 windowrule = match:app_id $term, float, center, desktop 2, size 900 600, opacity 0.92, no_ssd
 windowrulev2 = float, no_ssd, title:*Picture-in-Picture*
 "#;
@@ -958,7 +958,7 @@ windowrulev2 = float, no_ssd, title:*Picture-in-Picture*
         let mut engine = WindowRuleEngine::defaults();
         let bad_conf = r#"
 windowrule = match:app_id ghostty, float, bogus_token
-windowrulev2 = float, opacity 1.5, class:^(kde35-calc)$
+windowrulev2 = float, opacity 1.5, class:^(krystal-calc)$
 unknown_key = 123
 "#;
         let banner = engine.reload_from_conf_str("~/.config/krystal/rules.conf", bad_conf);
@@ -978,7 +978,7 @@ unknown_key = 123
         assert!(signal.body.contains("unknown_key"));
 
         // Existing default rules remain intact after failed reload.
-        assert!(engine.evaluate(Some("kde35-calc"), None).floating);
+        assert!(engine.evaluate(Some("krystal-calc"), None).floating);
     }
 
     #[test]

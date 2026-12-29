@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-HISTORY_DIR = os.environ.get("CLIPBOARD_HISTORY_DIR", "/tmp/kde35-clipboard-history")
+HISTORY_DIR = os.environ.get("CLIPBOARD_HISTORY_DIR", "/tmp/krystal-clipboard-history")
 HISTORY_FILE = os.path.join(HISTORY_DIR, "history.json")
 MAX_ENTRIES = 20
 

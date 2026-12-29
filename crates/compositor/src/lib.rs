@@ -1,4 +1,4 @@
-//! `kde35-rs` Wayland compositor library crate.
+//! `krystal` Wayland compositor library crate.
 
 pub mod backend_drm;
 pub mod backend_winit;

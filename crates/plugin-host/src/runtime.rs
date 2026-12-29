@@ -239,10 +239,10 @@ impl ProcessPluginHost {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true)
-            .env("KDE35_PLUGIN_ID", plugin_id)
-            .env("KDE35_PLUGIN_DIR", &plugin.root_dir)
+            .env("KRYSTAL_PLUGIN_ID", plugin_id)
+            .env("KRYSTAL_PLUGIN_DIR", &plugin.root_dir)
             .env(
-                "KDE35_PERM_NETWORK",
+                "KRYSTAL_PERM_NETWORK",
                 if plugin.manifest.permissions.network {
                     "1"
                 } else {
@@ -250,7 +250,7 @@ impl ProcessPluginHost {
                 },
             )
             .env(
-                "KDE35_PERM_IPC",
+                "KRYSTAL_PERM_IPC",
                 if plugin.manifest.permissions.ipc {
                     "1"
                 } else {
@@ -259,7 +259,7 @@ impl ProcessPluginHost {
             );
 
         if let FilesystemPermission::Paths(paths) = &plugin.manifest.permissions.filesystem {
-            cmd.env("KDE35_PERM_FS_PATHS", paths.join(":"));
+            cmd.env("KRYSTAL_PERM_FS_PATHS", paths.join(":"));
         }
 
         let mut child = cmd.spawn()?;

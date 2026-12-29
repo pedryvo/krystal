@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KSnapshot
+GenericName=Screenshot Utility
+Comment=Screenshot and region capture utility for krystal
+Exec=krystal-apps shot
+TryExec=krystal-apps
+Icon=app/camera
+Categories=Utility;
+Keywords=screenshot;snapshot;capture;grim;slurp;
+StartupNotify=true

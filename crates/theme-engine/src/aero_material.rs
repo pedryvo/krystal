@@ -627,7 +627,7 @@ fn token_svg(hex: &str, fallback: Color) -> (String, f32) {
     color_to_svg_rgb_alpha(c)
 }
 
-/// Procedural SVG wallpaper generator for all `kde35-rs` theme presets.
+/// Procedural SVG wallpaper generator for all `krystal` theme presets.
 pub struct WallpaperGenerator;
 
 impl WallpaperGenerator {

@@ -72,7 +72,7 @@ impl Default for NotesApp {
 }
 
 impl NotesApp {
-    /// Creates a `NotesApp` synced with `~/.local/share/kde35/notes.md`.
+    /// Creates a `NotesApp` synced with `~/.local/share/krystal/notes.md`.
     pub fn new(manifest: ThemeManifest) -> Self {
         Self::with_storage_path(manifest, default_notes_path())
     }
@@ -640,18 +640,18 @@ impl WindowApp for NotesApp {
     }
 }
 
-/// Resolves `~/.local/share/kde35/notes.md` (respecting `XDG_DATA_HOME`).
+/// Resolves `~/.local/share/krystal/notes.md` (respecting `XDG_DATA_HOME`).
 pub fn default_notes_path() -> PathBuf {
     if let Ok(xdg) = env::var("XDG_DATA_HOME")
         && !xdg.trim().is_empty()
     {
-        return PathBuf::from(xdg).join("kde35").join("notes.md");
+        return PathBuf::from(xdg).join("krystal").join("notes.md");
     }
     let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
     PathBuf::from(home)
         .join(".local")
         .join("share")
-        .join("kde35")
+        .join("krystal")
         .join("notes.md")
 }
 
@@ -718,7 +718,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("kde35_notes_{name}_{nanos}.md"))
+        std::env::temp_dir().join(format!("krystal_notes_{name}_{nanos}.md"))
     }
 
     #[test]

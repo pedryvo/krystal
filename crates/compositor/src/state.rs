@@ -1,8 +1,8 @@
-//! Core Smithay compositor state for `kde35-rs`.
+//! Core Smithay compositor state for `krystal`.
 
 use std::{collections::HashMap, os::unix::io::OwnedFd};
 
-use kde35_protocol::WindowInfo;
+use krystal_protocol::WindowInfo;
 use smithay::{
     backend::{allocator::dmabuf::Dmabuf, renderer::utils::on_commit_buffer_handler},
     delegate_alpha_modifier, delegate_compositor, delegate_content_type, delegate_cursor_shape,
@@ -125,7 +125,7 @@ pub use crate::protocols::{
     PointerConstraintMode, PointerConstraintState, XdgActivationTracker,
 };
 
-/// Default workspace index (1-based, matching `kde35-protocol` contracts).
+/// Default workspace index (1-based, matching `krystal-protocol` contracts).
 pub const DEFAULT_WORKSPACE: u32 = 1;
 
 /// Per-client Wayland state attached to each connected Wayland client.
@@ -388,7 +388,7 @@ impl CompositorState {
         let session_lock_manager_state = SessionLockManagerState::new::<Self, _>(dh, |_| true);
 
         let mut seat_state = SeatState::new();
-        let mut seat = seat_state.new_wl_seat(dh, "kde35-seat");
+        let mut seat = seat_state.new_wl_seat(dh, "krystal-seat");
         let keyboard = seat
             .add_keyboard(Default::default(), 200, 25)
             .map_err(|err| warn!(?err, "failed to initialize seat keyboard"))
@@ -556,7 +556,7 @@ impl CompositorState {
             PhysicalProperties {
                 size: (0, 0).into(),
                 subpixel: Subpixel::Unknown,
-                make: "kde35-rs".to_string(),
+                make: "krystal".to_string(),
                 model: "VirtualOutput".to_string(),
             },
         );
@@ -1684,12 +1684,12 @@ mod tests {
     fn window_registration_and_metadata() {
         let (_display, mut state) = create_test_state();
         let w1 = state.register_headless_window(
-            "org.kde35.Files",
+            "org.krystal.Files",
             "Konqueror Files",
             Rectangle::new((10, 20).into(), (800, 600).into()),
         );
         let w2 = state.register_headless_window(
-            "org.kde35.Amarok",
+            "org.krystal.Amarok",
             "Amarok",
             Rectangle::new((50, 60).into(), (640, 480).into()),
         );
@@ -1837,7 +1837,7 @@ mod tests {
 
         // Foreign toplevel tracker follows window registration and closing.
         let w1 = state.register_headless_window(
-            "org.kde35.Shell",
+            "org.krystal.Shell",
             "Kicker",
             Rectangle::new((0, 0).into(), (800, 600).into()),
         );

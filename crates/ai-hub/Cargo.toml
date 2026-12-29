@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-kde35-protocol = { path = "../kde35-protocol" }
+krystal-protocol = { path = "../krystal-protocol" }
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
 tiny-skia = { workspace = true }

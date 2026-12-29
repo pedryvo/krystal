@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use kde35_protocol::domain::{BatchProposal as ProtocolBatchProposal, FileDiffOp};
+use krystal_protocol::domain::{BatchProposal as ProtocolBatchProposal, FileDiffOp};
 use plugin_host::{PluginError, PluginRegistry, PluginSlot};
 use serde::{Deserialize, Serialize};
 use theme_engine::{RenderContext, ScaledMetrics, ThemeManifest, ThemeRenderer};
@@ -150,7 +150,7 @@ impl FileDiffEntry {
         Self::new(ActionKind::Delete, before, None)
     }
 
-    /// Converts a `kde35_protocol::domain::FileDiffOp` into a `FileDiffEntry` if representable.
+    /// Converts a `krystal_protocol::domain::FileDiffOp` into a `FileDiffEntry` if representable.
     #[must_use]
     pub fn from_protocol_op(op: &FileDiffOp) -> Option<Self> {
         match op {
@@ -218,7 +218,7 @@ impl BatchProposal {
         Ok(proposal)
     }
 
-    /// Builds a `BatchProposal` from a `kde35_protocol::domain::BatchProposal`.
+    /// Builds a `BatchProposal` from a `krystal_protocol::domain::BatchProposal`.
     #[must_use]
     pub fn from_protocol(proto: &ProtocolBatchProposal, source_plugin_id: Option<String>) -> Self {
         let entries = proto
@@ -356,7 +356,7 @@ impl DiffPreviewModal {
         }
 
         let seq = TOKEN_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let token = format!("kde35-confirm-{}-{seq}", self.proposal.proposal_id);
+        let token = format!("krystal-confirm-{}-{seq}", self.proposal.proposal_id);
         self.decision = ModalDecision::Apply;
         self.issued_token = Some(token.clone());
         self.proposal.confirmation_token = Some(token.clone());
@@ -453,7 +453,7 @@ where
 mod tests {
     use std::path::PathBuf;
 
-    use kde35_protocol::domain::{BatchProposal as ProtocolBatchProposal, FileDiffOp};
+    use krystal_protocol::domain::{BatchProposal as ProtocolBatchProposal, FileDiffOp};
     use theme_engine::{RenderContext, ThemeManifest};
 
     use super::*;
@@ -468,7 +468,7 @@ mod tests {
     fn sample_proposal() -> BatchProposal {
         BatchProposal::new(
             "prop-001",
-            Some("org.kde35.ai-summarize-rename".to_string()),
+            Some("org.krystal.ai-summarize-rename".to_string()),
             "Organize scanned receipts and optimize PNGs",
             vec![
                 FileDiffEntry::rename("/tmp/scan_01.pdf", "/tmp/2026-12-receipt-internet.pdf"),
@@ -493,15 +493,15 @@ mod tests {
 
         let ids: Vec<&str> = items.iter().map(|i| i.plugin_id.as_str()).collect();
         assert!(
-            ids.contains(&"org.kde35.batch-image-opt"),
+            ids.contains(&"org.krystal.batch-image-opt"),
             "expected batch-image-opt in {ids:?}"
         );
         assert!(
-            ids.contains(&"org.kde35.ai-summarize-rename"),
+            ids.contains(&"org.krystal.ai-summarize-rename"),
             "expected ai-summarize-rename in {ids:?}"
         );
         assert!(
-            !ids.contains(&"org.kde35.weather-glass"),
+            !ids.contains(&"org.krystal.weather-glass"),
             "non-files_action plugin must not appear in context menu"
         );
         assert!(items.iter().all(|item| item.requires_confirmation));
@@ -511,7 +511,7 @@ mod tests {
     fn proposal_parsing_strips_untrusted_token_and_preserves_entries() {
         let raw = r#"{
             "proposal_id": "prop-json-42",
-            "source_plugin_id": "org.kde35.batch-image-opt",
+            "source_plugin_id": "org.krystal.batch-image-opt",
             "summary": "Convert 2 images to WebP",
             "requires_confirmation": false,
             "confirmation_token": "spoofed-token",

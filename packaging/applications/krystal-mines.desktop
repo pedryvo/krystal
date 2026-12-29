@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KMines
+GenericName=Minesweeper Game
+Comment=Classic KDE 3.5 Minesweeper for krystal
+Exec=krystal-apps mines
+TryExec=krystal-apps
+Icon=app/clanbomber
+Categories=Game;LogicGame;
+Keywords=mines;minesweeper;puzzle;game;
+StartupNotify=true

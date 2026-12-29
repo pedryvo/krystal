@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kde35_protocol::{IpcError, ToolCall, ToolResult};
+use krystal_protocol::{IpcError, ToolCall, ToolResult};
 use plugin_host::{PluginError, PluginRegistry, PluginSlot, PluginStatus, ProcessPluginHost};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -180,7 +180,7 @@ impl LiveKRunnerController {
         }
     }
 
-    /// Creates a [`LiveKRunnerController`] wired to live `$XDG_RUNTIME_DIR/kde35/*.sock` services
+    /// Creates a [`LiveKRunnerController`] wired to live `$XDG_RUNTIME_DIR/krystal/*.sock` services
     /// via [`UnixSocketDispatcher`].
     pub fn with_live_unix_sockets(manifest: ThemeManifest, config: LiveKRunnerConfig) -> Self {
         let dispatcher: Arc<dyn ServiceDispatcher> = Arc::new(UnixSocketDispatcher::new());
@@ -604,7 +604,7 @@ impl LiveKRunnerController {
                     LiveKRunnerError::Route(KRunnerError::UnrecognizedQuery(query.to_string()))
                 })?;
                 Ok(LiveKRunnerExecution::PluginExecuted {
-                    plugin_id: "org.kde35.calc-convert".to_string(),
+                    plugin_id: "org.krystal.calc-convert".to_string(),
                     method: "krunner.run".to_string(),
                     result: json!({ "executed": true, "copied_text": eval.copy_text }),
                     used_fallback: true,
@@ -618,7 +618,7 @@ impl LiveKRunnerController {
                     crate::selection::SelectionOrigin::Clipboard,
                 )?;
                 Ok(LiveKRunnerExecution::PluginExecuted {
-                    plugin_id: "org.kde35.quick-notes".to_string(),
+                    plugin_id: "org.krystal.quick-notes".to_string(),
                     method: "krunner.run".to_string(),
                     result: json!({
                         "saved": true,
@@ -638,7 +638,7 @@ impl LiveKRunnerController {
         if self.plugin_registry.get(short_or_full).is_some() {
             return Some(short_or_full.to_string());
         }
-        let prefixed = format!("org.kde35.{short_or_full}");
+        let prefixed = format!("org.krystal.{short_or_full}");
         if self.plugin_registry.get(&prefixed).is_some() {
             return Some(prefixed);
         }
@@ -1445,7 +1445,7 @@ mod tests {
     #[tokio::test]
     async fn typing_250_usd_em_brl_routes_and_executes_calc_convert() {
         let temp_dir =
-            std::env::temp_dir().join(format!("kde35-krunner-calc-{}", std::process::id()));
+            std::env::temp_dir().join(format!("krystal-krunner-calc-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&temp_dir);
         let config = LiveKRunnerConfig {
             plugins_dir: workspace_root().join("plugins"),
@@ -1504,7 +1504,7 @@ mod tests {
     #[tokio::test]
     async fn typing_nota_comprar_cafe_writes_via_quick_notes() {
         let temp_dir =
-            std::env::temp_dir().join(format!("kde35-krunner-notes-{}", std::process::id()));
+            std::env::temp_dir().join(format!("krystal-krunner-notes-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&temp_dir);
         let notes_path = temp_dir.join("notes.md");
 

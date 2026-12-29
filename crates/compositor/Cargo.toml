@@ -9,8 +9,8 @@ name = "compositor"
 path = "src/main.rs"
 
 [[bin]]
-name = "kde35-displays"
-path = "src/bin/kde35-displays.rs"
+name = "krystal-displays"
+path = "src/bin/krystal-displays.rs"
 
 [features]
 default = []
@@ -23,7 +23,7 @@ drm-kms = [
 ]
 
 [dependencies]
-kde35-protocol = { path = "../kde35-protocol" }
+krystal-protocol = { path = "../krystal-protocol" }
 theme-engine = { path = "../theme-engine" }
 
 smithay = { workspace = true, features = [

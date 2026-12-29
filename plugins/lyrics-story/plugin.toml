@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.lyrics-story"
+id = "org.krystal.lyrics-story"
 name = "Lyrics & Track Story"
 version = "0.1.0"
 icon = "view-media-lyrics"

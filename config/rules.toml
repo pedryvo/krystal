@@ -1,29 +1,29 @@
-# Krystal (kde35-rs) default window rules — TOML format
+# Krystal (krystal) default window rules — TOML format
 # Copy to ~/.config/krystal/rules.toml to customize.
 # Supports: [[rule]] entries with matchers (app_id / class, title) and actions
 # (floating / float, center, desktop, size, opacity, no_ssd).
 
 [[rule]]
-app_id = "kde35-calc"
+app_id = "krystal-calc"
 floating = true
 center = true
 
 [[rule]]
-app_id = "kde35-colors"
+app_id = "krystal-colors"
 floating = true
 center = true
 
 [[rule]]
-app_id = "kde35-shot"
+app_id = "krystal-shot"
 floating = true
 center = true
 
 [[rule]]
-app_id = "kde35-audio"
+app_id = "krystal-audio"
 floating = true
 center = true
 
 [[rule]]
-app_id = "kde35-displays"
+app_id = "krystal-displays"
 floating = true
 center = true

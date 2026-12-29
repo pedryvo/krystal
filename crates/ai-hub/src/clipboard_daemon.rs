@@ -40,13 +40,13 @@ pub const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(500);
 /// Resolves the canonical `clipboard-history` ring-buffer JSON path.
 ///
 /// Honors `CLIPBOARD_HISTORY_DIR` (matching `plugins/clipboard-history/run.py`),
-/// falling back to `/tmp/kde35-clipboard-history/history.json`.
+/// falling back to `/tmp/krystal-clipboard-history/history.json`.
 #[must_use]
 pub fn default_clipboard_history_path() -> PathBuf {
     let dir = std::env::var_os("CLIPBOARD_HISTORY_DIR")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp/kde35-clipboard-history"));
+        .unwrap_or_else(|| PathBuf::from("/tmp/krystal-clipboard-history"));
     dir.join("history.json")
 }
 
@@ -582,7 +582,7 @@ mod tests {
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
             let path = std::env::temp_dir().join(format!(
-                "kde35-rs-{prefix}-{}-{nanos}-{id}",
+                "krystal-{prefix}-{}-{nanos}-{id}",
                 std::process::id()
             ));
             fs::create_dir_all(&path).expect("create temp dir");

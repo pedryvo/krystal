@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.weather-glass"
+id = "org.krystal.weather-glass"
 name = "Weather Glass"
 version = "0.1.0"
 icon = "weather-clear"

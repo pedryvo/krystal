@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build kde35-rs Debian/Ubuntu package (.deb) via dpkg-deb and generate APT
+# Build krystal Debian/Ubuntu package (.deb) via dpkg-deb and generate APT
 # repository metadata (Packages, Packages.gz, Release).
 
 set -euo pipefail
@@ -87,19 +87,19 @@ CONTROL_IN="${REPO_ROOT}/packaging/debian/control.in"
 POSTINST_SRC="${REPO_ROOT}/packaging/debian/postinst"
 
 CORE_BINS=(
-    "compositor:kde35-compositor"
+    "compositor:krystal-compositor"
     "shell-kicker:shell-kicker"
     "krate:krate"
     "kadenza:kadenza"
     "ai-hub:ai-hub"
-    "kde35-cli:kde35-cli"
-    "kde35-session:kde35-session"
+    "krystal-cli:krystal-cli"
+    "krystal-session:krystal-session"
 )
 OPTIONAL_BINS=(
-    "kde35-audio"
-    "kde35-displays"
-    "kde35-apps"
-    "kde35-control"
+    "krystal-audio"
+    "krystal-displays"
+    "krystal-apps"
+    "krystal-control"
 )
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -153,7 +153,7 @@ for mapping in "${CORE_BINS[@]}"; do
     dst="${mapping##*:}"
     install -Dm755 "${BINARIES_DIR}/${src}" "${STAGE_DIR}/usr/bin/${dst}"
 done
-ln -s kde35-cli "${STAGE_DIR}/usr/bin/kde35"
+ln -s krystal-cli "${STAGE_DIR}/usr/bin/krystal"
 
 for opt_bin in "${OPTIONAL_BINS[@]}"; do
     if [[ -f "${BINARIES_DIR}/${opt_bin}" ]]; then
@@ -161,23 +161,23 @@ for opt_bin in "${OPTIONAL_BINS[@]}"; do
     fi
 done
 
-install -Dm644 "${REPO_ROOT}/packaging/kde35-rs.desktop" \
-    "${STAGE_DIR}/usr/share/wayland-sessions/kde35-rs.desktop"
+install -Dm644 "${REPO_ROOT}/packaging/krystal.desktop" \
+    "${STAGE_DIR}/usr/share/wayland-sessions/krystal.desktop"
 install -Dm644 "${REPO_ROOT}/packaging/portals.conf" \
-    "${STAGE_DIR}/usr/share/xdg-desktop-portal/kde35-rs-portals.conf"
+    "${STAGE_DIR}/usr/share/xdg-desktop-portal/krystal-portals.conf"
 install -dm755 "${STAGE_DIR}/usr/share/applications"
 install -Dm644 "${REPO_ROOT}/packaging/applications/"*.desktop \
     "${STAGE_DIR}/usr/share/applications/"
 install -Dm644 "${REPO_ROOT}/assets/krystal-logo.svg" \
     "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps/krystal.svg"
-install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/themes"
-install -Dm644 "${REPO_ROOT}/themes/"*.toml "${STAGE_DIR}/usr/share/kde35-rs/themes/"
-install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/plugins"
-cp -a "${REPO_ROOT}/plugins/." "${STAGE_DIR}/usr/share/kde35-rs/plugins/"
-install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/config"
+install -dm755 "${STAGE_DIR}/usr/share/krystal/themes"
+install -Dm644 "${REPO_ROOT}/themes/"*.toml "${STAGE_DIR}/usr/share/krystal/themes/"
+install -dm755 "${STAGE_DIR}/usr/share/krystal/plugins"
+cp -a "${REPO_ROOT}/plugins/." "${STAGE_DIR}/usr/share/krystal/plugins/"
+install -dm755 "${STAGE_DIR}/usr/share/krystal/config"
 for cfg in bindings.toml bindings.conf rules.toml; do
     if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
-        install -Dm644 "${REPO_ROOT}/config/${cfg}" "${STAGE_DIR}/usr/share/kde35-rs/config/${cfg}"
+        install -Dm644 "${REPO_ROOT}/config/${cfg}" "${STAGE_DIR}/usr/share/krystal/config/${cfg}"
     fi
 done
 install -Dm644 "${REPO_ROOT}/LICENSE" \

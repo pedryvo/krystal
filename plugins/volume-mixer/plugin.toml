@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.volume-mixer"
+id = "org.krystal.volume-mixer"
 name = "Volume Mixer"
 version = "0.1.0"
 icon = "audio-volume-high"

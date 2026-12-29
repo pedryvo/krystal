@@ -1,4 +1,4 @@
-//! `Alt+Tab` / `Alt+Shift+Tab` visual window switcher for `kde35-rs`.
+//! `Alt+Tab` / `Alt+Shift+Tab` visual window switcher for `krystal`.
 //!
 //! Tracks open windows, maintains the active selection index with wrap-around
 //! cycling, computes `FractionalScale` / `RenderContext`-scaled glass card

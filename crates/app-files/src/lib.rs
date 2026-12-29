@@ -1,4 +1,4 @@
-//! `app-files` — Classic Konqueror File Manager mode (no KHTML) for `kde35-rs`.
+//! `app-files` — Classic Konqueror File Manager mode (no KHTML) for `krystal`.
 
 pub mod ai_diff;
 pub mod fs;

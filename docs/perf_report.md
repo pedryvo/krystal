@@ -1,4 +1,4 @@
-# kde35-rs Performance Benchmark & Architecture Report
+# krystal Performance Benchmark & Architecture Report
 
 ## 1. Benchmark Suite (`crates/theme-engine/tests/perf_bench.rs`)
 

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use kde35_protocol::mcp::ToolCall;
+use krystal_protocol::mcp::ToolCall;
 use plugin_host::PluginSlot;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -209,7 +209,7 @@ pub struct KRunnerLayout {
     pub blur: BlurConfig,
 }
 
-/// Fast, theme-aware AI launcher (`Alt+F2` / `Super+Space`) for `kde35-rs`.
+/// Fast, theme-aware AI launcher (`Alt+F2` / `Super+Space`) for `krystal`.
 #[derive(Debug, Clone)]
 pub struct KRunnerAi {
     apps: Vec<DesktopAppEntry>,

@@ -11,7 +11,7 @@ import sys
 import uuid
 from typing import Any
 
-PLUGIN_ID = "org.kde35.ai-summarize-rename"
+PLUGIN_ID = "org.krystal.ai-summarize-rename"
 
 
 def _slugify(name: str) -> str:

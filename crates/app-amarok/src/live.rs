@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use anyhow::{Context, Result};
-use kde35_protocol::dbus::PlaybackStateChangedSignal;
-use kde35_protocol::domain::{PlaybackState, TrackInfo};
-use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse, error_codes};
+use krystal_protocol::dbus::PlaybackStateChangedSignal;
+use krystal_protocol::domain::{PlaybackState, TrackInfo};
+use krystal_protocol::ipc::{IpcError, IpcRequest, IpcResponse, error_codes};
 use plugin_host::{PluginRegistry, ProcessPluginHost, SemanticSpacing, WidgetNode};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,8 +26,8 @@ use crate::ui::{
     PlaybackState as UiPlaybackState, TrackEntry,
 };
 
-pub const LYRICS_STORY_PLUGIN_ID: &str = "org.kde35.lyrics-story";
-pub const AUTO_PLAYLIST_MOOD_PLUGIN_ID: &str = "org.kde35.auto-playlist-mood";
+pub const LYRICS_STORY_PLUGIN_ID: &str = "org.krystal.lyrics-story";
+pub const AUTO_PLAYLIST_MOOD_PLUGIN_ID: &str = "org.krystal.auto-playlist-mood";
 
 const MAX_SIGNAL_LOG: usize = 256;
 
@@ -1022,15 +1022,15 @@ impl WindowApp for LiveAmarokApp {
     }
 }
 
-/// Resolves the canonical `app-amarok` Unix socket path (`$XDG_RUNTIME_DIR/kde35/app-amarok.sock`).
+/// Resolves the canonical `app-amarok` Unix socket path (`$XDG_RUNTIME_DIR/krystal/app-amarok.sock`).
 #[must_use]
 pub fn default_socket_path() -> PathBuf {
     if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
         PathBuf::from(runtime_dir)
-            .join("kde35")
+            .join("krystal")
             .join("app-amarok.sock")
     } else {
-        PathBuf::from("/tmp/kde35-app-amarok.sock")
+        PathBuf::from("/tmp/krystal-app-amarok.sock")
     }
 }
 
@@ -1243,7 +1243,7 @@ fn normalized_x(rect: &RenderRect, x: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::audio::MprisPlaybackStatus;
-    use kde35_protocol::ipc::RequestId;
+    use krystal_protocol::ipc::RequestId;
 
     fn sample_library() -> MusicLibrary {
         let mut lib = MusicLibrary::open_in_memory().expect("open in-memory db");
@@ -1396,7 +1396,7 @@ mod tests {
         )));
 
         let sock_path = std::env::temp_dir().join(format!(
-            "kde35-amarok-test-{}-{}.sock",
+            "krystal-amarok-test-{}-{}.sock",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

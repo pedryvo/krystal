@@ -25,7 +25,7 @@ pub enum ThemeGenError {
     Provider(#[from] ProviderError),
 }
 
-/// Result of generating a `kde35-rs` theme manifest and its canonical TOML text.
+/// Result of generating a `krystal` theme manifest and its canonical TOML text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GeneratedTheme {
     pub manifest: ThemeManifest,
@@ -167,9 +167,9 @@ impl ThemeTomlAssistant {
             return Err(ThemeGenError::EmptyDescription);
         }
 
-        let system = "You are a kde35-rs theme generator. Output ONLY valid TOML matching ThemeManifest (fields: id, name, author, preset, window_button_layout, [colors], [metrics], [metrics.icon_sizes], [text], [blur]). All colors must be #RRGGBB or #RRGGBBAA hex.";
+        let system = "You are a krystal theme generator. Output ONLY valid TOML matching ThemeManifest (fields: id, name, author, preset, window_button_layout, [colors], [metrics], [metrics.icon_sizes], [text], [blur]). All colors must be #RRGGBB or #RRGGBBAA hex.";
         let prompt =
-            format!("Generate a kde35-rs theme.toml for this mood/color description: {trimmed}");
+            format!("Generate a krystal theme.toml for this mood/color description: {trimmed}");
         let req = LlmRequest::new(prompt).with_system(system);
 
         let resp = provider.complete(&req).await?;

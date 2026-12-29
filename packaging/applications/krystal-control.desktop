@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Krystal Control Center
+GenericName=Control Center
+Comment=Unified KDE 3.5-style Settings & System Control Center
+Exec=krystal-control
+TryExec=krystal-control
+Icon=kcontrol
+Categories=Settings;System;
+Keywords=control;settings;preferences;system;kcontrol;appearance;theme;
+Terminal=false
+StartupNotify=true

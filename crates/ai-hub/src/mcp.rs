@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use kde35_protocol::{
+use krystal_protocol::{
     IpcError, IpcNotification, IpcRequest, IpcResponse, ServiceId, ToolAnnotations, ToolCall,
     ToolDefinition, ToolResult, ToolsListResponse, WindowInfo, error_codes,
 };
@@ -25,7 +25,7 @@ use crate::{
     theme_gen::ThemeTomlAssistant,
 };
 
-/// Backend dispatcher used by [`McpServer`] to forward tool calls to `kde35-rs` services.
+/// Backend dispatcher used by [`McpServer`] to forward tool calls to `krystal` services.
 pub trait ServiceDispatcher: Send + Sync {
     /// Dispatches a JSON-RPC method call to the target desktop service.
     fn dispatch<'a>(
@@ -36,7 +36,7 @@ pub trait ServiceDispatcher: Send + Sync {
     ) -> BoxFuture<'a, Result<Value, IpcError>>;
 }
 
-/// Live dispatcher that forwards JSON-RPC 2.0 requests over `$XDG_RUNTIME_DIR/kde35/<service>.sock`.
+/// Live dispatcher that forwards JSON-RPC 2.0 requests over `$XDG_RUNTIME_DIR/krystal/<service>.sock`.
 #[derive(Debug, Clone)]
 pub struct UnixSocketDispatcher {
     socket_overrides: HashMap<ServiceId, PathBuf>,
@@ -49,7 +49,7 @@ impl Default for UnixSocketDispatcher {
 }
 
 impl UnixSocketDispatcher {
-    /// Creates a dispatcher using standard `$XDG_RUNTIME_DIR/kde35/<service>.sock` paths.
+    /// Creates a dispatcher using standard `$XDG_RUNTIME_DIR/krystal/<service>.sock` paths.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -80,9 +80,9 @@ impl UnixSocketDispatcher {
             ServiceId::AiHub => "ai-hub.sock",
         };
         if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-            PathBuf::from(runtime_dir).join("kde35").join(name)
+            PathBuf::from(runtime_dir).join("krystal").join(name)
         } else {
-            PathBuf::from(format!("/tmp/kde35-{name}"))
+            PathBuf::from(format!("/tmp/krystal-{name}"))
         }
     }
 }
@@ -189,7 +189,7 @@ impl InMemoryDesktopDispatcher {
             state: Arc::new(Mutex::new(InMemoryState {
                 windows: vec![WindowInfo {
                     id: 1,
-                    app_id: "org.kde35.Files".to_owned(),
+                    app_id: "org.krystal.Files".to_owned(),
                     title: "Home — Konqueror".to_owned(),
                     workspace: 1,
                     focused: true,
@@ -352,7 +352,7 @@ impl ServiceDispatcher for InMemoryDesktopDispatcher {
     }
 }
 
-/// MCP JSON-RPC 2.0 server aggregating all `kde35-rs` desktop tools.
+/// MCP JSON-RPC 2.0 server aggregating all `krystal` desktop tools.
 #[derive(Clone)]
 pub struct McpServer {
     dispatcher: Arc<dyn ServiceDispatcher>,
@@ -442,7 +442,7 @@ impl McpServer {
                         }
                     },
                     "serverInfo": {
-                        "name": "kde35-ai-hub",
+                        "name": "krystal-ai-hub",
                         "version": env!("CARGO_PKG_VERSION")
                     }
                 }),
@@ -495,8 +495,8 @@ impl McpServer {
         };
 
         let call_id = parsed.id.unwrap_or_else(|| match &req.id {
-            kde35_protocol::RequestId::Number(n) => n.to_string(),
-            kde35_protocol::RequestId::String(s) => s.clone(),
+            krystal_protocol::RequestId::Number(n) => n.to_string(),
+            krystal_protocol::RequestId::String(s) => s.clone(),
         });
         let call = ToolCall::new(call_id, parsed.name, parsed.arguments);
 

@@ -5,12 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "kde35-apps"
+name = "krystal-apps"
 path = "src/main.rs"
 
 [[bin]]
-name = "kde35-control"
-path = "src/bin/kde35-control.rs"
+name = "krystal-control"
+path = "src/bin/krystal-control.rs"
 
 [dependencies]
 theme-engine = { path = "../theme-engine" }

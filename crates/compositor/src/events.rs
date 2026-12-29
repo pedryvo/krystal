@@ -1,4 +1,4 @@
-//! Real-time desktop event broadcast over `$XDG_RUNTIME_DIR/kde35/events.sock` (NDJSON).
+//! Real-time desktop event broadcast over `$XDG_RUNTIME_DIR/krystal/events.sock` (NDJSON).
 //!
 //! Subscribers connect to `events.sock` and receive one JSON object per line
 //! whenever windows open, close, or focus, workspaces switch, themes reload,
@@ -15,7 +15,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use kde35_protocol::security::{current_uid, verify_peer_uid};
+use krystal_protocol::security::{current_uid, verify_peer_uid};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
@@ -68,13 +68,15 @@ pub struct EventStreamServer {
 }
 
 impl EventStreamServer {
-    /// Resolves the default events socket path (`$XDG_RUNTIME_DIR/kde35/events.sock`).
+    /// Resolves the default events socket path (`$XDG_RUNTIME_DIR/krystal/events.sock`).
     #[must_use]
     pub fn default_socket_path() -> PathBuf {
         if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-            PathBuf::from(runtime_dir).join("kde35").join("events.sock")
+            PathBuf::from(runtime_dir)
+                .join("krystal")
+                .join("events.sock")
         } else {
-            PathBuf::from("/tmp/kde35-events.sock")
+            PathBuf::from("/tmp/krystal-events.sock")
         }
     }
 
@@ -258,7 +260,7 @@ mod tests {
     fn temp_socket_path(name: &str) -> PathBuf {
         let seq = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "kde35-events-test-{name}-{}-{seq}",
+            "krystal-events-test-{name}-{}-{seq}",
             std::process::id()
         ));
         let _ = fs::create_dir_all(&dir);
@@ -284,13 +286,13 @@ mod tests {
         let events = vec![
             DesktopEvent::WindowOpened {
                 window_id: 1,
-                app_id: "org.kde35.Files".to_string(),
+                app_id: "org.krystal.Files".to_string(),
                 title: "Files".to_string(),
                 workspace: 1,
             },
             DesktopEvent::WindowFocused {
                 window_id: 1,
-                app_id: "org.kde35.Files".to_string(),
+                app_id: "org.krystal.Files".to_string(),
                 title: "Files".to_string(),
                 workspace: 1,
             },
@@ -313,7 +315,7 @@ mod tests {
             },
             DesktopEvent::WindowClosed {
                 window_id: 1,
-                app_id: "org.kde35.Files".to_string(),
+                app_id: "org.krystal.Files".to_string(),
                 title: "Files".to_string(),
                 workspace: 1,
             },

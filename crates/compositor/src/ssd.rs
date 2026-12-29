@@ -1,5 +1,5 @@
 //! Server-Side Decorations (SSD), hit-testing, and fractional HiDPI scaling contract
-//! for the `kde35-rs` Wayland compositor.
+//! for the `krystal` Wayland compositor.
 //!
 //! This module is intentionally self-contained so it can be integrated directly into
 //! `state.rs` when wiring `xdg-decoration-unstable-v1`, `wp-fractional-scale-v1`,

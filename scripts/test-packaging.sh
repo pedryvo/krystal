@@ -38,7 +38,7 @@ echo "==> Verifying required packaging templates and workflow files exist..."
 REQUIRED_FILES=(
     "packaging/debian/control.in"
     "packaging/debian/postinst"
-    "packaging/rpm/kde35-rs.spec"
+    "packaging/rpm/krystal.spec"
     ".github/workflows/release-repos.yml"
 )
 for rel_path in "${REQUIRED_FILES[@]}"; do
@@ -61,7 +61,7 @@ done
 MOCK_BIN_DIR="$(mktemp -d)"
 trap 'rm -rf "${MOCK_BIN_DIR}"' EXIT
 
-for bin in compositor shell-kicker krate kadenza ai-hub kde35-cli kde35-session kde35-audio kde35-displays kde35-apps kde35-control; do
+for bin in compositor shell-kicker krate kadenza ai-hub krystal-cli krystal-session krystal-audio krystal-displays krystal-apps krystal-control; do
     printf '#!/bin/sh\nexit 0\n' > "${MOCK_BIN_DIR}/${bin}"
     chmod +x "${MOCK_BIN_DIR}/${bin}"
 done

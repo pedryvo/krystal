@@ -30,13 +30,15 @@ impl Default for DaemonConfig {
     }
 }
 
-/// Resolves the canonical `ai-hub` Unix socket path (`$XDG_RUNTIME_DIR/kde35/ai-hub.sock`).
+/// Resolves the canonical `ai-hub` Unix socket path (`$XDG_RUNTIME_DIR/krystal/ai-hub.sock`).
 #[must_use]
 pub fn default_socket_path() -> PathBuf {
     if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
-        PathBuf::from(runtime_dir).join("kde35").join("ai-hub.sock")
+        PathBuf::from(runtime_dir)
+            .join("krystal")
+            .join("ai-hub.sock")
     } else {
-        PathBuf::from("/tmp/kde35-ai-hub.sock")
+        PathBuf::from("/tmp/krystal-ai-hub.sock")
     }
 }
 

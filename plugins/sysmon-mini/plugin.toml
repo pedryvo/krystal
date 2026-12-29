@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.sysmon-mini"
+id = "org.krystal.sysmon-mini"
 name = "SysMon Mini"
 version = "0.1.0"
 icon = "utilities-system-monitor"

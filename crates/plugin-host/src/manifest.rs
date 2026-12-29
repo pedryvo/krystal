@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::PluginError;
 
-/// Target UI or system slot where a plugin integrates into `kde35-rs`.
+/// Target UI or system slot where a plugin integrates into `krystal`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PluginSlot {

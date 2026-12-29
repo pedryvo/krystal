@@ -496,20 +496,20 @@ pub fn save_quick_note(
     })
 }
 
-/// Resolves the default quick-notes file path (`$XDG_DATA_HOME/kde35-rs/quick-notes.md`).
+/// Resolves the default quick-notes file path (`$XDG_DATA_HOME/krystal/quick-notes.md`).
 pub fn default_quick_notes_path() -> PathBuf {
     if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME")
         && !xdg_data.trim().is_empty()
     {
         return PathBuf::from(xdg_data)
-            .join("kde35-rs")
+            .join("krystal")
             .join("quick-notes.md");
     }
     if let Ok(home) = std::env::var("HOME")
         && !home.trim().is_empty()
     {
         return PathBuf::from(home)
-            .join(".local/share/kde35-rs")
+            .join(".local/share/krystal")
             .join("quick-notes.md");
     }
     PathBuf::from("quick-notes.md")
@@ -847,7 +847,7 @@ mod tests {
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
             let path = std::env::temp_dir().join(format!(
-                "kde35-rs-{prefix}-{}-{nanos}-{id}",
+                "krystal-{prefix}-{}-{nanos}-{id}",
                 std::process::id()
             ));
             fs::create_dir_all(&path).expect("create temp dir");

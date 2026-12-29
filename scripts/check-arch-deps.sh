@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check (and optionally install) Arch Linux / Omarchy build & runtime
-# dependencies for the kde35-rs DRM/KMS Wayland compositor.
+# dependencies for the krystal DRM/KMS Wayland compositor.
 
 set -euo pipefail
 
@@ -115,7 +115,7 @@ done
 
 if [[ "${#MISSING[@]}" -eq 0 ]]; then
     if [[ "$QUIET" -eq 0 ]]; then
-        echo "All kde35-rs Arch/Omarchy dependencies are installed."
+        echo "All krystal Arch/Omarchy dependencies are installed."
     fi
     exit 0
 fi

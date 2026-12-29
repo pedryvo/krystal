@@ -1207,7 +1207,7 @@ mod tests {
 
     #[test]
     fn failed_password_keeps_session_locked_and_valid_password_unlocks() {
-        let verifier = MockPasswordVerifier::with_credentials("pedryvo", "kde35-forever");
+        let verifier = MockPasswordVerifier::with_credentials("pedryvo", "krystal-forever");
         let mut lock_mgr = SessionLockManager::new();
 
         lock_mgr.begin_lock(Some(42)).expect("begin lock");
@@ -1235,10 +1235,10 @@ mod tests {
         assert!(lock_mgr.should_suppress_normal_input());
 
         // Buffered password submission with valid password unlocks the session.
-        for ch in "kde35-forever".chars() {
+        for ch in "krystal-forever".chars() {
             lock_mgr.push_password_char(ch);
         }
-        assert_eq!(lock_mgr.password_len(), "kde35-forever".len());
+        assert_eq!(lock_mgr.password_len(), "krystal-forever".len());
 
         let unlocked = lock_mgr
             .submit_buffered_password(&verifier, "pedryvo")

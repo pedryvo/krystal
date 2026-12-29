@@ -130,7 +130,7 @@ impl AmarokPluginSlot {
     /// Default `lyrics-story` plugin slot content for the Context pane.
     pub fn default_lyrics_story() -> Self {
         Self {
-            plugin_id: "org.kde35.lyrics-story".to_string(),
+            plugin_id: "org.krystal.lyrics-story".to_string(),
             title: "Lyrics & Track Story".to_string(),
             slot: PluginSlot::AmarokPanel,
             icon: "view-media-lyrics".to_string(),
@@ -155,7 +155,7 @@ impl AmarokPluginSlot {
     /// Default `auto-playlist-mood` plugin slot content for the Context pane.
     pub fn default_auto_playlist_mood() -> Self {
         Self {
-            plugin_id: "org.kde35.auto-playlist-mood".to_string(),
+            plugin_id: "org.krystal.auto-playlist-mood".to_string(),
             title: "Auto Playlist Mood".to_string(),
             slot: PluginSlot::AmarokPanel,
             icon: "media-playlist-shuffle".to_string(),
@@ -1638,7 +1638,7 @@ mod tests {
 
         // Non-AmarokPanel slot must be rejected.
         let rejected = ui.register_plugin_panel(AmarokPluginSlot {
-            plugin_id: "org.kde35.wrong-slot".to_string(),
+            plugin_id: "org.krystal.wrong-slot".to_string(),
             title: "Wrong".to_string(),
             slot: PluginSlot::KickerApplet,
             icon: "system-run".to_string(),

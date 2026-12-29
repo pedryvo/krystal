@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Krystal Displays
+GenericName=Display Settings
+Comment=2D monitor arrangement, resolution, refresh rate, and HiDPI scale manager
+Exec=krystal-displays
+TryExec=krystal-displays
+Icon=preferences-desktop-display
+Categories=Settings;HardwareSettings;System;
+Keywords=display;monitor;screen;resolution;hidpi;scale;vrr;rotation;
+Terminal=false
+StartupNotify=true

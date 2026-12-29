@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use kde35_protocol::{NotificationSignal, NotificationUrgency};
+use krystal_protocol::{NotificationSignal, NotificationUrgency};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
     IconCache, RasterizedText, RenderContext, RenderRect, SemanticSurface, SemanticWidget,
@@ -34,7 +34,7 @@ pub const DEFAULT_MAX_HISTORY: usize = 100;
 /// Maximum number of simultaneously visible popup toasts.
 pub const DEFAULT_MAX_VISIBLE_TOASTS: usize = 4;
 
-/// Type alias matching the `org.kde35.ShellKicker1.NotificationPosted` signal payload.
+/// Type alias matching the `org.krystal.ShellKicker1.NotificationPosted` signal payload.
 pub type NotificationPostedSignal = NotificationSignal;
 
 /// Reason code emitted in `org.freedesktop.Notifications.NotificationClosed`.
@@ -107,7 +107,7 @@ pub struct Notification {
 }
 
 impl Notification {
-    /// Converts this notification into the typed `org.kde35.ShellKicker1.NotificationPosted` payload.
+    /// Converts this notification into the typed `org.krystal.ShellKicker1.NotificationPosted` payload.
     #[must_use]
     pub fn to_posted_signal(&self) -> NotificationPostedSignal {
         NotificationPostedSignal {
@@ -243,7 +243,7 @@ impl NotificationCenter {
         self
     }
 
-    /// Subscribes to `kde35_protocol::NotificationSignal` (`NotificationPosted`) events.
+    /// Subscribes to `krystal_protocol::NotificationSignal` (`NotificationPosted`) events.
     #[must_use]
     pub fn subscribe_posted(&self) -> broadcast::Receiver<NotificationPostedSignal> {
         self.posted_tx.subscribe()
@@ -559,8 +559,8 @@ impl NotificationsDaemon {
     /// Returns `(name, vendor, version, spec_version)` identifying this server.
     async fn get_server_information(&self) -> (String, String, String, String) {
         (
-            "kde35-notify-daemon".to_string(),
-            "kde35-rs".to_string(),
+            "krystal-notify-daemon".to_string(),
+            "krystal".to_string(),
             env!("CARGO_PKG_VERSION").to_string(),
             "1.2".to_string(),
         )
@@ -1171,8 +1171,8 @@ mod tests {
         assert!(caps.iter().any(|c| c == "actions"));
 
         let (name, vendor, _version, spec) = daemon.get_server_information().await;
-        assert_eq!(name, "kde35-notify-daemon");
-        assert_eq!(vendor, "kde35-rs");
+        assert_eq!(name, "krystal-notify-daemon");
+        assert_eq!(vendor, "krystal");
         assert_eq!(spec, "1.2");
 
         let mut hints = HashMap::new();

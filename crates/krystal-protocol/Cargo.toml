@@ -1,0 +1,12 @@
+[package]
+name = "krystal-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared JSON-RPC, D-Bus, and MCP protocol contracts for krystal"
+
+[dependencies]
+libc = "0.2"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

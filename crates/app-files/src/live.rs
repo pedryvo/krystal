@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse};
+use krystal_protocol::ipc::{IpcError, IpcRequest, IpcResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use theme_engine::{
@@ -1338,7 +1338,7 @@ fn draw_context_menu_overlay(
 mod tests {
     use super::*;
     use crate::fs::TrashBackend;
-    use kde35_protocol::ipc::RequestId;
+    use krystal_protocol::ipc::RequestId;
     use serde_json::Value;
     use std::sync::Mutex as StdMutex;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1353,7 +1353,7 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .expect("clock")
                 .as_nanos();
-            let path = std::env::temp_dir().join(format!("kde35_live_{prefix}_{nanos}"));
+            let path = std::env::temp_dir().join(format!("krystal_live_{prefix}_{nanos}"));
             std::fs::create_dir_all(&path).expect("create temp dir");
             Self { path }
         }
@@ -1577,18 +1577,18 @@ mod tests {
         assert!(
             menu.items
                 .iter()
-                .any(|i| i.plugin_id == "org.kde35.batch-image-opt")
+                .any(|i| i.plugin_id == "org.krystal.batch-image-opt")
         );
         assert!(
             menu.items
                 .iter()
-                .any(|i| i.plugin_id == "org.kde35.ai-summarize-rename")
+                .any(|i| i.plugin_id == "org.krystal.ai-summarize-rename")
         );
 
         // Propose rename via FilesAction -> opens DiffPreviewModal (no FS execution yet!)
         let proposal_id = mgr
             .propose_from_files_action(
-                "org.kde35.ai-summarize-rename",
+                "org.krystal.ai-summarize-rename",
                 "Rename image with descriptive name",
                 vec![FileDiffEntry::rename(&before, &after)],
             )

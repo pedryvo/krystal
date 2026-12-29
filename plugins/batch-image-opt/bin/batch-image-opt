@@ -9,7 +9,7 @@ import sys
 import uuid
 from typing import Any
 
-PLUGIN_ID = "org.kde35.batch-image-opt"
+PLUGIN_ID = "org.krystal.batch-image-opt"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
 
 

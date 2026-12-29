@@ -1,4 +1,4 @@
-//! `ai-hub` binary entrypoint: runs the `kde35-rs` AI & MCP daemon, live KRunner UI,
+//! `ai-hub` binary entrypoint: runs the `krystal` AI & MCP daemon, live KRunner UI,
 //! and Global Selection Actions floating menu.
 
 use std::path::PathBuf;
@@ -395,7 +395,7 @@ mod tests {
     fn selection_menu_window_renders_headless_at_1x_and_15x_and_handles_input() {
         let mut window = SelectionMenuWindow::new(ThemeManifest::plastik_2026());
         let source = MockClipboardSource::new()
-            .with_primary("fn main() { println!(\"kde35\"); }", "text/plain");
+            .with_primary("fn main() { println!(\"krystal\"); }", "text/plain");
         window
             .menu_mut()
             .capture_from(&source)

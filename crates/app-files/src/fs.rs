@@ -794,7 +794,7 @@ mod tests {
         fn new(prefix: &str) -> Self {
             let id = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
-                "kde35_app_files_{prefix}_{}_{}",
+                "krystal_app_files_{prefix}_{}_{}",
                 std::process::id(),
                 id
             ));

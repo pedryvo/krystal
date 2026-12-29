@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use anyhow::{Context, Result, bail};
-use kde35_protocol::domain::WindowInfo;
-use kde35_protocol::ipc::{IpcRequest, IpcResponse};
+use krystal_protocol::domain::WindowInfo;
+use krystal_protocol::ipc::{IpcRequest, IpcResponse};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -193,15 +193,15 @@ pub struct LiveTaskbarBridge {
 }
 
 impl LiveTaskbarBridge {
-    /// Resolves the default `compositor` IPC socket path (`$XDG_RUNTIME_DIR/kde35/compositor.sock`).
+    /// Resolves the default `compositor` IPC socket path (`$XDG_RUNTIME_DIR/krystal/compositor.sock`).
     #[must_use]
     pub fn default_compositor_socket_path() -> PathBuf {
         if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
             PathBuf::from(runtime_dir)
-                .join("kde35")
+                .join("krystal")
                 .join("compositor.sock")
         } else {
-            PathBuf::from("/tmp/kde35-compositor.sock")
+            PathBuf::from("/tmp/krystal-compositor.sock")
         }
     }
 
@@ -490,7 +490,7 @@ impl LiveTaskbarBridge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kde35_protocol::ipc::{IpcError, error_codes};
+    use krystal_protocol::ipc::{IpcError, error_codes};
     use std::time::{SystemTime, UNIX_EPOCH};
     use tokio::net::UnixListener;
     use tokio::sync::Mutex;
@@ -615,13 +615,13 @@ mod tests {
 
     #[tokio::test]
     async fn live_taskbar_bridge_syncs_ipc_and_foreign_toplevel_events() {
-        let socket_path = temp_socket_path("kde35-live-taskbar");
+        let socket_path = temp_socket_path("krystal-live-taskbar");
         let mock_state = Arc::new(Mutex::new(MockCompositorState {
             active_workspace: 1,
             windows: vec![
                 WindowInfo {
                     id: 101,
-                    app_id: "org.kde35.Files".to_string(),
+                    app_id: "org.krystal.Files".to_string(),
                     title: "Home".to_string(),
                     workspace: 1,
                     focused: true,
@@ -634,7 +634,7 @@ mod tests {
                 },
                 WindowInfo {
                     id: 102,
-                    app_id: "org.kde35.Amarok".to_string(),
+                    app_id: "org.krystal.Amarok".to_string(),
                     title: "Amarok".to_string(),
                     workspace: 2,
                     focused: false,
@@ -830,7 +830,7 @@ mod tests {
                 WATCHER_OBJECT_PATH,
                 Some(WATCHER_BUS_NAME),
                 "RegisterStatusNotifierItem",
-                &("org.kde35.AmarokTray",),
+                &("org.krystal.AmarokTray",),
             )
             .await
             .expect("call RegisterStatusNotifierItem");
@@ -838,12 +838,15 @@ mod tests {
         // Verify the item was registered in TrayRegistry by StatusNotifierWatcher.
         {
             let reg = service.registry().read().await;
-            assert!(reg.get("org.kde35.AmarokTray/StatusNotifierItem").is_some());
+            assert!(
+                reg.get("org.krystal.AmarokTray/StatusNotifierItem")
+                    .is_some()
+            );
         }
 
         // Sync live SNI properties over D-Bus into TrayRegistry.
         let synced = service
-            .sync_to_registry("org.kde35.AmarokTray", "/StatusNotifierItem")
+            .sync_to_registry("org.krystal.AmarokTray", "/StatusNotifierItem")
             .await
             .expect("sync_to_registry");
 

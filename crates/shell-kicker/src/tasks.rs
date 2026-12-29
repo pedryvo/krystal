@@ -573,10 +573,10 @@ mod tests {
         let ctx = RenderContext::new(1.0, 1920, 1080);
 
         // Open 4 windows across workspaces 1 and 2.
-        spawn_window(&mut model, 1, "Konqueror", "org.kde35.files", 1, true);
-        spawn_window(&mut model, 2, "Amarok", "org.kde35.amarok", 1, false);
+        spawn_window(&mut model, 1, "Konqueror", "org.krystal.files", 1, true);
+        spawn_window(&mut model, 2, "Amarok", "org.krystal.amarok", 1, false);
         spawn_window(&mut model, 3, "Alacritty", "Alacritty", 1, false);
-        spawn_window(&mut model, 4, "Docs", "org.kde35.docs", 2, false);
+        spawn_window(&mut model, 4, "Docs", "org.krystal.docs", 2, false);
 
         assert_eq!(model.len(), 4);
         assert_eq!(pager.visible_windows(&model).len(), 3);

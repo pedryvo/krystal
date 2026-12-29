@@ -1,9 +1,9 @@
-# Mosfet Liquid KDE 3 glossy gel style preset for kde35-rs
+# Mosfet Liquid KDE 3 glossy gel style preset for krystal
 # Translucent kicker/menus with light blur
 
 id = "liquid-glass"
 name = "Liquid Glass"
-author = "kde35-rs"
+author = "krystal"
 preset = "liquid-glass"
 window_button_layout = "right"
 

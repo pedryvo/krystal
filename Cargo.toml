@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/kde35-protocol",
+    "crates/krystal-protocol",
     "crates/theme-engine",
     "crates/plugin-host",
     "crates/compositor",
@@ -10,7 +10,7 @@ members = [
     "crates/app-amarok",
     "crates/app-utils",
     "crates/ai-hub",
-    "crates/kde35-cli",
+    "crates/krystal-cli",
 ]
 
 [workspace.package]

@@ -72,37 +72,37 @@ fn all_seven_manifests_parse_cleanly() {
     let expected = [
         (
             "calc-convert",
-            "org.kde35.calc-convert",
+            "org.krystal.calc-convert",
             PluginSlot::KRunnerProvider,
         ),
         (
             "quick-notes",
-            "org.kde35.quick-notes",
+            "org.krystal.quick-notes",
             PluginSlot::KRunnerProvider,
         ),
         (
             "system-toggle",
-            "org.kde35.system-toggle",
+            "org.krystal.system-toggle",
             PluginSlot::KRunnerProvider,
         ),
         (
             "batch-image-opt",
-            "org.kde35.batch-image-opt",
+            "org.krystal.batch-image-opt",
             PluginSlot::FilesAction,
         ),
         (
             "ai-summarize-rename",
-            "org.kde35.ai-summarize-rename",
+            "org.krystal.ai-summarize-rename",
             PluginSlot::FilesAction,
         ),
         (
             "lyrics-story",
-            "org.kde35.lyrics-story",
+            "org.krystal.lyrics-story",
             PluginSlot::AmarokPanel,
         ),
         (
             "auto-playlist-mood",
-            "org.kde35.auto-playlist-mood",
+            "org.krystal.auto-playlist-mood",
             PluginSlot::AmarokPanel,
         ),
     ];
@@ -173,12 +173,12 @@ fn smoke_test_calc_convert() {
 #[test]
 fn smoke_test_quick_notes() {
     let (dir, manifest) = load_manifest("quick-notes");
-    let temp_dir = std::env::temp_dir().join(format!("kde35-quick-notes-{}", std::process::id()));
+    let temp_dir = std::env::temp_dir().join(format!("krystal-quick-notes-{}", std::process::id()));
     let notes_file = temp_dir.join("notes.md");
     let _ = std::fs::remove_dir_all(&temp_dir);
 
     let notes_str = notes_file.to_string_lossy().to_string();
-    let mut child = spawn_plugin(&dir, &manifest, &[("KDE35_NOTES_FILE", &notes_str)]);
+    let mut child = spawn_plugin(&dir, &manifest, &[("KRYSTAL_NOTES_FILE", &notes_str)]);
     let mut stdin = child.stdin.take().expect("stdin");
     let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
 
@@ -187,26 +187,26 @@ fn smoke_test_quick_notes() {
         &mut stdout,
         1,
         "krunner.query",
-        json!({ "query": "nota: test kde35 note" }),
+        json!({ "query": "nota: test krystal note" }),
     );
     let matches = q.result.expect("query result")["matches"]
         .as_array()
         .expect("matches")
         .clone();
     assert_eq!(matches.len(), 1);
-    assert_eq!(matches[0]["note_text"], "test kde35 note");
+    assert_eq!(matches[0]["note_text"], "test krystal note");
 
     let run = rpc_roundtrip(
         &mut stdin,
         &mut stdout,
         2,
         "krunner.run",
-        json!({ "query": "nota: test kde35 note" }),
+        json!({ "query": "nota: test krystal note" }),
     );
     assert_eq!(run.result.expect("run result")["saved"], true);
 
     let content = std::fs::read_to_string(&notes_file).expect("read notes.md");
-    assert!(content.contains("test kde35 note"));
+    assert!(content.contains("test krystal note"));
 
     drop(stdin);
     let status = child.wait().expect("wait child");
@@ -299,7 +299,7 @@ fn smoke_test_batch_image_opt() {
 #[test]
 fn smoke_test_ai_summarize_rename() {
     let (dir, manifest) = load_manifest("ai-summarize-rename");
-    let temp_dir = std::env::temp_dir().join(format!("kde35-aisum-{}", std::process::id()));
+    let temp_dir = std::env::temp_dir().join(format!("krystal-aisum-{}", std::process::id()));
     std::fs::create_dir_all(&temp_dir).expect("mkdir temp");
     let sample_file = temp_dir.join("Quarterly Report Final.txt");
     std::fs::write(&sample_file, "Q4 revenue summary and roadmap.\n").expect("write sample");

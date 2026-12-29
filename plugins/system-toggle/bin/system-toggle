@@ -7,7 +7,7 @@ import json
 import sys
 from typing import Any
 
-PLUGIN_ID = "org.kde35.system-toggle"
+PLUGIN_ID = "org.krystal.system-toggle"
 
 ACTIONS: list[dict[str, Any]] = [
     {
@@ -53,7 +53,7 @@ ACTIONS: list[dict[str, Any]] = [
         "subtitle": "Toggle warm color temperature filter (gammastep / wlsunset)",
         "icon": "night-light-symbolic",
         "keywords": ["night", "night-light", "nightlight", "warm", "redshift", "blue"],
-        "command": ["busctl", "--user", "call", "org.kde35.Compositor", "/org/kde35/Compositor", "org.kde35.Compositor1", "ToggleNightLight"],
+        "command": ["busctl", "--user", "call", "org.krystal.Compositor", "/org/krystal/Compositor", "org.krystal.Compositor1", "ToggleNightLight"],
     },
     {
         "id": "theme-switch:plastik",

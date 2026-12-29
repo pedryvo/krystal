@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.system-toggle"
+id = "org.krystal.system-toggle"
 name = "System Toggles"
 version = "0.1.0"
 icon = "preferences-system"

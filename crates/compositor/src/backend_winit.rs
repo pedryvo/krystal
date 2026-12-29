@@ -1,4 +1,4 @@
-//! Nested `winit` development backend and [`LiveCompositorRuntime`] for `kde35-rs`.
+//! Nested `winit` development backend and [`LiveCompositorRuntime`] for `krystal`.
 
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
@@ -349,13 +349,13 @@ impl LiveCompositorRuntime {
     ) {
         match shortcut {
             GlobalShortcut::KRunner => {
-                spawn_detached("kde35-krunner");
+                spawn_detached("krystal-krunner");
             }
             GlobalShortcut::PowerUserMenu => {
-                spawn_detached("kde35-powermenu");
+                spawn_detached("krystal-powermenu");
             }
             GlobalShortcut::DictationToggle => {
-                spawn_detached("kde35-dictation --toggle");
+                spawn_detached("krystal-dictation --toggle");
             }
         }
     }
@@ -424,7 +424,7 @@ impl LiveCompositorRuntime {
                 self.execute_global_shortcut(state, GlobalShortcut::PowerUserMenu);
             }
             KeybindAction::DictationToggle => {
-                spawn_detached("kde35-dictation --toggle");
+                spawn_detached("krystal-dictation --toggle");
             }
             KeybindAction::LockSession => {
                 let _ = self.lock_manager.begin_lock(None);
@@ -1817,7 +1817,7 @@ mod tests {
         );
 
         let xw = XwaylandManager::new(XwaylandConfig {
-            binary: PathBuf::from("/nonexistent/kde35-xwayland-test"),
+            binary: PathBuf::from("/nonexistent/krystal-xwayland-test"),
             ..Default::default()
         });
         runtime.input_router = InputRouter::new(

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install kde35-rs Wayland session desktop entry, xdg-desktop-portal config,
+# Install krystal Wayland session desktop entry, xdg-desktop-portal config,
 # themes, plugins, default config, application .desktop files, icon, and
 # built workspace binaries.
 
@@ -56,7 +56,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-DESKTOP_SRC="${REPO_ROOT}/packaging/kde35-rs.desktop"
+DESKTOP_SRC="${REPO_ROOT}/packaging/krystal.desktop"
 PORTALS_SRC="${REPO_ROOT}/packaging/portals.conf"
 LOGO_SRC="${REPO_ROOT}/assets/krystal-logo.svg"
 RELEASE_DIR="${REPO_ROOT}/target/release"
@@ -78,7 +78,7 @@ SESSIONS_DIR="${DESTDIR}${PREFIX}/share/wayland-sessions"
 PORTALS_DIR="${DESTDIR}${PREFIX}/share/xdg-desktop-portal"
 APPS_DIR="${DESTDIR}${PREFIX}/share/applications"
 ICON_DST="${DESTDIR}${PREFIX}/share/icons/hicolor/scalable/apps/krystal.svg"
-DATA_DIR="${DESTDIR}${PREFIX}/share/kde35-rs"
+DATA_DIR="${DESTDIR}${PREFIX}/share/krystal"
 BIN_DIR="${DESTDIR}${PREFIX}/bin"
 
 run_install() {
@@ -107,8 +107,8 @@ run_copy_dir() {
     fi
 }
 
-run_install 644 "${DESKTOP_SRC}" "${SESSIONS_DIR}/kde35-rs.desktop"
-run_install 644 "${PORTALS_SRC}" "${PORTALS_DIR}/kde35-rs-portals.conf"
+run_install 644 "${DESKTOP_SRC}" "${SESSIONS_DIR}/krystal.desktop"
+run_install 644 "${PORTALS_SRC}" "${PORTALS_DIR}/krystal-portals.conf"
 
 if [[ -f "${LOGO_SRC}" ]]; then
     run_install 644 "${LOGO_SRC}" "${ICON_DST}"
@@ -137,17 +137,17 @@ for cfg in bindings.toml bindings.conf rules.toml; do
 done
 
 BIN_MAPPINGS=(
-    "compositor:kde35-compositor"
-    "kde35-session:kde35-session"
-    "kde35-cli:kde35-cli"
+    "compositor:krystal-compositor"
+    "krystal-session:krystal-session"
+    "krystal-cli:krystal-cli"
     "ai-hub:ai-hub"
     "shell-kicker:shell-kicker"
     "krate:krate"
     "kadenza:kadenza"
-    "kde35-control:kde35-control"
-    "kde35-audio:kde35-audio"
-    "kde35-displays:kde35-displays"
-    "kde35-apps:kde35-apps"
+    "krystal-control:krystal-control"
+    "krystal-audio:krystal-audio"
+    "krystal-displays:krystal-displays"
+    "krystal-apps:krystal-apps"
 )
 
 MISSING_BINS=0
@@ -164,12 +164,12 @@ for mapping in "${BIN_MAPPINGS[@]}"; do
     fi
 done
 
-if [[ -x "${RELEASE_DIR}/kde35-cli" ]]; then
+if [[ -x "${RELEASE_DIR}/krystal-cli" ]]; then
     if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "[dry-run] ln -sf kde35-cli ${BIN_DIR}/kde35"
+        echo "[dry-run] ln -sf krystal-cli ${BIN_DIR}/krystal"
     else
-        ln -sf kde35-cli "${BIN_DIR}/kde35"
-        echo "Linked ${BIN_DIR}/kde35 -> kde35-cli"
+        ln -sf krystal-cli "${BIN_DIR}/krystal"
+        echo "Linked ${BIN_DIR}/krystal -> krystal-cli"
     fi
 fi
 

@@ -2037,7 +2037,7 @@ mod tests {
 
     #[test]
     fn empty_folder_renders_illustrated_state_at_1x_and_15x() {
-        let dir = std::env::temp_dir().join("kde35_app_files_empty_folder_test");
+        let dir = std::env::temp_dir().join("krystal_app_files_empty_folder_test");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("create empty temp dir");
 

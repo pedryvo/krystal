@@ -1,4 +1,4 @@
-# Contributing to Krystal (`kde35-rs`)
+# Contributing to Krystal (`krystal`)
 
 Thank you for your interest in contributing to **Krystal**!
 

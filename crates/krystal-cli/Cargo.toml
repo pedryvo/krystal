@@ -1,0 +1,31 @@
+[package]
+name = "krystal-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "krystal-cli"
+path = "src/main.rs"
+
+[[bin]]
+name = "krystal-session"
+path = "src/bin/krystal-session.rs"
+
+[dependencies]
+krystal-protocol = { path = "../krystal-protocol" }
+theme-engine = { path = "../theme-engine" }
+plugin-host = { path = "../plugin-host" }
+ai-hub = { path = "../ai-hub" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+libc = "0.2"
+
+[dev-dependencies]
+app-files = { path = "../app-files" }
+app-amarok = { path = "../app-amarok" }
+compositor = { path = "../compositor" }
+tokio = { workspace = true }

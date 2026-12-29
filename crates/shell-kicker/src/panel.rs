@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use kde35_protocol::{TrayStatus, WindowInfo};
+use krystal_protocol::{TrayStatus, WindowInfo};
 use plugin_host::{PluginManifest, PluginSlot};
 use serde::{Deserialize, Serialize};
 use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
@@ -1024,19 +1024,19 @@ mod tests {
                 state.set_tasks(vec![
                     TaskbarItem {
                         window_id: 1,
-                        app_id: "org.kde35.Files".to_string(),
+                        app_id: "org.krystal.Files".to_string(),
                         title: "Home".to_string(),
                         focused: true,
                     },
                     TaskbarItem {
                         window_id: 2,
-                        app_id: "org.kde35.Amarok".to_string(),
+                        app_id: "org.krystal.Amarok".to_string(),
                         title: "Amarok".to_string(),
                         focused: false,
                     },
                 ]);
                 state.set_applets(vec![AppletSlotItem {
-                    plugin_id: "org.kde35.weather".to_string(),
+                    plugin_id: "org.krystal.weather".to_string(),
                     name: "Weather".to_string(),
                     icon: "weather-clear".to_string(),
                     slot: PluginSlot::KickerApplet,

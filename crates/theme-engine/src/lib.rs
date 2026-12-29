@@ -1,4 +1,4 @@
-//! Theme engine for kde35-rs: manifests, vector rendering, cosmic-text HiDPI, and external sync.
+//! Theme engine for krystal: manifests, vector rendering, cosmic-text HiDPI, and external sync.
 
 pub mod aero_material;
 pub mod error;

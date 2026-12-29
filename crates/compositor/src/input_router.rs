@@ -931,7 +931,7 @@ mod tests {
         let manifest = ThemeManifest::plastik_2026();
         let tiling = TilingEngine::new(Rect::new(0, 0, 1920, 1080), &manifest.metrics);
         let xwayland = XwaylandManager::new(XwaylandConfig {
-            binary: PathBuf::from("/nonexistent/kde35-test-xwayland"),
+            binary: PathBuf::from("/nonexistent/krystal-test-xwayland"),
             ..Default::default()
         });
         let mut router = InputRouter::new(tiling, xwayland);

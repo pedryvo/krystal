@@ -1,9 +1,9 @@
-# Frutiger Aero (2006-2009) preset for kde35-rs
+# Frutiger Aero (2006-2009) preset for krystal
 # High translucency, Dual Kawase Blur enabled, diagonal glass reflections
 
 id = "frutiger-aero"
 name = "Frutiger Aero"
-author = "kde35-rs"
+author = "krystal"
 preset = "frutiger-aero"
 window_button_layout = "right"
 

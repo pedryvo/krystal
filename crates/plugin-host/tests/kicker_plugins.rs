@@ -96,7 +96,7 @@ fn load_and_render_kicker_plugin(
 fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     // 1. sysmon-mini
     let (sysmon_manifest, sysmon_widget) = load_and_render_kicker_plugin("sysmon-mini", &[]);
-    assert_eq!(sysmon_manifest.plugin.id, "org.kde35.sysmon-mini");
+    assert_eq!(sysmon_manifest.plugin.id, "org.krystal.sysmon-mini");
     match sysmon_widget {
         WidgetNode::Tooltip { child, .. } => match *child {
             WidgetNode::Row { children, .. } => {
@@ -112,13 +112,13 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     }
 
     // 2. weather-glass (isolated cache dir)
-    let weather_cache = std::env::temp_dir().join("kde35-test-weather-glass");
+    let weather_cache = std::env::temp_dir().join("krystal-test-weather-glass");
     let _ = fs::remove_dir_all(&weather_cache);
     let (weather_manifest, weather_widget) = load_and_render_kicker_plugin(
         "weather-glass",
         &[("WEATHER_GLASS_CACHE_DIR", &weather_cache)],
     );
-    assert_eq!(weather_manifest.plugin.id, "org.kde35.weather-glass");
+    assert_eq!(weather_manifest.plugin.id, "org.krystal.weather-glass");
     match weather_widget {
         WidgetNode::Tooltip { child, .. } => match *child {
             WidgetNode::Row { children, .. } => {
@@ -144,11 +144,11 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     let _ = fs::remove_dir_all(&weather_cache);
 
     // 3. clipboard-history (isolated state dir)
-    let clip_dir = std::env::temp_dir().join("kde35-test-clipboard-history");
+    let clip_dir = std::env::temp_dir().join("krystal-test-clipboard-history");
     let _ = fs::remove_dir_all(&clip_dir);
     let (clip_manifest, clip_widget) =
         load_and_render_kicker_plugin("clipboard-history", &[("CLIPBOARD_HISTORY_DIR", &clip_dir)]);
-    assert_eq!(clip_manifest.plugin.id, "org.kde35.clipboard-history");
+    assert_eq!(clip_manifest.plugin.id, "org.krystal.clipboard-history");
     match clip_widget {
         WidgetNode::Column { children, .. } => {
             assert!(
@@ -164,7 +164,7 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
     let push_req = PluginRpcRequest::new(
         RpcId::Number(2),
         "on_action",
-        json!({ "action": "push", "text": "kde35-rs plasma desktop" }),
+        json!({ "action": "push", "text": "krystal plasma desktop" }),
     );
     let push_resp = invoke_plugin(
         &clip_plugin_dir,
@@ -184,7 +184,7 @@ fn all_kicker_plugins_manifest_and_render_valid_widget_trees() {
 
     // 4. media-mini-control
     let (media_manifest, media_widget) = load_and_render_kicker_plugin("media-mini-control", &[]);
-    assert_eq!(media_manifest.plugin.id, "org.kde35.media-mini-control");
+    assert_eq!(media_manifest.plugin.id, "org.krystal.media-mini-control");
     match media_widget {
         WidgetNode::Row { children, .. } => {
             assert!(children.iter().any(|n| matches!(

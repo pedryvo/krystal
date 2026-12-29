@@ -1,4 +1,4 @@
-//! Classic KDE 3.5 KControl (`ControlCenterApp`) for `kde35-rs`.
+//! Classic KDE 3.5 KControl (`ControlCenterApp`) for `krystal`.
 
 use std::env;
 use std::fs;
@@ -98,10 +98,10 @@ impl ControlCategory {
                 "appearance themes plastik liquid-glass aqua-fruit-2000 frutiger-aero externalsyncgenerator hinting rigidgrid smooth reduce_motion font ui_font mono_font noto inter jetbrains fira hack"
             }
             Self::Desktops => {
-                "desktops displays virtual count animation slidehorizontal cuberotate crossfade zoomoutin instant kde35-displays wobbly compiz jelly_bounce magic_lamp zoom_fade burn_dissolve classic_compiz subtle super_jelly effects"
+                "desktops displays virtual count animation slidehorizontal cuberotate crossfade zoomoutin instant krystal-displays wobbly compiz jelly_bounce magic_lamp zoom_fade burn_dissolve classic_compiz subtle super_jelly effects"
             }
             Self::Sound => {
-                "sound audio equalizer eq volume mute flat rock jazz electronic vocal bassboost classical kde35-audio"
+                "sound audio equalizer eq volume mute flat rock jazz electronic vocal bassboost classical krystal-audio"
             }
             Self::VoiceAi => {
                 "voice ai hub llm claude gemini cursor ollama superwhisper offline cloud language auto pt en super+d"
@@ -459,7 +459,7 @@ fn wobbly_preset_label(value: &str) -> &'static str {
     }
 }
 
-/// Persisted configuration for `kde35-control` (`~/.config/kde35/control_center.toml`).
+/// Persisted configuration for `krystal-control` (`~/.config/krystal/control_center.toml`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ControlCenterConfig {
@@ -522,22 +522,22 @@ impl Default for ControlCenterConfig {
             voice_language: VoiceLanguage::Auto,
             plugins: vec![
                 PluginToggle {
-                    id: "org.kde35.calc-convert".to_string(),
+                    id: "org.krystal.calc-convert".to_string(),
                     name: "Calc & Unit Convert".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "org.kde35.lyrics-story".to_string(),
+                    id: "org.krystal.lyrics-story".to_string(),
                     name: "Kadenza Lyrics Story".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "org.kde35.ai-summarize-rename".to_string(),
+                    id: "org.krystal.ai-summarize-rename".to_string(),
                     name: "Krate AI Summarize & Rename".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
-                    id: "org.kde35.clipboard-history".to_string(),
+                    id: "org.krystal.clipboard-history".to_string(),
                     name: "Clipboard History".to_string(),
                     enabled: false,
                 },
@@ -582,23 +582,23 @@ impl ControlCenterConfig {
     }
 }
 
-/// Returns the default config path (`~/.config/kde35/control_center.toml`).
+/// Returns the default config path (`~/.config/krystal/control_center.toml`).
 pub fn default_config_path() -> PathBuf {
     let base = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(|| PathBuf::from(".config"));
-    base.join("kde35").join("control_center.toml")
+    base.join("krystal").join("control_center.toml")
 }
 
-/// Returns the default compositor IPC socket path (`$XDG_RUNTIME_DIR/kde35/compositor.sock`).
+/// Returns the default compositor IPC socket path (`$XDG_RUNTIME_DIR/krystal/compositor.sock`).
 pub fn default_compositor_socket_path() -> PathBuf {
     if let Ok(runtime_dir) = env::var("XDG_RUNTIME_DIR") {
         PathBuf::from(runtime_dir)
-            .join("kde35")
+            .join("krystal")
             .join("compositor.sock")
     } else {
-        PathBuf::from("/tmp/kde35-compositor.sock")
+        PathBuf::from("/tmp/krystal-compositor.sock")
     }
 }
 
@@ -703,7 +703,7 @@ impl Default for ControlCenterApp {
 }
 
 impl ControlCenterApp {
-    /// Creates a `ControlCenterApp` backed by `~/.config/kde35/control_center.toml`.
+    /// Creates a `ControlCenterApp` backed by `~/.config/krystal/control_center.toml`.
     pub fn new(manifest: ThemeManifest) -> Self {
         Self::with_config_path(manifest, default_config_path())
     }
@@ -900,7 +900,7 @@ impl ControlCenterApp {
                 self.mark_modified();
             }
             ControlAction::LaunchDisplays => {
-                self.launch_helper_binary("kde35-displays");
+                self.launch_helper_binary("krystal-displays");
             }
             ControlAction::CycleMasterVolume => {
                 self.config.master_volume = match self.config.master_volume {
@@ -921,7 +921,7 @@ impl ControlCenterApp {
                 self.mark_modified();
             }
             ControlAction::LaunchAudio => {
-                self.launch_helper_binary("kde35-audio");
+                self.launch_helper_binary("krystal-audio");
             }
             ControlAction::CycleLlmProvider => {
                 self.config.llm_provider = self.config.llm_provider.next();
@@ -1323,7 +1323,7 @@ impl ControlCenterApp {
                 ),
                 SettingRow::action_button(
                     "Display Configuration",
-                    "Launch kde35-displays",
+                    "Launch krystal-displays",
                     ControlAction::LaunchDisplays,
                 ),
             ],
@@ -1345,7 +1345,7 @@ impl ControlCenterApp {
                 ),
                 SettingRow::action_button(
                     "Audio Mixer",
-                    "Launch kde35-audio",
+                    "Launch krystal-audio",
                     ControlAction::LaunchAudio,
                 ),
             ],
@@ -1435,7 +1435,7 @@ impl ControlCenterApp {
                 ),
             ],
             ControlCategory::System => vec![
-                SettingRow::info("Desktop Environment", "Krystal / kde35-rs (Wayland)"),
+                SettingRow::info("Desktop Environment", "Krystal / krystal (Wayland)"),
                 SettingRow::info("OS / Platform", std::env::consts::OS),
                 SettingRow::info("License", "GPL-3.0-only"),
                 SettingRow::info("Config File", &self.config_path.display().to_string()),
@@ -1857,7 +1857,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("kde35_control_{name}_{nanos}.toml"))
+        std::env::temp_dir().join(format!("krystal_control_{name}_{nanos}.toml"))
     }
 
     fn workspace_theme(file: &str) -> ThemeManifest {
@@ -2156,7 +2156,7 @@ mod tests {
         use std::os::unix::net::UnixListener;
 
         let sock_path = env::temp_dir().join(format!(
-            "kde35-control-effects-ipc-{}-{}.sock",
+            "krystal-control-effects-ipc-{}-{}.sock",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

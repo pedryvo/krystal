@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native V1 Kicker applet: Volume Mixer (PipeWire/WirePlumber + kde35-audio)."""
+"""Native V1 Kicker applet: Volume Mixer (PipeWire/WirePlumber + krystal-audio)."""
 
 import json
 import shutil
@@ -61,7 +61,7 @@ def run_action(action_id: str) -> None:
             except (OSError, subprocess.TimeoutExpired):
                 pass
     elif action_id == "open_mixer":
-        mixer_bin = shutil.which("kde35-audio")
+        mixer_bin = shutil.which("krystal-audio")
         if mixer_bin:
             try:
                 subprocess.Popen(
@@ -79,7 +79,7 @@ def build_widget(volume: float, muted: bool, live: bool) -> dict:
     icon = volume_icon_name(volume, muted)
     label_text = "Muted" if muted else f"{pct}%"
     if not live:
-        tooltip_text = f"Volume: {label_text} (fallback) — Click Mixer to open kde35-audio"
+        tooltip_text = f"Volume: {label_text} (fallback) — Click Mixer to open krystal-audio"
     else:
         tooltip_text = f"Volume: {label_text} — Click Mute or Mixer"
 

@@ -946,7 +946,7 @@ fn default_high_score_path() -> Option<PathBuf> {
     {
         return Some(
             PathBuf::from(xdg)
-                .join("kde35-rs")
+                .join("krystal")
                 .join("blocks_highscore.json"),
         );
     }
@@ -957,7 +957,7 @@ fn default_high_score_path() -> Option<PathBuf> {
             PathBuf::from(home)
                 .join(".local")
                 .join("share")
-                .join("kde35-rs")
+                .join("krystal")
                 .join("blocks_highscore.json"),
         );
     }
@@ -1041,7 +1041,7 @@ mod tests {
 
     #[test]
     fn high_score_persists_to_disk() {
-        let dir = std::env::temp_dir().join(format!("kde35_blocks_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal_blocks_test_{}", std::process::id()));
         let path = dir.join("highscore.json");
         let _ = std::fs::remove_dir_all(&dir);
 

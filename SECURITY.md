@@ -10,7 +10,7 @@
 
 Krystal enforces defense-in-depth across local IPC, plugins, and AI actions:
 
-- **Local IPC (`$XDG_RUNTIME_DIR/kde35/*.sock`):** Unix domain sockets use `0o600` permissions and `SO_PEERCRED` UID verification.
+- **Local IPC (`$XDG_RUNTIME_DIR/krystal/*.sock`):** Unix domain sockets use `0o600` permissions and `SO_PEERCRED` UID verification.
 - **Sandboxed Plugins (`plugin-host`):** Out-of-process `plugin.toml` plugins run with environment scrubbing and `bwrap` isolation policies.
 - **AI Destructive Actions (`app-files` / `ai-hub`):** Batch or destructive filesystem operations require an explicit visual diff confirmation modal and a valid confirmation token (`-32001 CONFIRMATION_REQUIRED`).
 

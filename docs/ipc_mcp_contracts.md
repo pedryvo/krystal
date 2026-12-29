@@ -1,8 +1,8 @@
-# `kde35-rs` (Krystal) — IPC, D-Bus & MCP Contracts
+# `krystal` (Krystal) — IPC, D-Bus & MCP Contracts
 
 > **Status:** Phases 0–17 Contract (`v0.1.0`)  
-> **Rust Crate:** `crates/kde35-protocol` (`kde35-protocol`)  
-> **Applies To:** `compositor`, `theme-engine`, `shell-kicker`, `app-files` (`krate`), `app-amarok` (`kadenza`, `kde35-audio`), `app-utils` (`kde35-apps`), `plugin-host`, `ai-hub`, `kde35-cli` (`kde35-control`, `kde35-displays`, `kde35-session`)
+> **Rust Crate:** `crates/krystal-protocol` (`krystal-protocol`)  
+> **Applies To:** `compositor`, `theme-engine`, `shell-kicker`, `app-files` (`krate`), `app-amarok` (`kadenza`, `krystal-audio`), `app-utils` (`krystal-apps`), `plugin-host`, `ai-hub`, `krystal-cli` (`krystal-control`, `krystal-displays`, `krystal-session`)
 
 ---
 
@@ -10,9 +10,9 @@
 
 ### 1.1 JSON-RPC 2.0 (Unix Sockets & Stdio)
 
-All local service-to-service and CLI-to-daemon calls use **JSON-RPC 2.0** (`kde35_protocol::ipc`), framed as newline-delimited JSON (NDJSON) over:
+All local service-to-service and CLI-to-daemon calls use **JSON-RPC 2.0** (`krystal_protocol::ipc`), framed as newline-delimited JSON (NDJSON) over:
 
-- **Service Unix domain sockets:** `$XDG_RUNTIME_DIR/kde35/<service>.sock` (`0o600` permissions)
+- **Service Unix domain sockets:** `$XDG_RUNTIME_DIR/krystal/<service>.sock` (`0o600` permissions)
   - `compositor.sock`, `events.sock` (NDJSON real-time `DesktopEvent` broadcast), `theme-engine.sock`, `shell-kicker.sock`, `app-files.sock`, `app-amarok.sock`, `plugin-host.sock`, `ai-hub.sock`
 - **Plugin & MCP stdio:** `stdin` / `stdout` NDJSON (`plugin-host` <-> isolated plugins; `ai-hub` <-> MCP clients).
 
@@ -49,7 +49,7 @@ All local service-to-service and CLI-to-daemon calls use **JSON-RPC 2.0** (`kde3
 }
 ```
 
-#### Standard & Domain Error Codes (`kde35_protocol::ipc::error_codes`)
+#### Standard & Domain Error Codes (`krystal_protocol::ipc::error_codes`)
 | Code | Constant | Meaning |
 | :--- | :--- | :--- |
 | `-32700` | `PARSE_ERROR` | Invalid JSON payload |
@@ -71,15 +71,15 @@ Services register on the user session bus (`zbus::Connection::session()`) using 
 
 | Service | Bus Name | Object Path | Interface |
 | :--- | :--- | :--- | :--- |
-| `compositor` | `org.kde35.Compositor` | `/org/kde35/Compositor` | `org.kde35.Compositor1` |
-| `theme-engine` | `org.kde35.ThemeEngine` | `/org/kde35/ThemeEngine` | `org.kde35.ThemeEngine1` |
-| `shell-kicker` | `org.kde35.ShellKicker` | `/org/kde35/ShellKicker` | `org.kde35.ShellKicker1` |
-| `app-files` | `org.kde35.Files` | `/org/kde35/Files` | `org.kde35.Files1` |
-| `app-amarok` | `org.kde35.Amarok` | `/org/kde35/Amarok` | `org.kde35.Amarok1` |
-| `plugin-host` | `org.kde35.PluginHost` | `/org/kde35/PluginHost` | `org.kde35.PluginHost1` |
-| `ai-hub` | `org.kde35.AiHub` | `/org/kde35/AiHub` | `org.kde35.AiHub1` |
+| `compositor` | `org.krystal.Compositor` | `/org/krystal/Compositor` | `org.krystal.Compositor1` |
+| `theme-engine` | `org.krystal.ThemeEngine` | `/org/krystal/ThemeEngine` | `org.krystal.ThemeEngine1` |
+| `shell-kicker` | `org.krystal.ShellKicker` | `/org/krystal/ShellKicker` | `org.krystal.ShellKicker1` |
+| `app-files` | `org.krystal.Files` | `/org/krystal/Files` | `org.krystal.Files1` |
+| `app-amarok` | `org.krystal.Amarok` | `/org/krystal/Amarok` | `org.krystal.Amarok1` |
+| `plugin-host` | `org.krystal.PluginHost` | `/org/krystal/PluginHost` | `org.krystal.PluginHost1` |
+| `ai-hub` | `org.krystal.AiHub` | `/org/krystal/AiHub` | `org.krystal.AiHub1` |
 
-D-Bus signal payloads mirror the typed structs in `kde35_protocol::dbus`.
+D-Bus signal payloads mirror the typed structs in `krystal_protocol::dbus`.
 
 ---
 
@@ -115,7 +115,7 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
 | `compositor.blur.set` | `{ "enabled": bool, "strength"?: u32, "passes"?: u32 }` | `{ "enabled": bool, "strength": u32, "passes": u32 }` |
 | `compositor.output.configure` | `{ "name": string, "width": i32, "height": i32, "refresh_mhz": i32, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "transform"?: string, "vrr_enabled"?: bool, "primary"?: bool, "mirror_of"?: string }` | `{ "configured": bool, "name": string, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "vrr_enabled": bool, "primary": bool, "mirror_of": string? }` |
 
-#### D-Bus (`org.kde35.Compositor1`)
+#### D-Bus (`org.krystal.Compositor1`)
 - **Methods:** `ListWindows() -> s` (JSON `WindowInfo[]`), `FocusWindow(t window_id) -> b`, `CloseWindow(t window_id) -> b`, `TileWindow(t window_id, s direction) -> b`, `SwitchWorkspace(u workspace, s output) -> b`, `SetDesktopAnimation(s animation) -> s` (mirrors `compositor.desktop.animation`), `SetEffects(s payload_json) -> s` (mirrors `compositor.effects.set`), `Dispatch(s action, as args) -> s` (mirrors `compositor.dispatch`), `ConfigureOutput(s payload_json) -> s` (mirrors `compositor.output.configure`), `CaptureScreenshot(s mode, s output_path, b copy_to_clipboard) -> s`, `SetBlur(b enabled, u strength, u passes) -> b`.
 - **Signals:**
   - `WindowEvent(s payload_json)` -> `WindowEventSignal` (`event`: `opened | closed | focused | moved | workspace_changed`, `window_id`, `app_id`, `title`, `workspace`)
@@ -319,7 +319,7 @@ Single source of truth for design tokens (`plastik`, `liquid-glass`, `aqua-fruit
 | `theme.set` | `{ "theme_id": string, "sync_external"?: bool }` | `{ "theme_id": string, "revision": u64, "synced_targets": string[] }` |
 | `theme.external_sync.generate` | `{ "theme_id"?: string, "targets": ExternalSyncTarget[] }` | `{ "generated_files": string[], "targets": string[] }` |
 
-#### D-Bus (`org.kde35.ThemeEngine1`)
+#### D-Bus (`org.krystal.ThemeEngine1`)
 - **Methods:** `GetTheme() -> s`, `SetTheme(s theme_id, b sync_external) -> t` (returns new revision), `GenerateExternalSync(s theme_id, as targets) -> as`.
 - **Signals:**
   - `ThemeReloaded(s payload_json)` -> `ThemeReloadedSignal` (`theme_id`, `revision`, `source`, `synced_targets`)
@@ -382,7 +382,7 @@ Manages the bottom `wlr-layer-shell` panel, K-Menu, Power User menu, SNI system 
 | `kicker.tray.status` | `{}` | `{ "items": [{ "item_id": string, "status": TrayStatus, "title"?: string }] }` |
 | `kicker.notification.send` | `{ "app_name": string, "summary": string, "body"?: string, "urgency"?: NotificationUrgency, "timeout_ms"?: u32 }` | `{ "id": u64 }` |
 
-#### D-Bus (`org.kde35.ShellKicker1`)
+#### D-Bus (`org.krystal.ShellKicker1`)
 - **Methods:** `ShowKMenu(s filter, b toggle) -> b`, `ShowPowerMenu(b toggle) -> b`, `GetTrayStatus() -> s`, `SendNotification(s app_name, s summary, s body, s urgency, u timeout_ms) -> t`.
 - **Signals:**
   - `NotificationPosted(s payload_json)` -> `NotificationSignal` (`id`, `app_name`, `summary`, `body`, `urgency`, `timeout_ms`)
@@ -458,7 +458,7 @@ Konqueror File Manager mode. Enforces `AGENTS.md` Rule #4: all batch/destructive
 | `files.batch.propose` | `{ "root_path": string, "summary": string, "operations": FileDiffOp[] }` | `BatchProposal` (`requires_confirmation: true`, `confirmation_token: null`) |
 | `files.batch.apply` | `{ "proposal_id": string, "confirmation_token": string }` | `{ "applied": bool, "operations_completed": usize }` |
 
-#### D-Bus (`org.kde35.Files1`)
+#### D-Bus (`org.krystal.Files1`)
 - **Methods:** `ListDir(s path, b include_hidden) -> s`, `OpenPath(s path, b new_tab) -> b`, `ProposeBatch(s root_path, s summary, s operations_json) -> s`, `ApplyBatch(s proposal_id, s confirmation_token) -> s`.
 - **Signals:**
   - `BatchProposalCreated(s payload_json)` -> `BatchProposalSignal` (`proposal_id`, `summary`, `operations`, `requires_confirmation`, `expires_at_epoch_ms`)
@@ -563,7 +563,7 @@ Amarok 1.4-inspired music player with SQLite collection, `lofty` metadata, `rodi
 | `amarok.library.search` | `{ "query": string, "limit"?: u32 }` | `{ "tracks": TrackInfo[] }` |
 | `amarok.playlist.queue_mood` | `{ "mood": string, "max_tracks"?: u32, "replace_queue"?: bool }` | `{ "queued_count": usize, "tracks": TrackInfo[] }` |
 
-#### D-Bus (`org.kde35.Amarok1` + `org.mpris.MediaPlayer2.Player`)
+#### D-Bus (`org.krystal.Amarok1` + `org.mpris.MediaPlayer2.Player`)
 - **Methods:** `Play(s track_id) -> b`, `Pause() -> b`, `Next() -> b`, `Seek(t position_ms) -> b`, `SearchLibrary(s query, u limit) -> s`, `QueueMoodPlaylist(s mood, u max_tracks, b replace_queue) -> s`.
 - **Signals:**
   - `PlaybackStateChanged(s payload_json)` -> `PlaybackStateChangedSignal` (`state`, `track_id`, `title`, `artist`, `position_ms`, `duration_ms`)
@@ -633,7 +633,7 @@ Loads declarative `plugin.toml` manifests and runs crash-isolated plugins over J
 | `plugin.disable` | `{ "plugin_id": string }` | `{ "plugin": PluginInfo }` |
 | `plugin.slot.invoke` | `{ "plugin_id": string, "slot": PluginSlot, "action": string, "payload"?: object }` | `{ "plugin_id": string, "output": any }` |
 
-#### D-Bus (`org.kde35.PluginHost1`)
+#### D-Bus (`org.krystal.PluginHost1`)
 - **Methods:** `ListPlugins(s slot) -> s`, `InstallPlugin(s source, b enable) -> s`, `EnablePlugin(s plugin_id) -> b`, `DisablePlugin(s plugin_id) -> b`, `InvokeSlot(s plugin_id, s slot, s action, s payload_json) -> s`.
 - **Signals:**
   - `PluginStateChanged(s payload_json)` -> `PluginStateChangedSignal` (`plugin_id`, `slot`, `enabled`, `status`)

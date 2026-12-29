@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn hot_reload_watcher_emits_event_on_toml_change() {
         let unique = format!(
-            "kde35_theme_watcher_test_{}_{}",
+            "krystal_theme_watcher_test_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

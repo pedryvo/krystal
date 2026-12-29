@@ -635,7 +635,7 @@ mod tests {
 
     #[test]
     fn view_svg_and_directory_navigation() {
-        let dir = std::env::temp_dir().join(format!("kde35_view_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal_view_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 

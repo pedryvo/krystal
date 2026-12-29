@@ -5,13 +5,13 @@
 
 use std::collections::HashMap;
 
-use kde35_protocol::TileDirection;
+use krystal_protocol::TileDirection;
 use theme_engine::MetricTokens;
 
 /// Unique compositor window identifier.
 pub type WindowId = u64;
 
-/// Virtual workspace identifier (1-indexed by convention in `kde35-rs`).
+/// Virtual workspace identifier (1-indexed by convention in `krystal`).
 pub type WorkspaceId = u32;
 
 /// Axis-aligned integer rectangle in logical compositor coordinates.

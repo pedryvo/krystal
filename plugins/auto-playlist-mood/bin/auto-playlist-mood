@@ -7,7 +7,7 @@ import json
 import sys
 from typing import Any
 
-PLUGIN_ID = "org.kde35.auto-playlist-mood"
+PLUGIN_ID = "org.krystal.auto-playlist-mood"
 
 MOOD_PROFILES: dict[str, dict[str, Any]] = {
     "chill": {

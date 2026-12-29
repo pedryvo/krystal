@@ -1,8 +1,8 @@
-//! HyprMonFG-inspired Multi-Monitor Arrangement & Configurator (`kde35-displays`).
+//! HyprMonFG-inspired Multi-Monitor Arrangement & Configurator (`krystal-displays`).
 //!
 //! Provides [`DisplayConfigManager`] for modeling connected displays, magnetic
 //! edge snapping on a 2D logical canvas, fractional HiDPI scaling, rotation,
-//! VRR, primary/mirror toggles, `~/.config/kde35/monitors.toml` persistence,
+//! VRR, primary/mirror toggles, `~/.config/krystal/monitors.toml` persistence,
 //! conversion to [`crate::backend_drm::OutputConfig`], and live IPC dispatch
 //! (`compositor.output.configure`).
 //!
@@ -18,7 +18,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use kde35_protocol::ipc::{IpcRequest, IpcResponse};
+use krystal_protocol::ipc::{IpcRequest, IpcResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use smithay::utils::{Point, Size};
@@ -201,7 +201,7 @@ impl MonitorSpec {
     }
 }
 
-/// On-disk TOML representation for `~/.config/kde35/monitors.toml`.
+/// On-disk TOML representation for `~/.config/krystal/monitors.toml`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonitorsConfigFile {
     #[serde(default = "default_config_version")]
@@ -629,23 +629,23 @@ impl DisplayConfigManager {
         }
     }
 
-    /// Resolves the default persistence path (`~/.config/kde35/monitors.toml`).
+    /// Resolves the default persistence path (`~/.config/krystal/monitors.toml`).
     #[must_use]
     pub fn default_config_path() -> PathBuf {
         if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME")
             && !xdg.trim().is_empty()
         {
-            return PathBuf::from(xdg).join("kde35").join("monitors.toml");
+            return PathBuf::from(xdg).join("krystal").join("monitors.toml");
         }
         if let Ok(home) = std::env::var("HOME")
             && !home.trim().is_empty()
         {
             return PathBuf::from(home)
                 .join(".config")
-                .join("kde35")
+                .join("krystal")
                 .join("monitors.toml");
         }
-        PathBuf::from("/tmp/kde35/monitors.toml")
+        PathBuf::from("/tmp/krystal/monitors.toml")
     }
 
     /// Returns a reference to the [`VirtualDesktopManager`].
@@ -2042,8 +2042,9 @@ mod tests {
 
     #[test]
     fn monitors_toml_save_load_round_trip() {
-        let dir = std::env::temp_dir().join(format!("kde35-displays-test-{}", std::process::id()));
-        let path = dir.join("kde35").join("monitors.toml");
+        let dir =
+            std::env::temp_dir().join(format!("krystal-displays-test-{}", std::process::id()));
+        let path = dir.join("krystal").join("monitors.toml");
 
         let mut mgr = DisplayConfigManager::demo_triple_setup();
         mgr.set_scale(1, 1.5);
@@ -2117,7 +2118,7 @@ mod tests {
 
     #[test]
     fn monitors_toml_persists_virtual_desktop_count_and_switch_animation() {
-        let dir = std::env::temp_dir().join(format!("kde35-vd-cfg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal-vd-cfg-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let path = dir.join("monitors.toml");
 

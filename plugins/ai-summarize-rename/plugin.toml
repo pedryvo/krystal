@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.ai-summarize-rename"
+id = "org.krystal.ai-summarize-rename"
 name = "AI Summarize & Rename"
 version = "0.1.0"
 icon = "document-edit"

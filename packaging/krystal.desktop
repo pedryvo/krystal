@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=KDE 3.5 (krystal)
+Comment=KDE 3.5 desktop environment reimagined in Rust on Wayland
+Exec=krystal-session --backend drm
+TryExec=krystal-session
+Type=Application
+DesktopNames=krystal;wlroots
+Keywords=wayland;compositor;kde;krystal;

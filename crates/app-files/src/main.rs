@@ -85,7 +85,7 @@ fn default_ipc_socket_path() -> PathBuf {
     let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
-    let dir = runtime_dir.join("kde35");
+    let dir = runtime_dir.join("krystal");
     let _ = std::fs::create_dir_all(&dir);
     dir.join("app-files.sock")
 }

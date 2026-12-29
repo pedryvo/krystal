@@ -6,10 +6,10 @@ case "${1:-configure}" in
         if command -v update-desktop-database >/dev/null 2>&1; then
             update-desktop-database -q /usr/share/wayland-sessions || true
         fi
-        if [[ ! -e /usr/bin/kde35 && -x /usr/bin/kde35-cli ]]; then
-            ln -s kde35-cli /usr/bin/kde35
+        if [[ ! -e /usr/bin/krystal && -x /usr/bin/krystal-cli ]]; then
+            ln -s krystal-cli /usr/bin/krystal
         fi
-        echo "kde35-rs installed. Select 'kde35-rs (Wayland)' in your display manager or run 'kde35-session'."
+        echo "krystal installed. Select 'krystal (Wayland)' in your display manager or run 'krystal-session'."
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;

@@ -1,4 +1,4 @@
-//! `ai-hub`: LLM provider routing, MCP JSON-RPC 2.0 server, and TOML theme assistant for `kde35-rs`.
+//! `ai-hub`: LLM provider routing, MCP JSON-RPC 2.0 server, and TOML theme assistant for `krystal`.
 
 pub mod clipboard_daemon;
 pub mod daemon;
@@ -37,7 +37,7 @@ pub use theme_gen::{GeneratedTheme, ThemeGenError, ThemeTomlAssistant, validate_
 mod tests {
     use std::sync::Arc;
 
-    use kde35_protocol::{ToolResult, ToolsListResponse, error_codes};
+    use krystal_protocol::{ToolResult, ToolsListResponse, error_codes};
     use serde_json::json;
     use theme_engine::ThemeManifest;
     use tokio::{
@@ -123,7 +123,7 @@ mod tests {
             .and_then(|v| v.as_array())
             .expect("windows array");
         assert_eq!(windows.len(), 1);
-        assert_eq!(windows[0]["app_id"], "org.kde35.Files");
+        assert_eq!(windows[0]["app_id"], "org.krystal.Files");
 
         // Verify `theme.set` alias and state update
         let theme_resp = server
@@ -159,7 +159,7 @@ mod tests {
     async fn mcp_unix_socket_roundtrip_initialize_and_tool_call() {
         let (server, _) = test_server();
         let temp_dir =
-            std::env::temp_dir().join(format!("kde35-ai-hub-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("krystal-ai-hub-test-{}", std::process::id()));
         let sock_path = temp_dir.join("ai-hub.sock");
         let (tx, rx) = watch::channel(false);
 
@@ -193,7 +193,7 @@ mod tests {
         let mut line = String::new();
         reader.read_line(&mut line).await.unwrap();
         let init_json: serde_json::Value = serde_json::from_str(line.trim()).unwrap();
-        assert_eq!(init_json["result"]["serverInfo"]["name"], "kde35-ai-hub");
+        assert_eq!(init_json["result"]["serverInfo"]["name"], "krystal-ai-hub");
 
         let _ = tx.send(true);
         let _ = srv_handle.await;
@@ -209,10 +209,10 @@ mod tests {
         router.register(Arc::clone(&mock) as Arc<dyn LlmProvider>);
         router.set_default(ProviderKind::Mock).unwrap();
 
-        let req = LlmRequest::new("hello kde35").with_system("be concise");
+        let req = LlmRequest::new("hello krystal").with_system("be concise");
         let resp = router.route(None, &req).await.expect("route to mock");
         assert_eq!(resp.provider, ProviderKind::Mock);
-        assert_eq!(resp.content, "echo:hello kde35");
+        assert_eq!(resp.content, "echo:hello krystal");
         assert_eq!(mock.recorded_requests().len(), 1);
 
         // Unregistered/unavailable error check

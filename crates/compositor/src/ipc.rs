@@ -12,7 +12,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use kde35_protocol::{
+use krystal_protocol::{
     TileDirection,
     ipc::{IpcError, IpcNotification, IpcRequest, IpcResponse, error_codes},
     security::{current_uid, verify_peer_uid},
@@ -40,15 +40,15 @@ pub struct IpcServer {
 }
 
 impl IpcServer {
-    /// Resolves the default compositor socket path (`$XDG_RUNTIME_DIR/kde35/compositor.sock`).
+    /// Resolves the default compositor socket path (`$XDG_RUNTIME_DIR/krystal/compositor.sock`).
     #[must_use]
     pub fn default_socket_path() -> PathBuf {
         if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
             PathBuf::from(runtime_dir)
-                .join("kde35")
+                .join("krystal")
                 .join("compositor.sock")
         } else {
-            PathBuf::from("/tmp/kde35-compositor.sock")
+            PathBuf::from("/tmp/krystal-compositor.sock")
         }
     }
 
@@ -142,7 +142,7 @@ impl IpcServer {
 fn verify_ipc_peer(
     stream: &UnixStream,
     expected_uid: u32,
-) -> Result<u32, kde35_protocol::security::SecurityError> {
+) -> Result<u32, krystal_protocol::security::SecurityError> {
     verify_peer_uid(stream, expected_uid)
 }
 
@@ -324,19 +324,23 @@ fn load_theme_manifest_for_reload(
     if let Ok(xdg_config) = std::env::var("XDG_CONFIG_HOME") {
         candidates.push(
             PathBuf::from(xdg_config)
-                .join("kde35/themes")
+                .join("krystal/themes")
                 .join(&filename),
         );
     }
     if let Ok(home) = std::env::var("HOME") {
         let home = PathBuf::from(home);
-        candidates.push(home.join(".config/kde35/themes").join(&filename));
-        candidates.push(home.join(".local/share/kde35/themes").join(&filename));
+        candidates.push(home.join(".config/krystal/themes").join(&filename));
+        candidates.push(home.join(".local/share/krystal/themes").join(&filename));
     }
     if let Ok(xdg_data) = std::env::var("XDG_DATA_HOME") {
-        candidates.push(PathBuf::from(xdg_data).join("kde35/themes").join(&filename));
+        candidates.push(
+            PathBuf::from(xdg_data)
+                .join("krystal/themes")
+                .join(&filename),
+        );
     }
-    candidates.push(PathBuf::from("/usr/share/kde35/themes").join(&filename));
+    candidates.push(PathBuf::from("/usr/share/krystal/themes").join(&filename));
     candidates.push(PathBuf::from("assets/themes").join(&filename));
     candidates.push(PathBuf::from("themes").join(&filename));
 
@@ -910,7 +914,7 @@ mod tests {
         let display: Display<CompositorState> = Display::new().unwrap();
         let mut state = CompositorState::new(&display.handle());
         let id = state.register_headless_window(
-            "org.kde35.Files",
+            "org.krystal.Files",
             "Files",
             Rectangle::new((0, 0).into(), (800, 600).into()),
         );
@@ -957,7 +961,7 @@ mod tests {
 
     #[test]
     fn ipc_server_poll_broadcasts_state_and_theme_events_to_events_sock() {
-        let dir = std::env::temp_dir().join(format!("kde35-ipc-events-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal-ipc-events-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let ipc_sock = dir.join("compositor.sock");
@@ -973,7 +977,7 @@ mod tests {
 
         // Trigger window open, workspace switch, and theme.reloaded notification via IPC.
         let id = state.register_headless_window(
-            "org.kde35.Amarok",
+            "org.krystal.Amarok",
             "Amarok",
             Rectangle::new((0, 0).into(), (1000, 700).into()),
         );
@@ -1043,7 +1047,7 @@ mod tests {
             (0, 0).into(),
         );
         let id = state.register_headless_window(
-            "org.kde35.Term",
+            "org.krystal.Term",
             "Terminal",
             Rectangle::new((10, 10).into(), (800, 600).into()),
         );
@@ -1060,7 +1064,7 @@ mod tests {
         assert_eq!(tile_res["window"]["width"], 960);
         assert_eq!(tile_res["window"]["height"], 1080);
 
-        let dir = std::env::temp_dir().join(format!("kde35-ipc-theme-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal-ipc-theme-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let manifest_path = dir.join("custom-test.toml");
@@ -1087,7 +1091,7 @@ mod tests {
 
     #[test]
     fn ipc_handle_connection_times_out_on_idle_client() {
-        let dir = std::env::temp_dir().join(format!("kde35-ipc-timeout-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("krystal-ipc-timeout-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let ipc_sock = dir.join("compositor.sock");

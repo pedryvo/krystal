@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KNotes
+GenericName=Sticky Notes
+Comment=Sticky notes and quick Markdown scratchpad for krystal
+Exec=krystal-apps notes
+TryExec=krystal-apps
+Icon=app/kwrite
+Categories=Utility;TextEditor;
+Keywords=notes;sticky;markdown;scratchpad;
+StartupNotify=true

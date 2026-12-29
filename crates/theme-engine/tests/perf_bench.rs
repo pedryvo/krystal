@@ -92,7 +92,7 @@ fn icon_cache_warm_hit_latency_and_svg_rasterization_throughput() {
 fn text_engine_repeated_glyph_and_label_rasterization_latency() {
     let manifest = ThemeManifest::plastik_2026();
     let mut engine = TextEngine::from_manifest(&manifest);
-    let label = "Konqueror — /home/kde35/Documents";
+    let label = "Konqueror — /home/krystal/Documents";
     let fg = [255, 255, 255, 255];
 
     // Warm up cosmic-text FontSystem & SwashCache glyph atlas.

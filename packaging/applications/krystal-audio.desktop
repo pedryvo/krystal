@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Krystal Audio & EQ
+GenericName=Audio Mixer & Equalizer
+Comment=PipeWire audio mixer, input/output routing, and 10-band graphic equalizer
+Exec=krystal-audio
+TryExec=krystal-audio
+Icon=audio-card
+Categories=AudioVideo;Audio;Mixer;Settings;
+Keywords=audio;sound;volume;pipewire;equalizer;eq;mixer;microphone;
+Terminal=false
+StartupNotify=true

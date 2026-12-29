@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=KDE 3.5 (kde35-rs)
-Comment=KDE 3.5 desktop environment reimagined in Rust on Wayland
-Exec=kde35-session --backend drm
-TryExec=kde35-session
-Type=Application
-DesktopNames=kde35-rs;wlroots
-Keywords=wayland;compositor;kde;kde35;

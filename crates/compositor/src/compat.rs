@@ -448,7 +448,7 @@ impl Default for SessionEnv {
         vars.insert("MOZ_ENABLE_WAYLAND".into(), "1".into());
         vars.insert("ELECTRON_OZONE_PLATFORM_HINT".into(), "auto".into());
         vars.insert("SDL_VIDEODRIVER".into(), "wayland".into());
-        vars.insert("XDG_CURRENT_DESKTOP".into(), "KDE35".into());
+        vars.insert("XDG_CURRENT_DESKTOP".into(), "KRYSTAL".into());
         vars.insert("XDG_SESSION_TYPE".into(), "wayland".into());
         Self { vars }
     }
@@ -516,7 +516,7 @@ impl PortalAvailability {
     }
 }
 
-/// Coordinates XDG desktop portal discovery and configuration generation for `KDE35`.
+/// Coordinates XDG desktop portal discovery and configuration generation for `KRYSTAL`.
 #[derive(Debug, Clone)]
 pub struct PortalCoordinator {
     /// Preferred default portal backend list (e.g. `"wlr;gtk"`).
@@ -572,7 +572,7 @@ impl PortalCoordinator {
         }
     }
 
-    /// Renders the INI contents of `xdg-desktop-portal/kde35-portals.conf`.
+    /// Renders the INI contents of `xdg-desktop-portal/krystal-portals.conf`.
     pub fn render_portals_conf(&self) -> String {
         format!(
             "[preferred]\n\
@@ -583,19 +583,19 @@ impl PortalCoordinator {
         )
     }
 
-    /// Writes `xdg-desktop-portal/kde35-portals.conf` under `config_home`
+    /// Writes `xdg-desktop-portal/krystal-portals.conf` under `config_home`
     /// (creating parent directories if needed) and returns the written file path.
     pub fn write_portals_conf(&self, config_home: &Path) -> Result<PathBuf> {
         let portal_dir = config_home.join("xdg-desktop-portal");
         fs::create_dir_all(&portal_dir)
             .with_context(|| format!("create portal config dir {}", portal_dir.display()))?;
 
-        let conf_path = portal_dir.join("kde35-portals.conf");
+        let conf_path = portal_dir.join("krystal-portals.conf");
         let contents = self.render_portals_conf();
         fs::write(&conf_path, contents)
             .with_context(|| format!("write portal config {}", conf_path.display()))?;
 
-        debug!(path = %conf_path.display(), "generated kde35-portals.conf");
+        debug!(path = %conf_path.display(), "generated krystal-portals.conf");
         Ok(conf_path)
     }
 
@@ -631,7 +631,7 @@ mod tests {
             .expect("system clock after epoch")
             .as_nanos();
         let dir = env::temp_dir().join(format!(
-            "kde35-compat-test-{label}-{}-{nanos}",
+            "krystal-compat-test-{label}-{}-{nanos}",
             std::process::id()
         ));
         fs::create_dir_all(&dir).expect("create temp test dir");
@@ -745,7 +745,7 @@ mod tests {
         assert_eq!(env.get("MOZ_ENABLE_WAYLAND"), Some("1"));
         assert_eq!(env.get("ELECTRON_OZONE_PLATFORM_HINT"), Some("auto"));
         assert_eq!(env.get("SDL_VIDEODRIVER"), Some("wayland"));
-        assert_eq!(env.get("XDG_CURRENT_DESKTOP"), Some("KDE35"));
+        assert_eq!(env.get("XDG_CURRENT_DESKTOP"), Some("KRYSTAL"));
         assert_eq!(env.get("XDG_SESSION_TYPE"), Some("wayland"));
         assert_eq!(env.get("WAYLAND_DISPLAY"), Some("wayland-1"));
         assert_eq!(env.get("DISPLAY"), None);
@@ -760,7 +760,7 @@ mod tests {
             .map(|(k, v)| (k.to_str().unwrap(), v.and_then(|s| s.to_str())))
             .collect();
         assert_eq!(applied.get("QT_QPA_PLATFORM"), Some(&Some("wayland;xcb")));
-        assert_eq!(applied.get("XDG_CURRENT_DESKTOP"), Some(&Some("KDE35")));
+        assert_eq!(applied.get("XDG_CURRENT_DESKTOP"), Some(&Some("KRYSTAL")));
         assert_eq!(applied.get("DISPLAY"), Some(&Some(":0")));
     }
 
@@ -789,14 +789,14 @@ mod tests {
         assert_eq!(avail.xdg_desktop_portal, Some(portal_bin));
         assert_eq!(avail.xdg_desktop_portal_wlr, Some(wlr_bin));
 
-        // Generate xdg-desktop-portal/kde35-portals.conf in temp config_home.
+        // Generate xdg-desktop-portal/krystal-portals.conf in temp config_home.
         let config_home = temp.join("config");
         let conf_path = coordinator
             .write_portals_conf(&config_home)
-            .expect("write kde35-portals.conf");
+            .expect("write krystal-portals.conf");
         assert_eq!(
             conf_path,
-            config_home.join("xdg-desktop-portal/kde35-portals.conf")
+            config_home.join("xdg-desktop-portal/krystal-portals.conf")
         );
 
         let contents = fs::read_to_string(&conf_path).expect("read generated conf");

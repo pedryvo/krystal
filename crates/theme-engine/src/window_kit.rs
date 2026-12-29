@@ -1,4 +1,4 @@
-//! Reusable Wayland `xdg_shell` + `wl_shm` + `wl_seat` window host for `kde35-rs` applications.
+//! Reusable Wayland `xdg_shell` + `wl_shm` + `wl_seat` window host for `krystal` applications.
 //!
 //! Applications implement [`WindowApp`] using [`RenderContext`] and `tiny_skia::Pixmap` for
 //! HiDPI-aware vector rendering, and either run live on Wayland via [`WindowHost::run`] or render
@@ -715,7 +715,7 @@ mod tests {
     impl MockWindowApp {
         fn new() -> Self {
             Self {
-                title: "Mock KDE35 Window".to_string(),
+                title: "Mock KRYSTAL Window".to_string(),
                 initial: (640, 480),
                 resizes: Vec::new(),
                 pointer_events: Vec::new(),
@@ -761,7 +761,7 @@ mod tests {
     #[test]
     fn headless_render_at_1x_and_15x() {
         let mut app = MockWindowApp::new();
-        assert_eq!(app.title(), "Mock KDE35 Window");
+        assert_eq!(app.title(), "Mock KRYSTAL Window");
         assert_eq!(app.initial_size(), (640, 480));
 
         let pixmap_1x =

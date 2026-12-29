@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.calc-convert"
+id = "org.krystal.calc-convert"
 name = "Calculator & Unit Converter"
 version = "0.1.0"
 icon = "accessories-calculator"

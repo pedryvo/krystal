@@ -98,7 +98,7 @@ fn parse_args() -> Result<CliArgs> {
             }
             "-h" | "--help" => {
                 println!(
-                    "kde35-rs shell-kicker\n\n\
+                    "krystal shell-kicker\n\n\
                      USAGE:\n  shell-kicker [OPTIONS]\n\n\
                      OPTIONS:\n  \
                      --headless        Run offscreen render smoke-test and exit\n  \
@@ -299,7 +299,7 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     let cfg = controller.panel().layer_config();
     let surface = compositor.create_surface(&qh);
     let layer =
-        layer_shell.create_layer_surface(&qh, surface, cfg.layer, Some("kde35-kicker"), None);
+        layer_shell.create_layer_surface(&qh, surface, cfg.layer, Some("krystal-kicker"), None);
 
     layer.set_anchor(cfg.anchor);
     layer.set_exclusive_zone(cfg.exclusive_zone);
@@ -452,7 +452,7 @@ fn dispatch_shell_action(action: &ShellActionEvent) {
         ShellActionEvent::PowerMenuAction(shell_kicker::menu::PowerMenuAction::OpenSetup {
             target: _,
         }) => {
-            let _ = std::process::Command::new("kde35-control")
+            let _ = std::process::Command::new("krystal-control")
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
@@ -581,13 +581,13 @@ impl WaylandKickerApp {
                 },
                 status: match entry.status {
                     shell_kicker::tray::SniStatus::Passive => {
-                        kde35_protocol::dbus::TrayStatus::Passive
+                        krystal_protocol::dbus::TrayStatus::Passive
                     }
                     shell_kicker::tray::SniStatus::Active => {
-                        kde35_protocol::dbus::TrayStatus::Active
+                        krystal_protocol::dbus::TrayStatus::Active
                     }
                     shell_kicker::tray::SniStatus::NeedsAttention => {
-                        kde35_protocol::dbus::TrayStatus::NeedsAttention
+                        krystal_protocol::dbus::TrayStatus::NeedsAttention
                     }
                 },
             })
@@ -649,12 +649,12 @@ impl WaylandKickerApp {
             let surface = self.compositor.create_surface(qh);
             let (namespace, anchor, interactivity) = match kind {
                 ActivePopupKind::CascadeMenu => (
-                    "kde35-kicker-cascade-menu",
+                    "krystal-kicker-cascade-menu",
                     Anchor::BOTTOM | Anchor::LEFT,
                     KeyboardInteractivity::OnDemand,
                 ),
                 ActivePopupKind::PowerUserMenu => (
-                    "kde35-kicker-power-menu",
+                    "krystal-kicker-power-menu",
                     Anchor::empty(),
                     KeyboardInteractivity::Exclusive,
                 ),
@@ -712,7 +712,7 @@ impl WaylandKickerApp {
                 qh,
                 surface,
                 Layer::Overlay,
-                Some("kde35-kicker-notifications"),
+                Some("krystal-kicker-notifications"),
                 None,
             );
             layer.set_anchor(Anchor::TOP | Anchor::RIGHT);
@@ -1159,7 +1159,7 @@ delegate_registry!(WaylandKickerApp);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kde35_protocol::NotificationUrgency;
+    use krystal_protocol::NotificationUrgency;
     use shell_kicker::notifications::NotifyRequest;
 
     #[test]
@@ -1231,7 +1231,7 @@ mod tests {
         {
             let mut guard = center.blocking_write();
             guard.notify(NotifyRequest {
-                app_name: "kde35-test".to_string(),
+                app_name: "krystal-test".to_string(),
                 replaces_id: 0,
                 app_icon: String::new(),
                 summary: "Build Complete".to_string(),

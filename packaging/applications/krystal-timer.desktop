@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KTimer
+GenericName=Timer & Stopwatch
+Comment=Countdown timer, stopwatch, and Pomodoro for krystal
+Exec=krystal-apps timer
+TryExec=krystal-apps
+Icon=app/clock
+Categories=Utility;Clock;
+Keywords=timer;stopwatch;pomodoro;countdown;clock;
+StartupNotify=true

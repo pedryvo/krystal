@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.clipboard-history"
+id = "org.krystal.clipboard-history"
 name = "Clipboard History"
 version = "0.1.0"
 icon = "edit-paste"
@@ -12,5 +12,5 @@ entrypoint = "./run.py"
 
 [permissions]
 network = false
-filesystem = ["/tmp/kde35-clipboard-history"]
+filesystem = ["/tmp/krystal-clipboard-history"]
 ipc = true

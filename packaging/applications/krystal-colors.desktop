@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KColorChooser
+GenericName=Color Picker & Palette
+Comment=Color picker, palette, and hex/RGB inspector for krystal
+Exec=krystal-apps colors
+TryExec=krystal-apps
+Icon=app/colors
+Categories=Utility;
+Keywords=color;picker;palette;hex;rgb;hsl;
+StartupNotify=true

@@ -1,9 +1,9 @@
-# Official KDE 3.5 (2005) Plastik preset for kde35-rs
+# Official KDE 3.5 (2005) Plastik preset for krystal
 # Palette sourced from assets/manifest.json (Plastik.kcsrc)
 
 id = "plastik"
 name = "Plastik (KDE 3.5)"
-author = "kde35-rs"
+author = "krystal"
 preset = "plastik"
 window_button_layout = "right"
 

@@ -1,5 +1,5 @@
 [plugin]
-id = "org.kde35.auto-playlist-mood"
+id = "org.krystal.auto-playlist-mood"
 name = "Auto Playlist Mood"
 version = "0.1.0"
 icon = "media-playlist-shuffle"
