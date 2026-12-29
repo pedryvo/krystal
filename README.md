@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--15-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--16-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -122,6 +122,7 @@ All compositor and shell shortcuts are **non-hardcoded** and user-customizable v
 | `Super+Alt+Space` | Open **Power User Menu** |
 | `Super+D` | Toggle **Superwhisper** voice dictation |
 | `Super+Q` | Close active window |
+| `Super+S` | Toggle **Scratchpad** floating overlay |
 | `Super+T` / `Super+F` / `Super+Shift+F` | Toggle workspace tiling / fullscreen / floating |
 | `Super+Arrows` / `Super+Shift+Arrows` | Focus / move windows across tiling slots |
 | `Alt+Tab` | Open **Window Switcher** |
@@ -132,13 +133,17 @@ All compositor and shell shortcuts are **non-hardcoded** and user-customizable v
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Adjust master volume / mute |
 | `XF86AudioPlay` / `Next` / `Prev` | Media playback controls (MPRIS2) |
 
-Example `~/.config/krystal/bindings.conf` (Hyprland-style):
+Example `~/.config/krystal/bindings.conf` (Hyprland-style keybindings & `windowrule`s):
 ```ini
 bind = SUPER, Return, exec, ghostty
 bind = SUPER, Q, close_window
+bind = SUPER, S, toggle_scratchpad
 bind = ALT, F2, krunner
 bind = SUPER, Space, krunner
 bind = SUPER ALT, Space, power_menu
+
+windowrule = float, class:^(pavucontrol|kde35-control)$
+windowrule = workspace 2, class:^(firefox)$
 ```
 
 ---
@@ -150,6 +155,7 @@ bind = SUPER ALT, Space, power_menu
 - **13 Sandboxed Declarative Plugins (`plugin.toml`):** Process-isolated JSON-RPC over stdio with env scrubbing & `bwrap` policies (`sysmon-mini`, `weather-glass`, `clipboard-history`, `media-mini-control`, `volume-mixer`, `dictation-superwhisper`, `calc-convert`, `quick-notes`, `system-toggle`, `batch-image-opt`, `ai-summarize-rename`, `lyrics-story`, `auto-playlist-mood`).
 
 ```bash
+kde35 doctor --json                      # Check GPU/DRM, 0600 sockets, PipeWire, Superwhisper, portals & fonts
 kde35 theme set frutiger-aero            # Hot-reload themes, terminals, GTK/Qt & wallpaper
 kde35 workspace anim cube                # Choose virtual desktop switch animation
 kde35 dictation toggle                   # Toggle Superwhisper voice transcription
@@ -214,6 +220,7 @@ krystal/
 | **Phase 13 — 10 Mini-Apps & Virtual Desktops** | `kde35-apps` (7 utilities + 3 games) + multi-monitor virtual desktops with 5 selectable animations | ✅ Completed |
 | **Phase 14 — Krystal Control Center (`KControl`)** | Unified KDE 3.5-style Settings & System Control Center (`kde35-control`, `kde35 control`) | ✅ Completed |
 | **Phase 15 — Configurable Keybindings** | Hyprland-style `~/.config/krystal/bindings.toml` & `bindings.conf`, `kde35 init` generation, Control Center reference & package config | ✅ Completed |
+| **Phase 16 — Events, Scratchpad, Rules & Doctor** | `events.sock` NDJSON broadcast (`EventStreamServer`), `Super+S` Scratchpad, `windowrule` rules, Wayland protocols & `kde35 doctor [--json]` | ✅ Completed |
 
 ---
 

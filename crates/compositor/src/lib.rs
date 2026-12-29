@@ -5,6 +5,7 @@ pub mod backend_winit;
 pub mod blur;
 pub mod compat;
 pub mod displays;
+pub mod events;
 pub mod input_router;
 pub mod ipc;
 pub mod keybinds;

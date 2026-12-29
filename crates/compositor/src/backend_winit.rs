@@ -897,7 +897,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     info!(wayland_display = %socket_name, "Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
-    let ipc_server = IpcServer::bind(ipc_path)?;
+    let mut ipc_server = IpcServer::bind(ipc_path)?;
 
     let [r, g, b, a] = parse_hex_color(&state.theme.colors.surface);
     let clear_color = Color32F::new(r, g, b, a);

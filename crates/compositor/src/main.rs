@@ -103,7 +103,7 @@ fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Res
     info!(wayland_display = %socket_name, "headless Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
-    let ipc_server = IpcServer::bind(ipc_path)?;
+    let mut ipc_server = IpcServer::bind(ipc_path)?;
 
     let mut ticks: u64 = 0;
     while state.running {

@@ -81,6 +81,7 @@ use theme_engine::ThemeManifest;
 use tracing::{debug, info, warn};
 
 use crate::{
+    events::DesktopEvent,
     ssd::{DecorationMode, DecorationPolicy, DecorationState},
     virtual_desktops::DesktopSwitchAnimation,
 };
@@ -244,6 +245,8 @@ pub struct CompositorState {
     pub focused_window_id: Option<u64>,
     pub running: bool,
     pub theme: ThemeManifest,
+    pub theme_revision: u64,
+    pub pending_events: Vec<DesktopEvent>,
 }
 
 impl CompositorState {
@@ -302,6 +305,8 @@ impl CompositorState {
             focused_window_id: None,
             running: true,
             theme: ThemeManifest::plastik_2026(),
+            theme_revision: 1,
+            pending_events: Vec::new(),
         }
     }
 
@@ -320,6 +325,29 @@ impl CompositorState {
     /// Drains all queued `zwlr_screencopy_v1` requests for renderer fulfillment.
     pub fn take_screencopy_requests(&mut self) -> Vec<ScreencopyRequest> {
         std::mem::take(&mut self.pending_screencopy_requests)
+    }
+
+    /// Queues a [`DesktopEvent`] for broadcast on `events.sock`.
+    pub fn push_event(&mut self, event: DesktopEvent) {
+        self.pending_events.push(event);
+    }
+
+    /// Drains all queued [`DesktopEvent`]s for broadcast on `events.sock`.
+    pub fn take_events(&mut self) -> Vec<DesktopEvent> {
+        std::mem::take(&mut self.pending_events)
+    }
+
+    /// Updates the active theme manifest, increments `theme_revision`, and emits [`DesktopEvent::ThemeReloaded`].
+    pub fn set_theme(&mut self, manifest: ThemeManifest) {
+        self.theme_revision = self.theme_revision.saturating_add(1);
+        let theme_id = manifest.id.clone();
+        let theme_name = manifest.name.clone();
+        self.theme = manifest;
+        self.push_event(DesktopEvent::ThemeReloaded {
+            theme_id,
+            theme_name,
+            revision: self.theme_revision,
+        });
     }
 
     /// Initializes the `linux-dmabuf` global using the provided render device node and formats.
@@ -350,8 +378,9 @@ impl CompositorState {
         scale_factor: f64,
         location: Point<i32, Logical>,
     ) -> Output {
+        let name = name.into();
         let output = Output::new(
-            name.into(),
+            name.clone(),
             PhysicalProperties {
                 size: (0, 0).into(),
                 subpixel: Subpixel::Unknown,
@@ -369,6 +398,13 @@ impl CompositorState {
         output.create_global::<Self>(&self.display_handle);
         self.space.map_output(&output, location);
         self.outputs.push(output.clone());
+        self.push_event(DesktopEvent::MonitorHotplug {
+            name,
+            action: "added".to_string(),
+            width: mode.size.w,
+            height: mode.size.h,
+            scale_factor,
+        });
         output
     }
 
@@ -384,6 +420,15 @@ impl CompositorState {
                 true
             }
         });
+        if removed {
+            self.push_event(DesktopEvent::MonitorHotplug {
+                name: name.to_string(),
+                action: "removed".to_string(),
+                width: 0,
+                height: 0,
+                scale_factor: 1.0,
+            });
+        }
         removed
     }
 
@@ -410,6 +455,13 @@ impl CompositorState {
             );
             existing.set_preferred(mode);
             self.space.map_output(&existing, location);
+            self.push_event(DesktopEvent::MonitorHotplug {
+                name: name.to_string(),
+                action: "changed".to_string(),
+                width: mode.size.w,
+                height: mode.size.h,
+                scale_factor: clamped_scale,
+            });
             existing
         } else {
             let output = self.add_output(name, mode, clamped_scale, location);
@@ -450,8 +502,15 @@ impl CompositorState {
 
         let handle = self
             .foreign_toplevel_list_state
-            .new_toplevel::<Self>(title, app_id);
+            .new_toplevel::<Self>(title.clone(), app_id.clone());
         self.foreign_toplevel_tracker.track(id, handle);
+
+        self.push_event(DesktopEvent::WindowOpened {
+            window_id: id,
+            app_id,
+            title,
+            workspace: self.active_workspace,
+        });
 
         self.focus_window(id);
         id
@@ -481,8 +540,15 @@ impl CompositorState {
 
         let handle = self
             .foreign_toplevel_list_state
-            .new_toplevel::<Self>(title, app_id);
+            .new_toplevel::<Self>(title.clone(), app_id.clone());
         self.foreign_toplevel_tracker.track(id, handle);
+
+        self.push_event(DesktopEvent::WindowOpened {
+            window_id: id,
+            app_id,
+            title,
+            workspace: self.active_workspace,
+        });
 
         self.focus_window(id);
         id
@@ -513,6 +579,8 @@ impl CompositorState {
         }
 
         self.focused_window_id = Some(window_id);
+        let focused_app_id = self.windows[idx].app_id.clone();
+        let focused_title = self.windows[idx].title.clone();
 
         if let Some(win) = self.windows[idx].window.clone() {
             self.space.raise_element(&win, true);
@@ -528,6 +596,13 @@ impl CompositorState {
             }
         }
 
+        self.push_event(DesktopEvent::WindowFocused {
+            window_id,
+            app_id: focused_app_id,
+            title: focused_title,
+            workspace: target_workspace,
+        });
+
         true
     }
 
@@ -539,6 +614,12 @@ impl CompositorState {
 
         let removed = self.windows.remove(idx);
         self.foreign_toplevel_tracker.untrack(window_id);
+        self.push_event(DesktopEvent::WindowClosed {
+            window_id,
+            app_id: removed.app_id.clone(),
+            title: removed.title.clone(),
+            workspace: removed.workspace,
+        });
         if let Some(win) = &removed.window {
             if let Some(toplevel) = win.toplevel() {
                 toplevel.send_close();
@@ -573,6 +654,11 @@ impl CompositorState {
         }
 
         self.active_workspace = workspace;
+        self.push_event(DesktopEvent::DesktopSwitched {
+            previous,
+            current: workspace,
+            animation: self.desktop_switch_animation.as_str().to_string(),
+        });
 
         // Keep focus only if current focused window is on the new workspace; otherwise pick one.
         let keep_focus = self

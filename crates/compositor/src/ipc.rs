@@ -3,23 +3,30 @@
 use std::{
     fs,
     io::{BufRead, BufReader, ErrorKind, Write},
-    os::unix::net::{UnixListener, UnixStream},
+    os::unix::{
+        fs::PermissionsExt,
+        net::{UnixListener, UnixStream},
+    },
     path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result};
-use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse, error_codes};
+use kde35_protocol::ipc::{IpcError, IpcNotification, IpcRequest, IpcResponse, error_codes};
 use serde::Deserialize;
 use serde_json::json;
 use smithay::{output::Mode as OutputMode, utils::Transform as SmithayTransform};
 use tracing::{debug, info, warn};
 
-use crate::state::CompositorState;
+use crate::{
+    events::{DesktopEvent, EventStreamServer},
+    state::CompositorState,
+};
 
 /// Non-blocking JSON-RPC 2.0 Unix socket server for compositor control and testing.
 pub struct IpcServer {
     socket_path: PathBuf,
     listener: UnixListener,
+    event_stream: EventStreamServer,
 }
 
 impl IpcServer {
@@ -46,14 +53,20 @@ impl IpcServer {
 
         let listener = UnixListener::bind(&socket_path)
             .with_context(|| format!("bind IPC socket {}", socket_path.display()))?;
+        fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600))
+            .with_context(|| format!("set 0600 permissions on IPC socket {}", socket_path.display()))?;
         listener
             .set_nonblocking(true)
             .context("set IPC listener non-blocking")?;
+
+        let events_path = EventStreamServer::socket_path_for_ipc(&socket_path);
+        let event_stream = EventStreamServer::bind(events_path)?;
 
         info!(path = %socket_path.display(), "compositor IPC socket listening");
         Ok(Self {
             socket_path,
             listener,
+            event_stream,
         })
     }
 
@@ -63,8 +76,26 @@ impl IpcServer {
         &self.socket_path
     }
 
-    /// Polls for incoming IPC connections and processes available JSON-RPC requests.
-    pub fn poll(&self, state: &mut CompositorState) {
+    /// Returns the bound `events.sock` path.
+    #[must_use]
+    pub fn events_socket_path(&self) -> &Path {
+        self.event_stream.socket_path()
+    }
+
+    /// Returns a reference to the underlying [`EventStreamServer`].
+    #[must_use]
+    pub fn event_stream(&self) -> &EventStreamServer {
+        &self.event_stream
+    }
+
+    /// Returns a mutable reference to the underlying [`EventStreamServer`].
+    pub fn event_stream_mut(&mut self) -> &mut EventStreamServer {
+        &mut self.event_stream
+    }
+
+    /// Polls for incoming IPC connections, processes JSON-RPC requests, and broadcasts queued [`DesktopEvent`]s.
+    pub fn poll(&mut self, state: &mut CompositorState) {
+        self.event_stream.accept_pending();
         loop {
             match self.listener.accept() {
                 Ok((stream, _addr)) => {
@@ -79,6 +110,8 @@ impl IpcServer {
                 }
             }
         }
+        let events = state.take_events();
+        self.event_stream.broadcast_all(&events);
     }
 }
 
@@ -99,24 +132,31 @@ fn handle_connection(stream: UnixStream, state: &mut CompositorState) -> Result<
     while reader.read_line(&mut line)? > 0 {
         let trimmed = line.trim();
         if !trimmed.is_empty() {
-            let response = match serde_json::from_str::<IpcRequest>(trimmed) {
-                Ok(req) => match req.validate() {
+            if let Ok(req) = serde_json::from_str::<IpcRequest>(trimmed) {
+                let response = match req.validate() {
                     Ok(()) => handle_request(state, &req),
                     Err(err) => IpcResponse::err(
                         Some(req.id),
                         IpcError::new(error_codes::INVALID_REQUEST, err.to_string()),
                     ),
-                },
-                Err(err) => IpcResponse::err(
-                    None,
-                    IpcError::new(error_codes::PARSE_ERROR, format!("invalid JSON: {err}")),
-                ),
-            };
+                };
 
-            let encoded = serde_json::to_string(&response)?;
-            writer.write_all(encoded.as_bytes())?;
-            writer.write_all(b"\n")?;
-            writer.flush()?;
+                let encoded = serde_json::to_string(&response)?;
+                writer.write_all(encoded.as_bytes())?;
+                writer.write_all(b"\n")?;
+                writer.flush()?;
+            } else if let Ok(notif) = serde_json::from_str::<IpcNotification>(trimmed) {
+                handle_notification(state, &notif);
+            } else {
+                let response = IpcResponse::err(
+                    None,
+                    IpcError::new(error_codes::PARSE_ERROR, "invalid JSON-RPC payload"),
+                );
+                let encoded = serde_json::to_string(&response)?;
+                writer.write_all(encoded.as_bytes())?;
+                writer.write_all(b"\n")?;
+                writer.flush()?;
+            }
         }
         line.clear();
     }
@@ -170,6 +210,37 @@ fn parse_smithay_transform(raw: Option<&str>) -> SmithayTransform {
         "rotate_180" | "180" => SmithayTransform::_180,
         "rotate_270" | "270" => SmithayTransform::_270,
         _ => SmithayTransform::Normal,
+    }
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct ThemeReloadedParams {
+    #[serde(default)]
+    theme_id: Option<String>,
+    #[serde(default)]
+    theme_name: Option<String>,
+    #[serde(default)]
+    revision: Option<u64>,
+}
+
+fn handle_notification(state: &mut CompositorState, notif: &IpcNotification) {
+    if notif.method == "theme.reloaded" {
+        let params: ThemeReloadedParams =
+            serde_json::from_value(notif.params.clone().unwrap_or(serde_json::Value::Null))
+                .unwrap_or_default();
+        let revision = params
+            .revision
+            .unwrap_or_else(|| state.theme_revision.saturating_add(1));
+        state.theme_revision = revision;
+        let theme_id = params
+            .theme_id
+            .unwrap_or_else(|| state.theme.id.clone());
+        let theme_name = params.theme_name.unwrap_or_else(|| theme_id.clone());
+        state.push_event(DesktopEvent::ThemeReloaded {
+            theme_id,
+            theme_name,
+            revision,
+        });
     }
 }
 
@@ -403,5 +474,69 @@ mod tests {
         let anim_req = IpcRequest::new(3, "compositor.desktop.animation", json!({ "animation": "cube" }));
         let anim_resp = handle_request(&mut state, &anim_req);
         assert_eq!(anim_resp.result.unwrap()["animation"], "cube_rotate");
+    }
+
+    #[test]
+    fn ipc_server_poll_broadcasts_state_and_theme_events_to_events_sock() {
+        let dir = std::env::temp_dir().join(format!("kde35-ipc-events-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let ipc_sock = dir.join("compositor.sock");
+
+        let display: Display<CompositorState> = Display::new().unwrap();
+        let mut state = CompositorState::new(&display.handle());
+        let mut server = IpcServer::bind(ipc_sock.clone()).expect("bind IpcServer");
+
+        let sub = UnixStream::connect(server.events_socket_path()).expect("connect events.sock");
+        sub.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        server.poll(&mut state);
+
+        // Trigger window open, workspace switch, and theme.reloaded notification via IPC.
+        let id = state.register_headless_window(
+            "org.kde35.Amarok",
+            "Amarok",
+            Rectangle::new((0, 0).into(), (1000, 700).into()),
+        );
+        state.switch_workspace(2);
+        state.close_window(id);
+
+        let mut client = UnixStream::connect(&ipc_sock).expect("connect compositor.sock");
+        let notif = IpcNotification::new(
+            "theme.reloaded",
+            Some(json!({ "theme_id": "frutiger-aero", "theme_name": "Frutiger Aero", "revision": 5 })),
+        );
+        let encoded = serde_json::to_string(&notif).unwrap();
+        client.write_all(encoded.as_bytes()).unwrap();
+        client.write_all(b"\n").unwrap();
+        client.flush().unwrap();
+        drop(client);
+
+        server.poll(&mut state);
+
+        let mut reader = BufReader::new(sub);
+        let mut received = Vec::new();
+        for _ in 0..5 {
+            let mut line = String::new();
+            let n = reader.read_line(&mut line).expect("read event line");
+            assert!(n > 0);
+            let ev: DesktopEvent = serde_json::from_str(line.trim()).unwrap();
+            received.push(ev);
+        }
+
+        assert!(matches!(received[0], DesktopEvent::WindowOpened { .. }));
+        assert!(matches!(received[1], DesktopEvent::WindowFocused { .. }));
+        assert!(matches!(received[2], DesktopEvent::DesktopSwitched { previous: 1, current: 2, .. }));
+        assert!(matches!(received[3], DesktopEvent::WindowClosed { .. }));
+        assert_eq!(
+            received[4],
+            DesktopEvent::ThemeReloaded {
+                theme_id: "frutiger-aero".to_string(),
+                theme_name: "Frutiger Aero".to_string(),
+                revision: 5,
+            }
+        );
+
+        drop(server);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -22,6 +22,7 @@ use crate::cli::{
     AiCommand, CliArgs, Command, DictationCommand, PluginCommand, ThemeCommand, WindowCommand,
     WorkspaceCommand,
 };
+use crate::doctor::{DoctorReport, run_doctor};
 
 static SNAPSHOT_SEQ: AtomicU64 = AtomicU64::new(0);
 const IPC_TIMEOUT: Duration = Duration::from_secs(5);
@@ -159,6 +160,7 @@ pub enum CommandOutput {
         snapshots: Vec<SnapshotManifest>,
     },
     Rollback(RollbackReport),
+    Doctor(DoctorReport),
 }
 
 impl CommandOutput {
@@ -337,6 +339,7 @@ impl CommandOutput {
                 r.snapshot_id,
                 r.restored_files.len()
             ),
+            Self::Doctor(report) => report.format_human(),
         }
     }
 }
@@ -438,6 +441,7 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
             let snapshots_dir = dir.as_deref().unwrap_or(&ctx.snapshots_dir);
             rollback_snapshot(ctx, snapshots_dir, id.as_deref())
         }
+        Command::Doctor => Ok(CommandOutput::Doctor(run_doctor(ctx))),
     }
 }
 

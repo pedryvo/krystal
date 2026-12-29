@@ -12,8 +12,8 @@
 
 All local service-to-service and CLI-to-daemon calls use **JSON-RPC 2.0** (`kde35_protocol::ipc`), framed as newline-delimited JSON (NDJSON) over:
 
-- **Service Unix domain sockets:** `$XDG_RUNTIME_DIR/kde35/<service>.sock`
-  - `compositor.sock`, `theme-engine.sock`, `shell-kicker.sock`, `app-files.sock`, `app-amarok.sock`, `plugin-host.sock`, `ai-hub.sock`
+- **Service Unix domain sockets:** `$XDG_RUNTIME_DIR/kde35/<service>.sock` (`0o600` permissions)
+  - `compositor.sock`, `events.sock` (NDJSON real-time `DesktopEvent` broadcast), `theme-engine.sock`, `shell-kicker.sock`, `app-files.sock`, `app-amarok.sock`, `plugin-host.sock`, `ai-hub.sock`
 - **Plugin & MCP stdio:** `stdin` / `stdout` NDJSON (`plugin-host` <-> isolated plugins; `ai-hub` <-> MCP clients).
 
 #### Request (`IpcRequest`)
