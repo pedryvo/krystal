@@ -648,4 +648,47 @@ entrypoint = "./broken"
         assert_eq!(json["dry_run"], true);
         assert_eq!(json["args"], json!(["--section", "appearance"]));
     }
+
+    #[test]
+    fn dispatch_ipc_round_trip() {
+        let env = TempEnv::new("dispatch-ipc");
+        let comp_sock = env.ctx.runtime_dir.join("compositor.sock");
+        let comp_listener = UnixListener::bind(&comp_sock).unwrap();
+
+        let comp_thread = thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = comp_listener.accept().unwrap();
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                let req: IpcRequest = serde_json::from_str(line.trim()).unwrap();
+                assert_eq!(req.method, "compositor.dispatch");
+                let action = req.params["action"].as_str().unwrap().to_string();
+                let args = req.params["args"].clone();
+                let resp = IpcResponse::ok(
+                    req.id,
+                    json!({
+                        "dispatched": true,
+                        "action": action,
+                        "args": args,
+                        "visible": true,
+                    }),
+                );
+                let payload = serde_json::to_string(&resp).unwrap();
+                writeln!(stream, "{payload}").unwrap();
+            }
+        });
+
+        let human_out = run(["dispatch", "toggle_scratchpad"], &env.ctx).unwrap();
+        assert_eq!(human_out, "Dispatched 'toggle_scratchpad': ok");
+
+        let json_out = run(["--json", "dispatch", "workspace", "4"], &env.ctx).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&json_out).unwrap();
+        assert_eq!(parsed["kind"], "dispatch");
+        assert_eq!(parsed["action"], "workspace");
+        assert_eq!(parsed["args"], json!(["4"]));
+        assert_eq!(parsed["result"]["dispatched"], true);
+
+        comp_thread.join().unwrap();
+    }
 }
