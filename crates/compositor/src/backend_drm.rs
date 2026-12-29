@@ -129,7 +129,58 @@ impl PlacedOutput {
 /// Multi-monitor layout manager computing logical/physical placement and per-output scaling.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OutputLayout {
+    configs: Vec<OutputConfig>,
     outputs: Vec<PlacedOutput>,
+}
+
+fn validate_output_config(cfg: &OutputConfig) -> Result<()> {
+    if cfg.physical_size.w <= 0 || cfg.physical_size.h <= 0 {
+        bail!(
+            "output '{}' has invalid physical size {}x{}",
+            cfg.name,
+            cfg.physical_size.w,
+            cfg.physical_size.h
+        );
+    }
+    if !cfg.scale_factor.is_finite() || cfg.scale_factor <= 0.0 {
+        bail!(
+            "output '{}' has invalid scale factor {}",
+            cfg.name,
+            cfg.scale_factor
+        );
+    }
+    Ok(())
+}
+
+fn compute_placed_outputs(configs: &[OutputConfig]) -> Result<Vec<PlacedOutput>> {
+    let mut outputs = Vec::with_capacity(configs.len());
+    let mut next_x: i32 = 0;
+    let mut next_y: i32 = 0;
+
+    for cfg in configs {
+        validate_output_config(cfg)?;
+
+        let logical_size = logical_size_for(cfg.physical_size, cfg.scale_factor);
+        let logical_position = match cfg.placement {
+            OutputPlacement::AutoHorizontal => Point::from((next_x, 0)),
+            OutputPlacement::AutoVertical => Point::from((0, next_y)),
+            OutputPlacement::Explicit(pt) => pt,
+        };
+
+        next_x = logical_position.x + logical_size.w;
+        next_y = logical_position.y + logical_size.h;
+
+        outputs.push(PlacedOutput {
+            name: cfg.name.clone(),
+            physical_size: cfg.physical_size,
+            logical_size,
+            logical_position,
+            refresh_mhz: cfg.refresh_mhz,
+            scale_factor: cfg.scale_factor,
+        });
+    }
+
+    Ok(outputs)
 }
 
 impl OutputLayout {
@@ -139,48 +190,42 @@ impl OutputLayout {
     /// Returns an error if any output has non-positive dimensions or an invalid
     /// (non-finite or non-positive) scale factor.
     pub fn from_configs(configs: &[OutputConfig]) -> Result<Self> {
-        let mut outputs = Vec::with_capacity(configs.len());
-        let mut next_x: i32 = 0;
-        let mut next_y: i32 = 0;
+        let outputs = compute_placed_outputs(configs)?;
+        Ok(Self {
+            configs: configs.to_vec(),
+            outputs,
+        })
+    }
 
-        for cfg in configs {
-            if cfg.physical_size.w <= 0 || cfg.physical_size.h <= 0 {
-                bail!(
-                    "output '{}' has invalid physical size {}x{}",
-                    cfg.name,
-                    cfg.physical_size.w,
-                    cfg.physical_size.h
-                );
-            }
-            if !cfg.scale_factor.is_finite() || cfg.scale_factor <= 0.0 {
-                bail!(
-                    "output '{}' has invalid scale factor {}",
-                    cfg.name,
-                    cfg.scale_factor
-                );
-            }
-
-            let logical_size = logical_size_for(cfg.physical_size, cfg.scale_factor);
-            let logical_position = match cfg.placement {
-                OutputPlacement::AutoHorizontal => Point::from((next_x, 0)),
-                OutputPlacement::AutoVertical => Point::from((0, next_y)),
-                OutputPlacement::Explicit(pt) => pt,
-            };
-
-            next_x = logical_position.x + logical_size.w;
-            next_y = logical_position.y + logical_size.h;
-
-            outputs.push(PlacedOutput {
-                name: cfg.name.clone(),
-                physical_size: cfg.physical_size,
-                logical_size,
-                logical_position,
-                refresh_mhz: cfg.refresh_mhz,
-                scale_factor: cfg.scale_factor,
-            });
+    /// Adds a new output or updates an existing output with the same name, then re-computes
+    /// the layout positions for all outputs.
+    ///
+    /// # Errors
+    /// Returns an error if `config` has non-positive dimensions or an invalid scale factor.
+    pub fn add_or_update_output(&mut self, config: OutputConfig) -> Result<()> {
+        validate_output_config(&config)?;
+        if let Some(existing) = self.configs.iter_mut().find(|c| c.name == config.name) {
+            *existing = config;
+        } else {
+            self.configs.push(config);
         }
+        self.outputs = compute_placed_outputs(&self.configs)?;
+        Ok(())
+    }
 
-        Ok(Self { outputs })
+    /// Removes the output matching `name` and re-computes layout positions for remaining outputs.
+    /// Returns `true` if an output was removed.
+    pub fn remove_output(&mut self, name: &str) -> bool {
+        let before = self.configs.len();
+        self.configs.retain(|c| c.name != name);
+        if self.configs.len() == before {
+            return false;
+        }
+        // Existing configs were already validated on insertion.
+        if let Ok(outputs) = compute_placed_outputs(&self.configs) {
+            self.outputs = outputs;
+        }
+        true
     }
 
     /// Returns the placed outputs in layout order.
@@ -249,6 +294,45 @@ impl OutputLayout {
                 )
             })
             .collect()
+    }
+
+    /// Synchronizes [`CompositorState`] outputs with this layout (adding, updating, or removing).
+    pub fn sync_to_state(&self, state: &mut CompositorState) {
+        let stale: Vec<String> = state
+            .outputs
+            .iter()
+            .map(Output::name)
+            .filter(|name| !self.outputs.iter().any(|o| &o.name == name))
+            .collect();
+        for name in stale {
+            state.remove_output(&name);
+        }
+
+        for placed in &self.outputs {
+            if let Some(existing) = state
+                .outputs
+                .iter()
+                .find(|o| o.name() == placed.name)
+                .cloned()
+            {
+                let mode = placed.mode();
+                existing.change_current_state(
+                    Some(mode),
+                    None,
+                    Some(smithay::output::Scale::Fractional(placed.scale_factor)),
+                    Some(placed.logical_position),
+                );
+                existing.set_preferred(mode);
+                state.space.map_output(&existing, placed.logical_position);
+            } else {
+                state.add_output(
+                    &placed.name,
+                    placed.mode(),
+                    placed.scale_factor,
+                    placed.logical_position,
+                );
+            }
+        }
     }
 }
 
@@ -521,29 +605,191 @@ pub fn run_drm_with_config(
     config: DrmSessionConfig,
     ipc_socket_path: Option<PathBuf>,
 ) -> Result<()> {
-    use std::sync::Arc;
+    use std::{collections::HashMap, path::Path, sync::Arc, time::{Duration, Instant}};
 
     use anyhow::Context;
     use smithay::{
         backend::{
+            allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
+            drm::{DrmDevice, DrmDeviceFd, DrmEvent},
             libinput::{LibinputInputBackend, LibinputSessionInterface},
-            session::{Session, libseat::LibSeatSession},
-            udev::UdevBackend,
+            session::{Event as SessionEvent, Session, libseat::LibSeatSession},
+            udev::{UdevBackend, UdevEvent, primary_gpu},
         },
         reexports::{
+            calloop::{EventLoop, LoopHandle},
+            drm::control::{Device as ControlDevice, connector::State as ConnectorState},
             input::Libinput,
+            rustix::fs::OFlags,
             wayland_server::{Display, ListeningSocket},
         },
+        utils::DeviceFd,
     };
-    use tracing::info;
+    use tracing::{info, warn};
 
-    let (mut session, _notifier) =
+    struct DrmGpuDevice {
+        path: PathBuf,
+        drm: DrmDevice,
+        #[allow(dead_code)]
+        allocator: GbmAllocator<DrmDeviceFd>,
+        connector_names: Vec<String>,
+    }
+
+    struct DrmLoopData {
+        config: DrmSessionConfig,
+        session: LibSeatSession,
+        libinput: Libinput,
+        state: CompositorState,
+        layout: OutputLayout,
+        input_bridge: LibinputEventBridge,
+        gpus: HashMap<u64, DrmGpuDevice>,
+        active: bool,
+        loop_handle: LoopHandle<'static, DrmLoopData>,
+    }
+
+    fn scan_drm_connectors(
+        drm: &DrmDevice,
+        default_refresh_mhz: i32,
+    ) -> Vec<OutputConfig> {
+        let Ok(res_handles) = drm.resource_handles() else {
+            return Vec::new();
+        };
+        let mut discovered = Vec::new();
+        for &conn_handle in res_handles.connectors() {
+            let Ok(info) = drm.get_connector(conn_handle, false) else {
+                continue;
+            };
+            if info.state() != ConnectorState::Connected {
+                continue;
+            }
+            let Some(mode) = info.modes().first() else {
+                continue;
+            };
+            let name = format!("{:?}-{}", info.interface(), info.interface_id());
+            let (w, h) = mode.size();
+            let vrefresh = i32::try_from(mode.vrefresh()).unwrap_or(0);
+            let refresh_mhz = if vrefresh > 0 {
+                vrefresh * 1000
+            } else {
+                default_refresh_mhz
+            };
+            discovered.push(OutputConfig::new(
+                name,
+                Size::from((i32::from(w), i32::from(h))),
+                refresh_mhz,
+                1.0,
+            ));
+        }
+        discovered
+    }
+
+    fn sync_gpu_outputs(data: &mut DrmLoopData, device_id: u64) {
+        let discovered = if let Some(gpu) = data.gpus.get(&device_id) {
+            scan_drm_connectors(&gpu.drm, data.config.default_refresh_mhz)
+        } else {
+            return;
+        };
+
+        let mut new_names = Vec::with_capacity(discovered.len());
+        for cfg in discovered {
+            new_names.push(cfg.name.clone());
+            if let Err(err) = data.layout.add_or_update_output(cfg) {
+                warn!(?err, "failed to add/update DRM connector in layout");
+            }
+        }
+
+        if let Some(gpu) = data.gpus.get_mut(&device_id) {
+            let old_names = std::mem::replace(&mut gpu.connector_names, new_names.clone());
+            for old in old_names {
+                if !new_names.contains(&old) {
+                    data.layout.remove_output(&old);
+                }
+            }
+        }
+
+        data.layout.sync_to_state(&mut data.state);
+        data.input_bridge.set_layout(data.layout.clone());
+    }
+
+    fn add_drm_device(data: &mut DrmLoopData, device_id: u64, path: &Path) {
+        if data.gpus.contains_key(&device_id) {
+            return;
+        }
+        let open_flags = OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK;
+        let owned_fd = match data.session.open(path, open_flags) {
+            Ok(fd) => fd,
+            Err(err) => {
+                warn!(path = %path.display(), ?err, "failed to open DRM device via libseat");
+                return;
+            }
+        };
+
+        let drm_fd = DrmDeviceFd::new(DeviceFd::from(owned_fd));
+        let (drm, notifier) = match DrmDevice::new(drm_fd.clone(), true) {
+            Ok(pair) => pair,
+            Err(err) => {
+                warn!(path = %path.display(), ?err, "failed to initialize DrmDevice");
+                return;
+            }
+        };
+
+        let gbm = match GbmDevice::new(drm_fd) {
+            Ok(gbm) => gbm,
+            Err(err) => {
+                warn!(path = %path.display(), ?err, "failed to initialize GbmDevice");
+                return;
+            }
+        };
+        let allocator = GbmAllocator::new(gbm, GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT);
+
+        if let Err(err) = data.loop_handle.insert_source(notifier, move |event, _meta, state_data| {
+            match event {
+                DrmEvent::VBlank(_crtc) => {
+                    state_data.state.send_frames(0);
+                }
+                DrmEvent::Error(err) => {
+                    warn!(?err, "DRM device event error");
+                }
+            }
+        }) {
+            warn!(path = %path.display(), ?err, "failed to register DrmDeviceNotifier in calloop");
+        }
+
+        info!(path = %path.display(), device_id, "initialized DRM device + GBM allocator");
+        data.gpus.insert(
+            device_id,
+            DrmGpuDevice {
+                path: path.to_path_buf(),
+                drm,
+                allocator,
+                connector_names: Vec::new(),
+            },
+        );
+        sync_gpu_outputs(data, device_id);
+    }
+
+    fn remove_drm_device(data: &mut DrmLoopData, device_id: u64) {
+        if let Some(gpu) = data.gpus.remove(&device_id) {
+            info!(path = %gpu.path.display(), device_id, "removing DRM device");
+            for name in gpu.connector_names {
+                data.layout.remove_output(&name);
+            }
+            data.layout.sync_to_state(&mut data.state);
+            data.input_bridge.set_layout(data.layout.clone());
+        }
+    }
+
+    let mut event_loop: EventLoop<'static, DrmLoopData> =
+        EventLoop::try_new().context("create calloop EventLoop")?;
+    let loop_handle = event_loop.handle();
+
+    let (session, session_notifier) =
         LibSeatSession::new().map_err(|err| anyhow!("open libseat session: {err:?}"))?;
 
     let seat_name = session.seat();
     info!(seat = %seat_name, configured_seat = %config.seat_name, "opened libseat session");
 
-    let _udev = UdevBackend::new(&seat_name)
+    let udev = UdevBackend::new(&seat_name)
         .map_err(|err| anyhow!("initialize udev backend for seat '{seat_name}': {err:?}"))?;
 
     let mut libinput_context =
@@ -551,7 +797,7 @@ pub fn run_drm_with_config(
     libinput_context
         .udev_assign_seat(&seat_name)
         .map_err(|()| anyhow!("assign libinput seat '{seat_name}'"))?;
-    let _libinput_backend = LibinputInputBackend::new(libinput_context);
+    let libinput_backend = LibinputInputBackend::new(libinput_context.clone());
 
     let mut display: Display<CompositorState> =
         Display::new().context("create Wayland display")?;
@@ -560,7 +806,7 @@ pub fn run_drm_with_config(
 
     let layout = OutputLayout::from_configs(&config.outputs)?;
     layout.apply_to_state(&mut state);
-    let _input_bridge = LibinputEventBridge::new(layout);
+    let input_bridge = LibinputEventBridge::new(layout.clone());
 
     let listener = ListeningSocket::bind_auto("wayland", 1..33)
         .context("bind Wayland listening socket")?;
@@ -574,18 +820,101 @@ pub fn run_drm_with_config(
     let ipc_path = ipc_socket_path.unwrap_or_else(crate::ipc::IpcServer::default_socket_path);
     let ipc_server = crate::ipc::IpcServer::bind(ipc_path)?;
 
-    while state.running {
+    let initial_gpu_path = config
+        .drm_device_override
+        .clone()
+        .or_else(|| primary_gpu(&seat_name).ok().flatten());
+    let initial_devices: Vec<(u64, PathBuf)> = udev
+        .device_list()
+        .map(|(dev_id, path)| (dev_id, path.to_path_buf()))
+        .collect();
+
+    let mut data = DrmLoopData {
+        config,
+        session,
+        libinput: libinput_context,
+        state,
+        layout,
+        input_bridge,
+        gpus: HashMap::new(),
+        active: true,
+        loop_handle: loop_handle.clone(),
+    };
+
+    loop_handle
+        .insert_source(session_notifier, |event, (), data| match event {
+            SessionEvent::PauseSession => {
+                info!("pausing libseat session");
+                data.active = false;
+                data.libinput.suspend();
+                for gpu in data.gpus.values_mut() {
+                    gpu.drm.pause();
+                }
+            }
+            SessionEvent::ActivateSession => {
+                info!("activating libseat session");
+                data.active = true;
+                if let Err(err) = data.libinput.resume() {
+                    warn!(?err, "failed to resume libinput on session activation");
+                }
+                let ids: Vec<u64> = data.gpus.keys().copied().collect();
+                for id in ids {
+                    if let Some(gpu) = data.gpus.get_mut(&id)
+                        && let Err(err) = gpu.drm.activate(false)
+                    {
+                        warn!(?err, "failed to activate DRM device");
+                    }
+                    sync_gpu_outputs(data, id);
+                }
+            }
+        })
+        .map_err(|err| anyhow!("register LibSeatSessionNotifier: {err:?}"))?;
+
+    loop_handle
+        .insert_source(libinput_backend, |event, (), data| {
+            if data.active {
+                data.input_bridge.handle_libinput_event(&mut data.state, event);
+            }
+        })
+        .map_err(|err| anyhow!("register LibinputInputBackend: {err:?}"))?;
+
+    for (dev_id, path) in initial_devices {
+        if initial_gpu_path.as_ref().is_none_or(|p| p == &path) {
+            add_drm_device(&mut data, dev_id, &path);
+        }
+    }
+
+    loop_handle
+        .insert_source(udev, |event, (), data| match event {
+            UdevEvent::Added { device_id, path } => {
+                add_drm_device(data, device_id, &path);
+            }
+            UdevEvent::Changed { device_id } => {
+                sync_gpu_outputs(data, device_id);
+            }
+            UdevEvent::Removed { device_id } => {
+                remove_drm_device(data, device_id);
+            }
+        })
+        .map_err(|err| anyhow!("register UdevBackend: {err:?}"))?;
+
+    let start_time = Instant::now();
+    while data.state.running {
+        event_loop
+            .dispatch(Some(Duration::from_millis(16)), &mut data)
+            .context("dispatch DRM calloop event loop")?;
+
         while let Some(stream) = listener.accept()? {
             let _ = display
                 .handle()
                 .insert_client(stream, Arc::new(crate::state::ClientState::default()));
         }
-        ipc_server.poll(&mut state);
-        display.dispatch_clients(&mut state)?;
-        state.send_frames(0);
-        state.space.refresh();
+        ipc_server.poll(&mut data.state);
+        display.dispatch_clients(&mut data.state)?;
+        let elapsed_ms = start_time.elapsed().as_millis() as u32;
+        data.state.send_frames(elapsed_ms);
+        data.state.space.refresh();
         display.flush_clients()?;
-        std::thread::sleep(std::time::Duration::from_millis(16));
     }
 
     Ok(())
@@ -690,6 +1019,118 @@ mod tests {
         let portals = include_str!("../../../packaging/portals.conf");
         assert!(portals.contains("[preferred]"));
         assert!(portals.contains("default=wlr"));
+    }
+
+    #[test]
+    fn output_layout_hotplug_add_remove_relayout() {
+        let mut layout = OutputLayout::from_configs(&[OutputConfig::new(
+            "DP-1",
+            Size::from((3840, 2160)),
+            60_000,
+            2.0,
+        )])
+        .expect("initial layout");
+        assert_eq!(layout.outputs().len(), 1);
+        assert_eq!(layout.outputs()[0].logical_position, Point::from((0, 0)));
+
+        // Hotplug HDMI-A-1 and eDP-1 horizontally
+        layout
+            .add_or_update_output(OutputConfig::new(
+                "HDMI-A-1",
+                Size::from((1920, 1080)),
+                60_000,
+                1.0,
+            ))
+            .expect("hotplug HDMI-A-1");
+        layout
+            .add_or_update_output(OutputConfig::new(
+                "eDP-1",
+                Size::from((2560, 1440)),
+                60_000,
+                1.0,
+            ))
+            .expect("hotplug eDP-1");
+
+        assert_eq!(layout.outputs().len(), 3);
+        assert_eq!(layout.outputs()[1].name, "HDMI-A-1");
+        assert_eq!(layout.outputs()[1].logical_position, Point::from((1920, 0)));
+        assert_eq!(layout.outputs()[2].name, "eDP-1");
+        assert_eq!(layout.outputs()[2].logical_position, Point::from((3840, 0)));
+
+        // Removing HDMI-A-1 shifts eDP-1 left to x=1920
+        assert!(layout.remove_output("HDMI-A-1"));
+        assert!(!layout.remove_output("NONEXISTENT-1"));
+        assert_eq!(layout.outputs().len(), 2);
+        assert_eq!(layout.outputs()[1].name, "eDP-1");
+        assert_eq!(layout.outputs()[1].logical_position, Point::from((1920, 0)));
+
+        let bounds = layout.total_logical_bounds();
+        assert_eq!(bounds.size, Size::from((1920 + 2560, 1440)));
+    }
+
+    #[test]
+    fn output_layout_sync_to_compositor_state() {
+        let display: smithay::reexports::wayland_server::Display<CompositorState> =
+            smithay::reexports::wayland_server::Display::new().expect("display");
+        let mut state = CompositorState::new(&display.handle());
+
+        let mut layout = OutputLayout::from_configs(&[
+            OutputConfig::new("DP-1", Size::from((1920, 1080)), 60_000, 1.0),
+            OutputConfig::new("HDMI-A-1", Size::from((1920, 1080)), 60_000, 1.0),
+        ])
+        .expect("layout");
+        layout.sync_to_state(&mut state);
+        assert_eq!(state.outputs.len(), 2);
+
+        // Hotplug unplug HDMI-A-1 and sync
+        assert!(layout.remove_output("HDMI-A-1"));
+        layout.sync_to_state(&mut state);
+        assert_eq!(state.outputs.len(), 1);
+        assert_eq!(state.outputs[0].name(), "DP-1");
+    }
+
+    #[test]
+    fn validate_arch_scripts_exist_and_syntax() {
+        use std::path::Path;
+        use std::process::Command;
+
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let repo_root = manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .expect("repo root");
+
+        for rel in ["scripts/check-arch-deps.sh", "scripts/install-session.sh"] {
+            let script = repo_root.join(rel);
+            assert!(script.is_file(), "missing script {}", script.display());
+
+            let content = std::fs::read_to_string(&script).expect("read script");
+            assert!(
+                content.starts_with("#!/usr/bin/env bash"),
+                "{rel} must use bash shebang"
+            );
+            assert!(
+                content.contains("set -euo pipefail"),
+                "{rel} must enable strict mode"
+            );
+
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(&script)
+                    .expect("script metadata")
+                    .permissions()
+                    .mode();
+                assert!(mode & 0o111 != 0, "{rel} must be executable");
+            }
+
+            let status = Command::new("bash")
+                .arg("-n")
+                .arg(&script)
+                .status()
+                .expect("run bash -n");
+            assert!(status.success(), "bash -n failed for {rel}");
+        }
     }
 
     #[cfg(not(feature = "drm-kms"))]

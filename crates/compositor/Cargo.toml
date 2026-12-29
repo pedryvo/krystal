@@ -8,6 +8,7 @@ license.workspace = true
 default = []
 drm-kms = [
     "smithay/backend_drm",
+    "smithay/backend_gbm",
     "smithay/backend_libinput",
     "smithay/backend_session_libseat",
     "smithay/backend_udev",
