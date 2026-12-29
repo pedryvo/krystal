@@ -2,8 +2,11 @@
 
 use std::env;
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use theme_engine::vector::parse_hex_color;
@@ -64,7 +67,7 @@ impl ControlCategory {
     pub const fn subtitle(self) -> &'static str {
         match self {
             Self::Appearance => "Theme presets, ExternalSyncGenerator, font hinting, and motion",
-            Self::Desktops => "Virtual desktops, workspace animations, and display layout",
+            Self::Desktops => "Virtual desktops, Compiz window effects, and display layout",
             Self::Sound => "Master volume, mute state, equalizer preset, and audio mixer",
             Self::VoiceAi => "LLM provider, Superwhisper dictation mode, language, and Super+D",
             Self::Plugins => "Enable or disable built-in and installed Krystal extensions",
@@ -95,7 +98,7 @@ impl ControlCategory {
                 "appearance themes plastik liquid-glass aqua-fruit-2000 frutiger-aero externalsyncgenerator hinting rigidgrid smooth reduce_motion font ui_font mono_font noto inter jetbrains fira hack"
             }
             Self::Desktops => {
-                "desktops displays virtual count animation slidehorizontal cuberotate crossfade zoomoutin instant kde35-displays"
+                "desktops displays virtual count animation slidehorizontal cuberotate crossfade zoomoutin instant kde35-displays wobbly compiz jelly_bounce magic_lamp zoom_fade burn_dissolve classic_compiz subtle super_jelly effects"
             }
             Self::Sound => {
                 "sound audio equalizer eq volume mute flat rock jazz electronic vocal bassboost classical kde35-audio"
@@ -406,6 +409,54 @@ fn next_font_in_list(current: &str, choices: &[&str]) -> String {
     }
 }
 
+const WINDOW_DRAG_EFFECTS: [&str; 3] = ["wobbly", "jelly_bounce", "none"];
+const WINDOW_OPEN_CLOSE_EFFECTS: [&str; 4] = ["magic_lamp", "zoom_fade", "burn_dissolve", "none"];
+const WOBBLY_PRESETS: [&str; 3] = ["subtle", "classic_compiz", "super_jelly"];
+
+fn default_wobbly_enabled() -> bool {
+    true
+}
+
+fn default_window_drag_effect() -> String {
+    "wobbly".to_string()
+}
+
+fn default_window_open_close_effect() -> String {
+    "magic_lamp".to_string()
+}
+
+fn default_wobbly_preset() -> String {
+    "classic_compiz".to_string()
+}
+
+fn window_drag_effect_label(value: &str) -> &'static str {
+    match value {
+        "wobbly" => "Wobbly",
+        "jelly_bounce" => "JellyBounce",
+        "none" => "None",
+        _ => "Wobbly",
+    }
+}
+
+fn window_open_close_effect_label(value: &str) -> &'static str {
+    match value {
+        "magic_lamp" => "MagicLamp",
+        "zoom_fade" => "ZoomFade",
+        "burn_dissolve" => "BurnDissolve",
+        "none" => "None",
+        _ => "MagicLamp",
+    }
+}
+
+fn wobbly_preset_label(value: &str) -> &'static str {
+    match value {
+        "subtle" => "Subtle",
+        "classic_compiz" => "Classic Compiz",
+        "super_jelly" => "Super Jelly",
+        _ => "Classic Compiz",
+    }
+}
+
 /// Persisted configuration for `kde35-control` (`~/.config/kde35/control_center.toml`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -420,6 +471,15 @@ pub struct ControlCenterConfig {
     // Desktops
     pub virtual_desktop_count: u8,
     pub switch_animation: SwitchAnimation,
+    // Window Effects (Compiz)
+    #[serde(default = "default_wobbly_enabled")]
+    pub wobbly_enabled: bool,
+    #[serde(default = "default_window_drag_effect")]
+    pub window_drag_effect: String,
+    #[serde(default = "default_window_open_close_effect")]
+    pub window_open_close_effect: String,
+    #[serde(default = "default_wobbly_preset")]
+    pub wobbly_preset: String,
     // Sound
     pub master_volume: u8,
     pub muted: bool,
@@ -448,6 +508,10 @@ impl Default for ControlCenterConfig {
             mono_font: MONO_FONTS[0].to_string(),
             virtual_desktop_count: 4,
             switch_animation: SwitchAnimation::SlideHorizontal,
+            wobbly_enabled: default_wobbly_enabled(),
+            window_drag_effect: default_window_drag_effect(),
+            window_open_close_effect: default_window_open_close_effect(),
+            wobbly_preset: default_wobbly_preset(),
             master_volume: 75,
             muted: false,
             eq_preset: EqPreset::Flat,
@@ -492,6 +556,15 @@ impl ControlCenterConfig {
             .map_err(|e| format!("failed to parse {}: {e}", path.display()))?;
         parsed.virtual_desktop_count = parsed.virtual_desktop_count.clamp(1, 8);
         parsed.master_volume = parsed.master_volume.min(100);
+        if !WINDOW_DRAG_EFFECTS.contains(&parsed.window_drag_effect.as_str()) {
+            parsed.window_drag_effect = default_window_drag_effect();
+        }
+        if !WINDOW_OPEN_CLOSE_EFFECTS.contains(&parsed.window_open_close_effect.as_str()) {
+            parsed.window_open_close_effect = default_window_open_close_effect();
+        }
+        if !WOBBLY_PRESETS.contains(&parsed.wobbly_preset.as_str()) {
+            parsed.wobbly_preset = default_wobbly_preset();
+        }
         Ok(parsed)
     }
 
@@ -517,6 +590,48 @@ pub fn default_config_path() -> PathBuf {
     base.join("kde35").join("control_center.toml")
 }
 
+/// Returns the default compositor IPC socket path (`$XDG_RUNTIME_DIR/kde35/compositor.sock`).
+pub fn default_compositor_socket_path() -> PathBuf {
+    if let Ok(runtime_dir) = env::var("XDG_RUNTIME_DIR") {
+        PathBuf::from(runtime_dir).join("kde35").join("compositor.sock")
+    } else {
+        PathBuf::from("/tmp/kde35-compositor.sock")
+    }
+}
+
+/// Sends `compositor.effects.set` over JSON-RPC 2.0 to `socket_path`.
+pub fn send_effects_ipc(config: &ControlCenterConfig, socket_path: &Path) -> Result<(), String> {
+    let mut stream = UnixStream::connect(socket_path)
+        .map_err(|e| format!("failed to connect to {}: {e}", socket_path.display()))?;
+    let timeout = Some(Duration::from_millis(250));
+    let _ = stream.set_read_timeout(timeout);
+    let _ = stream.set_write_timeout(timeout);
+
+    let payload = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "compositor.effects.set",
+        "params": {
+            "wobbly_enabled": config.wobbly_enabled,
+            "window_drag_effect": config.window_drag_effect,
+            "window_open_close_effect": config.window_open_close_effect,
+            "wobbly_preset": config.wobbly_preset,
+        }
+    });
+    let encoded = serde_json::to_string(&payload)
+        .map_err(|e| format!("failed to serialize compositor.effects.set: {e}"))?;
+    stream
+        .write_all(encoded.as_bytes())
+        .and_then(|()| stream.write_all(b"\n"))
+        .and_then(|()| stream.flush())
+        .map_err(|e| format!("failed to write to {}: {e}", socket_path.display()))?;
+
+    let mut reader = BufReader::new(stream);
+    let mut response_line = String::new();
+    let _ = reader.read_line(&mut response_line);
+    Ok(())
+}
+
 /// Interactive actions triggered by clicking UI elements in [`ControlCenterApp`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlAction {
@@ -530,6 +645,10 @@ pub enum ControlAction {
     CycleMonoFont,
     CycleDesktopCount,
     CycleSwitchAnimation,
+    ToggleWobblyWindows,
+    CycleWindowDragEffect,
+    CycleWindowOpenCloseEffect,
+    CycleWobblyPreset,
     LaunchDisplays,
     CycleMasterVolume,
     ToggleMute,
@@ -680,11 +799,18 @@ impl ControlCenterApp {
         &self.status_message
     }
 
-    /// Saves the current configuration to `config_path` and applies font settings to the manifest.
+    /// Saves the current configuration to `config_path`, applies font settings to the manifest,
+    /// and notifies the compositor via `compositor.effects.set` when `compositor.sock` is present.
     pub fn save_config(&mut self) -> Result<(), String> {
         self.apply_fonts_to_manifest();
         self.config.save_to_path(&self.config_path)?;
         self.dirty = false;
+        let sock_path = default_compositor_socket_path();
+        if sock_path.exists()
+            && let Err(err) = send_effects_ipc(&self.config, &sock_path)
+        {
+            tracing::warn!(%err, "failed to push compositor.effects.set IPC");
+        }
         self.status_message = format!("Saved {}", self.config_path.display());
         Ok(())
     }
@@ -747,6 +873,27 @@ impl ControlCenterApp {
             }
             ControlAction::CycleSwitchAnimation => {
                 self.config.switch_animation = self.config.switch_animation.next();
+                self.mark_modified();
+            }
+            ControlAction::ToggleWobblyWindows => {
+                self.config.wobbly_enabled = !self.config.wobbly_enabled;
+                self.mark_modified();
+            }
+            ControlAction::CycleWindowDragEffect => {
+                self.config.window_drag_effect =
+                    next_font_in_list(&self.config.window_drag_effect, &WINDOW_DRAG_EFFECTS);
+                self.mark_modified();
+            }
+            ControlAction::CycleWindowOpenCloseEffect => {
+                self.config.window_open_close_effect = next_font_in_list(
+                    &self.config.window_open_close_effect,
+                    &WINDOW_OPEN_CLOSE_EFFECTS,
+                );
+                self.mark_modified();
+            }
+            ControlAction::CycleWobblyPreset => {
+                self.config.wobbly_preset =
+                    next_font_in_list(&self.config.wobbly_preset, &WOBBLY_PRESETS);
                 self.mark_modified();
             }
             ControlAction::LaunchDisplays => {
@@ -1142,6 +1289,26 @@ impl ControlCenterApp {
                     "Switch Animation",
                     cfg.switch_animation.as_str(),
                     ControlAction::CycleSwitchAnimation,
+                ),
+                SettingRow::interactive(
+                    "Wobbly Windows",
+                    bool_label(cfg.wobbly_enabled),
+                    ControlAction::ToggleWobblyWindows,
+                ),
+                SettingRow::interactive(
+                    "Window Drag Effect",
+                    window_drag_effect_label(&cfg.window_drag_effect),
+                    ControlAction::CycleWindowDragEffect,
+                ),
+                SettingRow::interactive(
+                    "Open / Close / Minimize Effect",
+                    window_open_close_effect_label(&cfg.window_open_close_effect),
+                    ControlAction::CycleWindowOpenCloseEffect,
+                ),
+                SettingRow::interactive(
+                    "Wobbly Stiffness",
+                    wobbly_preset_label(&cfg.wobbly_preset),
+                    ControlAction::CycleWobblyPreset,
                 ),
                 SettingRow::action_button("Display Configuration", "Launch kde35-displays", ControlAction::LaunchDisplays),
             ],
@@ -1884,5 +2051,114 @@ mod tests {
         }
 
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn compiz_window_effects_toggling_cycling_and_persistence() {
+        let path = temp_config_path("compiz-effects");
+        let mut app = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+
+        assert!(app.config().wobbly_enabled);
+        assert_eq!(app.config().window_drag_effect, "wobbly");
+        assert_eq!(app.config().window_open_close_effect, "magic_lamp");
+        assert_eq!(app.config().wobbly_preset, "classic_compiz");
+
+        app.trigger_action(ControlAction::ToggleWobblyWindows);
+        assert!(!app.config().wobbly_enabled);
+        assert!(app.is_dirty());
+
+        app.trigger_action(ControlAction::CycleWindowDragEffect);
+        assert_eq!(app.config().window_drag_effect, "jelly_bounce");
+        app.trigger_action(ControlAction::CycleWindowDragEffect);
+        assert_eq!(app.config().window_drag_effect, "none");
+        app.trigger_action(ControlAction::CycleWindowDragEffect);
+        assert_eq!(app.config().window_drag_effect, "wobbly");
+
+        app.trigger_action(ControlAction::CycleWindowOpenCloseEffect);
+        assert_eq!(app.config().window_open_close_effect, "zoom_fade");
+        app.trigger_action(ControlAction::CycleWindowOpenCloseEffect);
+        assert_eq!(app.config().window_open_close_effect, "burn_dissolve");
+        app.trigger_action(ControlAction::CycleWindowOpenCloseEffect);
+        assert_eq!(app.config().window_open_close_effect, "none");
+        app.trigger_action(ControlAction::CycleWindowOpenCloseEffect);
+        assert_eq!(app.config().window_open_close_effect, "magic_lamp");
+
+        app.trigger_action(ControlAction::CycleWobblyPreset);
+        assert_eq!(app.config().wobbly_preset, "super_jelly");
+        app.trigger_action(ControlAction::CycleWobblyPreset);
+        assert_eq!(app.config().wobbly_preset, "subtle");
+        app.trigger_action(ControlAction::CycleWobblyPreset);
+        assert_eq!(app.config().wobbly_preset, "classic_compiz");
+
+        // Set non-default values, Apply, and verify TOML round-trip.
+        app.trigger_action(ControlAction::CycleWindowDragEffect);
+        app.trigger_action(ControlAction::CycleWindowOpenCloseEffect);
+        app.trigger_action(ControlAction::CycleWobblyPreset);
+        app.trigger_action(ControlAction::Apply);
+        assert!(!app.is_dirty());
+
+        let reloaded = ControlCenterConfig::load_from_path(&path).expect("reload effects TOML");
+        assert!(!reloaded.wobbly_enabled);
+        assert_eq!(reloaded.window_drag_effect, "jelly_bounce");
+        assert_eq!(reloaded.window_open_close_effect, "zoom_fade");
+        assert_eq!(reloaded.wobbly_preset, "super_jelly");
+
+        // Backwards-compatibility: older TOML without effect fields uses defaults.
+        let legacy_path = temp_config_path("compiz-legacy");
+        fs::write(&legacy_path, "theme_preset = \"plastik\"\nvirtual_desktop_count = 4\n")
+            .expect("write legacy TOML");
+        let legacy = ControlCenterConfig::load_from_path(&legacy_path).expect("load legacy TOML");
+        assert!(legacy.wobbly_enabled);
+        assert_eq!(legacy.window_drag_effect, "wobbly");
+        assert_eq!(legacy.window_open_close_effect, "magic_lamp");
+        assert_eq!(legacy.wobbly_preset, "classic_compiz");
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&legacy_path);
+    }
+
+    #[test]
+    fn compiz_effects_ipc_sends_json_rpc_payload() {
+        use std::os::unix::net::UnixListener;
+
+        let sock_path = env::temp_dir().join(format!(
+            "kde35-control-effects-ipc-{}-{}.sock",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = fs::remove_file(&sock_path);
+        let listener = UnixListener::bind(&sock_path).expect("bind mock compositor.sock");
+
+        let server_handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept IPC client");
+            let mut reader = BufReader::new(&mut stream);
+            let mut line = String::new();
+            reader.read_line(&mut line).expect("read JSON-RPC line");
+            let _ = stream.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"ok\":true}}\n");
+            line
+        });
+
+        let mut cfg = ControlCenterConfig::default();
+        cfg.wobbly_enabled = false;
+        cfg.window_drag_effect = "jelly_bounce".to_string();
+        cfg.window_open_close_effect = "burn_dissolve".to_string();
+        cfg.wobbly_preset = "super_jelly".to_string();
+
+        send_effects_ipc(&cfg, &sock_path).expect("send compositor.effects.set");
+        let raw_req = server_handle.join().expect("join mock IPC server");
+        let parsed: serde_json::Value =
+            serde_json::from_str(raw_req.trim()).expect("parse JSON-RPC request");
+
+        assert_eq!(parsed["jsonrpc"], "2.0");
+        assert_eq!(parsed["method"], "compositor.effects.set");
+        assert_eq!(parsed["params"]["wobbly_enabled"], false);
+        assert_eq!(parsed["params"]["window_drag_effect"], "jelly_bounce");
+        assert_eq!(parsed["params"]["window_open_close_effect"], "burn_dissolve");
+        assert_eq!(parsed["params"]["wobbly_preset"], "super_jelly");
+
+        let _ = fs::remove_file(&sock_path);
     }
 }
