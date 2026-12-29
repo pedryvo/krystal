@@ -4,7 +4,7 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result, bail};
 use compositor::{
-    backend_winit,
+    backend_drm, backend_winit,
     ipc::IpcServer,
     state::{ClientState, CompositorState},
 };
@@ -18,6 +18,7 @@ use tracing::{info, warn};
 enum BackendMode {
     Winit,
     Headless,
+    Drm,
 }
 
 #[derive(Debug)]
@@ -36,13 +37,16 @@ fn parse_args() -> Result<CliArgs> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--backend" => {
-                let value = args
-                    .next()
-                    .context("missing value for --backend (expected 'winit' or 'headless')")?;
+                let value = args.next().context(
+                    "missing value for --backend (expected 'winit', 'headless', or 'drm')",
+                )?;
                 backend = match value.as_str() {
                     "winit" => BackendMode::Winit,
                     "headless" => BackendMode::Headless,
-                    other => bail!("unsupported backend '{other}' (expected 'winit' or 'headless')"),
+                    "drm" => BackendMode::Drm,
+                    other => bail!(
+                        "unsupported backend '{other}' (expected 'winit', 'headless', or 'drm')"
+                    ),
                 };
             }
             "--headless" => {
@@ -58,7 +62,7 @@ fn parse_args() -> Result<CliArgs> {
             }
             "--help" | "-h" => {
                 println!(
-                    "Usage: compositor [--backend winit|headless] [--headless] [--ipc-socket PATH] [--max-ticks N]"
+                    "Usage: compositor [--backend winit|headless|drm] [--headless] [--ipc-socket PATH] [--max-ticks N]"
                 );
                 std::process::exit(0);
             }
@@ -138,5 +142,6 @@ fn main() -> Result<()> {
     match cli.backend {
         BackendMode::Winit => backend_winit::run_winit(cli.ipc_socket),
         BackendMode::Headless => run_headless(cli.ipc_socket, cli.max_ticks),
+        BackendMode::Drm => backend_drm::run_drm(cli.ipc_socket),
     }
 }
