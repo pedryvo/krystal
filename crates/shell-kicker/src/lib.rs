@@ -2,6 +2,7 @@
 //! Power User Menu, Taskbar, System Tray (SNI), and theme-driven rendering.
 
 pub mod menu;
+pub mod notifications;
 pub mod panel;
 pub mod tasks;
 pub mod tray;
