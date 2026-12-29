@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
-use shell_kicker::{DEFAULT_LOGICAL_WIDTH, KickerPanelState, load_theme_manifest};
+use shell_kicker::{
+    DEFAULT_LOGICAL_WIDTH, KickerShellConfig, KickerShellController, load_theme_manifest,
+};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
@@ -124,36 +126,42 @@ fn main() -> Result<()> {
 
     let args = parse_args()?;
     let manifest = resolve_manifest(args.theme_path.as_ref())?;
-    let mut state = KickerPanelState::new(manifest, args.scale, args.width);
+    let mut controller = KickerShellController::new(
+        manifest,
+        args.scale,
+        args.width,
+        KickerShellConfig::default(),
+    )?;
 
     if args.headless {
-        return run_headless(&mut state);
+        return run_headless(&mut controller);
     }
 
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
-        return run_wayland_panel(state);
+        return run_wayland_panel(controller);
     }
 
     bail!("WAYLAND_DISPLAY is not set; pass --headless for offscreen smoke-testing");
 }
 
-fn run_headless(state: &mut KickerPanelState) -> Result<()> {
-    let cfg = state.layer_config();
-    let ctx = state.render_context();
-    let layout = state.compute_layout(&ctx);
-    let pixmap = state.render_offscreen()?;
+fn run_headless(controller: &mut KickerShellController) -> Result<()> {
+    let cfg = controller.panel().layer_config();
+    let ctx = controller.panel().render_context();
+    let layout = controller.panel().compute_layout(&ctx);
+    let pixmap = controller.panel_mut().render_offscreen()?;
 
     info!(
-        theme = %state.manifest().id,
+        theme = %controller.panel().manifest().id,
         scale = cfg.scale_factor,
         exclusive_zone = cfg.exclusive_zone,
         pixmap_width = pixmap.width(),
         pixmap_height = pixmap.height(),
+        loaded_applets = controller.loaded_applet_ids().len(),
         "headless kicker render succeeded"
     );
     println!(
         "shell-kicker headless ok: theme={} scale={} exclusive_zone={} size={}x{} slots=[k_button:{}x{}, taskbar:{}x{}, applet_dock:{}x{}, system_tray:{}x{}, clock:{}x{}]",
-        state.manifest().id,
+        controller.panel().manifest().id,
         cfg.scale_factor,
         cfg.exclusive_zone,
         pixmap.width(),
@@ -173,7 +181,7 @@ fn run_headless(state: &mut KickerPanelState) -> Result<()> {
     Ok(())
 }
 
-fn run_wayland_panel(panel: KickerPanelState) -> Result<()> {
+fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     let conn = Connection::connect_to_env().context("failed to connect to Wayland display")?;
     let (globals, mut event_queue) =
         registry_queue_init(&conn).context("failed to initialize Wayland registry")?;
@@ -185,7 +193,7 @@ fn run_wayland_panel(panel: KickerPanelState) -> Result<()> {
         LayerShell::bind(&globals, &qh).context("zwlr_layer_shell_v1 is not available")?;
     let shm = Shm::bind(&globals, &qh).context("wl_shm is not available")?;
 
-    let cfg = panel.layer_config();
+    let cfg = controller.panel().layer_config();
     let surface = compositor.create_surface(&qh);
     let layer = layer_shell.create_layer_surface(
         &qh,
@@ -201,7 +209,8 @@ fn run_wayland_panel(panel: KickerPanelState) -> Result<()> {
     layer.set_size(0, cfg.logical_height);
     layer.commit();
 
-    let initial_bytes = (panel.logical_width() * cfg.physical_height * 4).max(4096) as usize;
+    let initial_bytes =
+        (controller.panel().logical_width() * cfg.physical_height * 4).max(4096) as usize;
     let pool = SlotPool::new(initial_bytes, &shm).context("failed to create wl_shm SlotPool")?;
 
     let mut app = WaylandKickerApp {
@@ -212,18 +221,22 @@ fn run_wayland_panel(panel: KickerPanelState) -> Result<()> {
         pool,
         layer,
         pointer: None,
-        panel,
+        controller,
         first_configure: true,
         exit: false,
     };
 
     info!(
-        theme = %app.panel.manifest().id,
+        theme = %app.controller.panel().manifest().id,
         exclusive_zone = cfg.exclusive_zone,
         "starting shell-kicker Wayland layer-shell loop"
     );
 
     loop {
+        if app.controller.poll_theme_reload().is_some() && !app.first_configure {
+            app.draw(&qh);
+        }
+        let _ = app.controller.poll_applet_outcomes();
         event_queue
             .blocking_dispatch(&mut app)
             .context("Wayland event dispatch failed")?;
@@ -243,14 +256,14 @@ struct WaylandKickerApp {
     pool: SlotPool,
     layer: LayerSurface,
     pointer: Option<wl_pointer::WlPointer>,
-    panel: KickerPanelState,
+    controller: KickerShellController,
     first_configure: bool,
     exit: bool,
 }
 
 impl WaylandKickerApp {
     fn draw(&mut self, qh: &QueueHandle<Self>) {
-        let pixmap = match self.panel.render_offscreen() {
+        let pixmap = match self.controller.panel_mut().render_offscreen() {
             Ok(p) => p,
             Err(err) => {
                 warn!(error = %err, "failed to render kicker panel");
@@ -303,9 +316,11 @@ impl CompositorHandler for WaylandKickerApp {
         new_factor: i32,
     ) {
         if new_factor > 0 {
-            self.panel.set_scale_factor(new_factor as f32);
+            self.controller
+                .panel_mut()
+                .set_scale_factor(new_factor as f32);
             surface.set_buffer_scale(new_factor);
-            let cfg = self.panel.layer_config();
+            let cfg = self.controller.panel().layer_config();
             self.layer.set_exclusive_zone(cfg.exclusive_zone);
             if !self.first_configure {
                 self.draw(qh);
@@ -395,7 +410,9 @@ impl LayerShellHandler for WaylandKickerApp {
         _serial: u32,
     ) {
         if configure.new_size.0 > 0 {
-            self.panel.set_logical_width(configure.new_size.0);
+            self.controller
+                .panel_mut()
+                .set_logical_width(configure.new_size.0);
         }
 
         if self.first_configure {
@@ -457,24 +474,24 @@ impl PointerHandler for WaylandKickerApp {
             match event.kind {
                 PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                     if self
-                        .panel
+                        .controller
                         .handle_pointer_motion(event.position.0, event.position.1)
                     {
                         needs_redraw = true;
                     }
                 }
                 PointerEventKind::Leave { .. } => {
-                    if self.panel.handle_pointer_motion(-1.0, -1.0) {
+                    if self.controller.handle_pointer_motion(-1.0, -1.0) {
                         needs_redraw = true;
                     }
                 }
                 PointerEventKind::Press { button, .. } if button == BTN_LEFT => {
-                    if let Some(slot) = self
-                        .panel
+                    if let Some(action) = self
+                        .controller
                         .handle_pointer_click(event.position.0, event.position.1)
                     {
-                        debug!(?slot, "kicker slot clicked");
-                        let cfg = self.panel.layer_config();
+                        debug!(?action, "kicker slot action");
+                        let cfg = self.controller.panel().layer_config();
                         self.layer
                             .set_keyboard_interactivity(cfg.keyboard_interactivity);
                         needs_redraw = true;

@@ -252,6 +252,16 @@ impl KickerPanelState {
         self.k_menu_open
     }
 
+    /// Sets whether the K-Menu popup is open.
+    pub fn set_k_menu_open(&mut self, open: bool) {
+        self.k_menu_open = open;
+    }
+
+    /// Returns the docked `plugin-host` applet items.
+    pub fn applets(&self) -> &[AppletSlotItem] {
+        &self.applets
+    }
+
     /// Computes the `wlr-layer-shell` bottom-anchored configuration from `ThemeManifest`.
     pub fn layer_config(&self) -> PanelLayerConfig {
         let logical_height = self.manifest.metrics.panel_height.round().max(1.0) as u32;
@@ -375,6 +385,32 @@ impl KickerPanelState {
 
     fn applet_dock_count(&self) -> usize {
         self.applets.len().max(1)
+    }
+
+    /// Computes physical-pixel bounding boxes for each slot in the Applet Dock.
+    pub fn applet_slot_rects(&self, ctx: &RenderContext, layout: &PanelLayout) -> Vec<RenderRect> {
+        if layout.applet_dock.width == 0 || layout.applet_dock.height == 0 {
+            return Vec::new();
+        }
+        let metrics = self.renderer.scaled_metrics(ctx);
+        let pad = metrics.padding.round().max(1.0) as u32;
+        let inner_x = layout.applet_dock.x + pad as i32;
+        let inner_w = layout.applet_dock.width.saturating_sub(pad);
+        if inner_w == 0 {
+            return Vec::new();
+        }
+
+        let count = self.applet_dock_count() as u32;
+        let slot_w = (inner_w / count).max(1);
+
+        (0..count)
+            .map(|idx| RenderRect {
+                x: inner_x + (idx * slot_w) as i32,
+                y: layout.applet_dock.y,
+                width: slot_w.saturating_sub(2).max(1),
+                height: layout.applet_dock.height,
+            })
+            .collect()
     }
 
     /// Updates hover state from logical surface pointer coordinates. Returns `true` if redraw is needed.
@@ -543,26 +579,11 @@ impl KickerPanelState {
 
         self.draw_slot_separator(dst, ctx, layout.applet_dock, metrics)?;
 
-        let pad = metrics.padding.round().max(1.0) as u32;
-        let inner_x = layout.applet_dock.x + pad as i32;
-        let inner_w = layout.applet_dock.width.saturating_sub(pad);
-        if inner_w == 0 {
-            return Ok(());
-        }
-
-        let count = self.applet_dock_count() as u32;
-        let slot_w = (inner_w / count).max(1);
-
-        for idx in 0..count {
-            let bounds = RenderRect {
-                x: inner_x + (idx * slot_w) as i32,
-                y: layout.applet_dock.y,
-                width: slot_w.saturating_sub(2).max(1),
-                height: layout.applet_dock.height,
-            };
+        let slot_rects = self.applet_slot_rects(ctx, layout);
+        for (idx, bounds) in slot_rects.into_iter().enumerate() {
             let label = self
                 .applets
-                .get(idx as usize)
+                .get(idx)
                 .map(|a| a.name.as_str())
                 .unwrap_or("Dock");
             let widget = SemanticWidget::Label {
