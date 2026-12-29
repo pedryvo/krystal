@@ -367,6 +367,21 @@ impl CompositorState {
         output
     }
 
+    /// Unmaps and removes all outputs matching `name`, returning `true` if any were removed.
+    pub fn remove_output(&mut self, name: &str) -> bool {
+        let mut removed = false;
+        self.outputs.retain(|output| {
+            if output.name() == name {
+                self.space.unmap_output(output);
+                removed = true;
+                false
+            } else {
+                true
+            }
+        });
+        removed
+    }
+
     /// Returns the primary output's physical scale factor, defaulting to `1.0`.
     #[must_use]
     pub fn primary_scale_factor(&self) -> f64 {
