@@ -3,6 +3,7 @@
 pub mod audio;
 pub mod db;
 pub mod live;
+pub mod mixer;
 pub mod ui;
 
 pub use live::{ClickAction, LiveAmarokApp, default_socket_path, serve_ipc_socket};

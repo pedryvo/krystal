@@ -4,6 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "app-amarok"
+path = "src/main.rs"
+
+[[bin]]
+name = "kde35-audio"
+path = "src/bin/kde35-audio.rs"
+
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
