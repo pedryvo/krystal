@@ -36,7 +36,7 @@ use smithay::{
             },
         },
     },
-    utils::{Logical, Point, Rectangle, Serial},
+    utils::{Logical, Point, Rectangle, Serial, Transform as SmithayTransform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -380,6 +380,37 @@ impl CompositorState {
             }
         });
         removed
+    }
+
+    /// Configures an existing output (or creates one if absent) with mode, scale, transform, and logical position.
+    pub fn configure_output(
+        &mut self,
+        name: &str,
+        mode: OutputMode,
+        scale_factor: f64,
+        transform: SmithayTransform,
+        location: Point<i32, Logical>,
+    ) -> Output {
+        let clamped_scale = if scale_factor.is_finite() && scale_factor > 0.0 {
+            scale_factor
+        } else {
+            1.0
+        };
+        if let Some(existing) = self.outputs.iter().find(|o| o.name() == name).cloned() {
+            existing.change_current_state(
+                Some(mode),
+                Some(transform),
+                Some(Scale::Fractional(clamped_scale)),
+                Some(location),
+            );
+            existing.set_preferred(mode);
+            self.space.map_output(&existing, location);
+            existing
+        } else {
+            let output = self.add_output(name, mode, clamped_scale, location);
+            output.change_current_state(None, Some(transform), None, None);
+            output
+        }
     }
 
     /// Returns the primary output's physical scale factor, defaulting to `1.0`.

@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse, error_codes};
 use serde::Deserialize;
 use serde_json::json;
+use smithay::{output::Mode as OutputMode, utils::Transform as SmithayTransform};
 use tracing::{debug, info, warn};
 
 use crate::state::CompositorState;
@@ -138,6 +139,34 @@ struct WorkspaceSwitchParams {
     workspace: u32,
 }
 
+#[derive(Debug, Deserialize)]
+struct OutputConfigureParams {
+    name: String,
+    width: i32,
+    height: i32,
+    refresh_mhz: i32,
+    logical_x: i32,
+    logical_y: i32,
+    scale_factor: f64,
+    #[serde(default)]
+    transform: Option<String>,
+    #[serde(default)]
+    vrr_enabled: Option<bool>,
+    #[serde(default)]
+    primary: Option<bool>,
+    #[serde(default)]
+    mirror_of: Option<String>,
+}
+
+fn parse_smithay_transform(raw: Option<&str>) -> SmithayTransform {
+    match raw.unwrap_or("normal") {
+        "rotate_90" | "90" => SmithayTransform::_90,
+        "rotate_180" | "180" => SmithayTransform::_180,
+        "rotate_270" | "270" => SmithayTransform::_270,
+        _ => SmithayTransform::Normal,
+    }
+}
+
 /// Dispatches a validated JSON-RPC 2.0 request against [`CompositorState`].
 pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcResponse {
     debug!(method = %req.method, "dispatching compositor IPC request");
@@ -219,6 +248,51 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
             IpcResponse::ok(
                 req.id.clone(),
                 json!({ "previous": previous, "current": current }),
+            )
+        }
+        "compositor.output.configure" => {
+            let params: OutputConfigureParams = match serde_json::from_value(req.params.clone()) {
+                Ok(p) => p,
+                Err(err) => {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(error_codes::INVALID_PARAMS, err.to_string()),
+                    );
+                }
+            };
+            if params.width <= 0 || params.height <= 0 || !params.scale_factor.is_finite() || params.scale_factor <= 0.0 {
+                return IpcResponse::err(
+                    Some(req.id.clone()),
+                    IpcError::new(
+                        error_codes::INVALID_PARAMS,
+                        "output width, height, and scale_factor must be positive",
+                    ),
+                );
+            }
+            let transform = parse_smithay_transform(params.transform.as_deref());
+            let mode = OutputMode {
+                size: (params.width, params.height).into(),
+                refresh: params.refresh_mhz,
+            };
+            let output = state.configure_output(
+                &params.name,
+                mode,
+                params.scale_factor,
+                transform,
+                (params.logical_x, params.logical_y).into(),
+            );
+            IpcResponse::ok(
+                req.id.clone(),
+                json!({
+                    "configured": true,
+                    "name": output.name(),
+                    "logical_x": params.logical_x,
+                    "logical_y": params.logical_y,
+                    "scale_factor": params.scale_factor,
+                    "vrr_enabled": params.vrr_enabled.unwrap_or(false),
+                    "primary": params.primary.unwrap_or(false),
+                    "mirror_of": params.mirror_of,
+                }),
             )
         }
         _ => IpcResponse::err(
