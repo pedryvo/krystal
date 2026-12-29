@@ -1052,7 +1052,7 @@ mod tests {
     fn validate_packaging_desktop_entry_and_portals() {
         let desktop = include_str!("../../../packaging/kde35-rs.desktop");
         assert!(desktop.contains("[Desktop Entry]"));
-        assert!(desktop.contains("Exec=kde35-compositor --backend drm"));
+        assert!(desktop.contains("Exec=kde35-session --backend drm"));
         assert!(desktop.contains("Type=Application"));
         assert!(desktop.contains("Name="));
         assert!(desktop.contains("DesktopNames=kde35-rs"));
