@@ -12,3 +12,10 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+ai-hub = { path = "../ai-hub" }
+app-files = { path = "../app-files" }
+app-amarok = { path = "../app-amarok" }
+compositor = { path = "../compositor" }
+tokio = { workspace = true }

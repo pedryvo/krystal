@@ -13,7 +13,7 @@
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL v3"></a>
   <img src="https://img.shields.io/badge/HiDPI-Native_Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_KRunner-7c3aed?style=for-the-badge" alt="AI Native MCP">
-  <img src="https://img.shields.io/badge/Status-Phase_0_Foundation-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Status-Phases_0--5_Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -157,12 +157,12 @@ cargo check --workspace
 
 | Phase | Scope | Status |
 | :--- | :--- | :--- |
-| **Phase 0 — Foundation** | Cargo workspace (8 crates), `clang + mold`, `AGENTS.md`, read-only `reference/` clones, frozen UI & IPC/MCP contracts | 🟡 In Progress |
-| **Phase 1 — `theme-engine` + `compositor`** | 4 theme presets, `cosmic-text`, `resvg`, `Smithay` (`winit`), SSD, fractional HiDPI, hybrid tiling, Dual Kawase Blur | ⚪ Planned |
-| **Phase 2 — `shell-kicker` + `plugin-host`** | `wlr-layer-shell` panel, K-Menu, Power User menu, taskbar, SNI tray, isolated `plugin.toml` runtime & 11 V1 plugins | ⚪ Planned |
-| **Phase 3 — `app-files` + `app-amarok`** | Konqueror File Manager mode + Amarok 1.4 music player with SQLite, `lofty`, `rodio`, MPRIS & AI/plugin hooks | ⚪ Planned |
-| **Phase 4 — `ai-hub` + `kde35-cli`** | MCP server, KRunner AI (`Alt+F2`), global selection actions, `webapp`, `shot`/`record`, `snapshot`/`rollback`, `init` | ⚪ Planned |
-| **Phase 5 — Session & Polish** | DRM/KMS + `libinput` + `seatd` SDDM session, `Xwayland` on demand, portals, pixel-perfect 1:1 QA | ⚪ Planned |
+| **Phase 0 — Foundation** | Cargo workspace (8 crates), `clang + mold`, `AGENTS.md`, read-only `reference/` clones, frozen UI & IPC/MCP contracts | ✅ Completed |
+| **Phase 1 — `theme-engine` + `compositor`** | 4 theme presets, `cosmic-text`, `resvg`, `Smithay` (`winit`), SSD, fractional HiDPI, hybrid tiling, Dual Kawase Blur | ✅ Completed |
+| **Phase 2 — `shell-kicker` + `plugin-host`** | `wlr-layer-shell` panel, K-Menu, Power User menu, taskbar, SNI tray, isolated `plugin.toml` runtime & 11 V1 plugins | ✅ Completed |
+| **Phase 3 — `app-files` + `app-amarok`** | Konqueror File Manager mode + Amarok 1.4 music player with SQLite, `lofty`, `rodio`, MPRIS & AI/plugin hooks | ✅ Completed |
+| **Phase 4 — `ai-hub` + `kde35-cli`** | MCP server, KRunner AI (`Alt+F2`), global selection actions, `webapp`, `shot`/`record`, `snapshot`/`rollback`, `init` | ✅ Completed |
+| **Phase 5 — Session & Polish** | DRM/KMS + `libinput` + `seatd` SDDM session, `Xwayland` on demand, portals, pixel-perfect 1:1 QA | ✅ Completed |
 
 ---
 

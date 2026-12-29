@@ -8,7 +8,7 @@ license.workspace = true
 kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
 
-smithay = { version = "0.4", default-features = false, features = [
+smithay = { workspace = true, features = [
     "backend_winit",
     "backend_egl",
     "renderer_gl",

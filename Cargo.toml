@@ -16,7 +16,6 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/pedryvo/kde35-rs"
 
 [workspace.dependencies]
 tokio = { version = "1", features = ["full"] }
@@ -36,7 +35,7 @@ resvg = "0.45"
 cosmic-text = "0.12"
 
 # Wayland / Compositor / Shell
-smithay = "0.4"
+smithay = { version = "0.4", default-features = false }
 smithay-client-toolkit = "0.19"
 freedesktop-desktop-entry = "0.7"
 
