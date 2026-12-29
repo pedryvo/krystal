@@ -242,20 +242,52 @@ pub fn launch_app_by_name(config: &LaunchConfig) -> Result<()> {
         "launching kde35-apps mini-app"
     );
 
+    match entry.name {
+        "calc" => run_window_app(crate::calc::CalcApp::new(manifest), config, entry),
+        "notes" => run_window_app(crate::notes::NotesApp::new(manifest), config, entry),
+        "timer" => run_window_app(crate::timer::TimerApp::new(manifest), config, entry),
+        "shot" => run_window_app(crate::shot::ShotGuiApp::new(manifest), config, entry),
+        "view" => run_window_app(crate::view::ImageViewApp::new(manifest), config, entry),
+        "sysmon" => run_window_app(crate::sysmon::SysMonApp::new(manifest), config, entry),
+        "colors" => run_window_app(crate::colors::ColorChooserApp::new(manifest), config, entry),
+        "mines" => run_window_app(
+            crate::mines::MinesApp::with_manifest(crate::mines::MinesDifficulty::Easy, manifest),
+            config,
+            entry,
+        ),
+        "blocks" => run_window_app(crate::blocks::BlocksApp::with_manifest(manifest), config, entry),
+        "memory" => run_window_app(
+            crate::memory::MemoryApp::with_manifest(
+                crate::memory::MemoryDifficulty::Grid4x4,
+                manifest,
+            ),
+            config,
+            entry,
+        ),
+        _ => bail!("unknown mini-app '{}'", entry.name),
+    }
+}
+
+fn run_window_app<A: theme_engine::WindowApp + 'static>(
+    mut app: A,
+    config: &LaunchConfig,
+    entry: &MiniAppEntry,
+) -> Result<()> {
     if config.headless {
+        let (w, h) = app.initial_size();
+        let pixmap = theme_engine::WindowHost::render_once_headless(&mut app, w, h, config.scale)?;
         println!(
-            "kde35-apps: {} ({}) [headless scale={:.2} theme={}]",
-            entry.name, entry.title, config.scale, manifest.name
+            "kde35-apps: {} ({}) [headless {}x{} scale={:.2}]",
+            entry.name,
+            entry.title,
+            pixmap.width(),
+            pixmap.height(),
+            config.scale,
         );
         return Ok(());
     }
 
-    // Individual mini-app modules are wired here at Barrier 13.
-    println!(
-        "kde35-apps: {} ({}) ready [scale={:.2} theme={}]",
-        entry.name, entry.title, config.scale, manifest.name
-    );
-    Ok(())
+    theme_engine::WindowHost::run(app).map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 #[cfg(test)]
