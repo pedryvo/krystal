@@ -1178,6 +1178,14 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         refresh: 60_000,
     };
     let output = state.add_output("WINIT-1", output_mode, initial_scale, (0, 0).into());
+    // Smithay's `winit` GLES backend presents from a bottom-left origin framebuffer.
+    // Setting `Transform::Flipped180` puts Wayland surfaces right-side up and bottom panels at the bottom.
+    output.change_current_state(
+        Some(output_mode),
+        Some(Transform::Flipped180),
+        Some(Scale::Fractional(initial_scale)),
+        Some((0, 0).into()),
+    );
     let mut damage_tracker = OutputDamageTracker::from_output(&output);
 
     let start_time = Instant::now();
@@ -1190,8 +1198,10 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     let ipc_path = ipc_socket_path.unwrap_or_else(IpcServer::default_socket_path);
     let mut ipc_server = IpcServer::bind(ipc_path)?;
 
-    let [r, g, b, a] = parse_hex_color(&state.theme.colors.surface);
-    let clear_color = Color32F::new(r, g, b, a);
+    // Use the active theme's accent/titlebar tone so the desktop has a crisp backdrop
+    // instead of flat light-gray `#EFEFEF`.
+    let [r, g, b, _a] = parse_hex_color(&state.theme.colors.titlebar_active);
+    let clear_color = Color32F::new(r * 0.72, g * 0.72, b * 0.72, 1.0);
     let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
     let mut last_frame_time = Instant::now();
 
@@ -1215,7 +1225,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
                 };
                 output.change_current_state(
                     Some(mode),
-                    None,
+                    Some(Transform::Flipped180),
                     Some(Scale::Fractional(scale_factor)),
                     None,
                 );

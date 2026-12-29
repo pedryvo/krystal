@@ -776,16 +776,6 @@ impl KickerPanelState {
             return Ok(());
         }
 
-        let widget = SemanticWidget::Label {
-            text: self.clock_text.clone(),
-            muted: false,
-        };
-        let clock_bg = self
-            .renderer
-            .render_widget_to_pixmap(ctx, widget, layout.clock)
-            .context("failed to render clock background")?;
-        composite_pixmap(dst, &clock_bg, layout.clock.x, layout.clock.y);
-
         let raster = self.text_engine.rasterize_text(
             &self.clock_text,
             ctx.scale_factor,
