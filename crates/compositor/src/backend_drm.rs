@@ -5,7 +5,7 @@
 //! CI environments without `libseat-dev` can still compile, test layout/input
 //! logic, and run with `--backend winit` or `--backend headless`.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Instant};
 
 use anyhow::{Result, anyhow, bail};
 use smithay::{
@@ -19,7 +19,7 @@ use smithay::{
     utils::{Logical, Physical, Point, Rectangle, SERIAL_COUNTER, Size},
 };
 
-use crate::state::CompositorState;
+use crate::{backend_winit::LiveCompositorRuntime, state::CompositorState};
 
 /// Configuration for a bare-metal DRM/KMS + `libseat` compositor session.
 #[derive(Debug, Clone, PartialEq)]
@@ -594,6 +594,34 @@ impl LibinputEventBridge {
     }
 }
 
+/// Creates a [`LiveCompositorRuntime`] configured for a DRM/KMS output.
+pub fn create_drm_runtime(
+    state: &CompositorState,
+    output_size: Size<i32, Physical>,
+    scale_factor: f64,
+) -> Result<LiveCompositorRuntime> {
+    LiveCompositorRuntime::new(state.theme.clone(), output_size, scale_factor, Instant::now())
+}
+
+/// Advances idle evaluation and prepares SSD/lockscreen buffers for a DRM/KMS frame.
+pub fn tick_drm_runtime(
+    runtime: &mut LiveCompositorRuntime,
+    state: &CompositorState,
+    now: Instant,
+) -> Result<()> {
+    let _ = runtime.tick_idle(now);
+    if runtime.lock_manager.should_suppress_normal_rendering() {
+        let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
+        let _ = runtime.render_lock_overlay(&username)?;
+    } else {
+        let _ = runtime.prepare_ssd_for_windows(state)?;
+        if runtime.switcher.is_active() {
+            let _ = runtime.render_switcher_overlay()?;
+        }
+    }
+    Ok(())
+}
+
 /// Runs the compositor on the bare-metal DRM/KMS + `libseat` + `libinput` backend.
 pub fn run_drm(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     run_drm_with_config(DrmSessionConfig::default(), ipc_socket_path)
@@ -642,6 +670,7 @@ pub fn run_drm_with_config(
         state: CompositorState,
         layout: OutputLayout,
         input_bridge: LibinputEventBridge,
+        runtime: LiveCompositorRuntime,
         gpus: HashMap<u64, DrmGpuDevice>,
         active: bool,
         loop_handle: LoopHandle<'static, DrmLoopData>,
@@ -829,6 +858,14 @@ pub fn run_drm_with_config(
         .map(|(dev_id, path)| (dev_id, path.to_path_buf()))
         .collect();
 
+    let primary_size = layout
+        .outputs()
+        .first()
+        .map(|o| o.physical_size)
+        .unwrap_or_else(|| Size::from((1920, 1080)));
+    let primary_scale = layout.outputs().first().map(|o| o.scale_factor).unwrap_or(1.0);
+    let runtime = create_drm_runtime(&state, primary_size, primary_scale)?;
+
     let mut data = DrmLoopData {
         config,
         session,
@@ -836,6 +873,7 @@ pub fn run_drm_with_config(
         state,
         layout,
         input_bridge,
+        runtime,
         gpus: HashMap::new(),
         active: true,
         loop_handle: loop_handle.clone(),
@@ -911,6 +949,9 @@ pub fn run_drm_with_config(
         }
         ipc_server.poll(&mut data.state);
         display.dispatch_clients(&mut data.state)?;
+        if let Err(err) = tick_drm_runtime(&mut data.runtime, &data.state, Instant::now()) {
+            warn!(?err, "failed to tick DRM LiveCompositorRuntime");
+        }
         let elapsed_ms = start_time.elapsed().as_millis() as u32;
         data.state.send_frames(elapsed_ms);
         data.state.space.refresh();

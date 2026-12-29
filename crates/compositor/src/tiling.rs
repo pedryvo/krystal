@@ -472,6 +472,26 @@ impl TilingEngine {
         self.ssd_margins
     }
 
+    /// Updates the output geometry (e.g. on display resize) and re-layouts the active workspace.
+    pub fn set_output_geometry(&mut self, output_geometry: Rect) -> Vec<WindowLayoutRect> {
+        self.output_geometry = output_geometry;
+        self.relayout_workspace(self.active_workspace)
+    }
+
+    /// Sets the focused window on the active workspace if it exists there.
+    pub fn set_focused_window(&mut self, id: WindowId) -> bool {
+        let Some(ws_id) = self.windows.get(&id).map(|w| w.workspace) else {
+            return false;
+        };
+        self.active_workspace = ws_id;
+        if let Some(ws) = self.workspaces.get_mut(&ws_id) {
+            ws.focused = Some(id);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Updates theme-derived metrics (e.g. on theme hot-reload) and re-layouts the active workspace.
     pub fn apply_theme_metrics(&mut self, metrics: &MetricTokens) -> Vec<WindowLayoutRect> {
         self.exclusive_zone = ExclusiveZone::from_kicker_theme(metrics);
