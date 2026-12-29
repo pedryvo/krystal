@@ -53,6 +53,9 @@ use crate::{
     state::{ClientState, CompositorState},
     switcher::{SwitcherFrame, SwitcherWindowEntry, WindowSwitcher},
     tiling::{ActionOutcome, KeyModifiers, Rect, WindowLayoutRect},
+    virtual_desktops::{
+        DesktopSwitchAnimation, TransitionFrameTransform, VirtualDesktopManager,
+    },
 };
 
 smithay::backend::renderer::element::render_elements! {
@@ -103,6 +106,7 @@ pub struct LiveCompositorRuntime {
     pub lock_manager: SessionLockManager,
     pub idle_notifier: IdleNotifier,
     pub lock_renderer: LockScreenRenderer,
+    pub virtual_desktops: VirtualDesktopManager,
     output_size: Size<i32, Physical>,
     scale_factor: f64,
     current_cursor_shape: CursorShape,
@@ -143,6 +147,7 @@ impl LiveCompositorRuntime {
             lock_manager: SessionLockManager::new(),
             idle_notifier: IdleNotifier::new(now),
             lock_renderer,
+            virtual_desktops: VirtualDesktopManager::default(),
             output_size,
             scale_factor,
             current_cursor_shape: CursorShape::Default,
@@ -194,6 +199,36 @@ impl LiveCompositorRuntime {
     #[must_use]
     pub fn blur_scheduler(&self) -> &KawasePassScheduler {
         self.render_pipeline.blur_scheduler()
+    }
+
+    /// Switches virtual desktops, syncing [`CompositorState::active_workspace`] and starting
+    /// the configured [`DesktopSwitchAnimation`] transition.
+    pub fn switch_virtual_desktop(
+        &mut self,
+        state: &mut CompositorState,
+        target_desktop: u32,
+    ) -> (u32, u32) {
+        let (prev, curr) = self.virtual_desktops.switch_to(target_desktop, None);
+        state.switch_workspace(curr);
+        (prev, curr)
+    }
+
+    /// Sets the active [`DesktopSwitchAnimation`] for virtual desktop switches.
+    pub fn set_desktop_animation(&mut self, animation: DesktopSwitchAnimation) {
+        self.virtual_desktops.set_switch_animation(animation);
+    }
+
+    /// Advances any active virtual desktop transition by `dt_ms` milliseconds.
+    /// Returns `true` if a transition frame was advanced.
+    pub fn tick_desktop_transition(&mut self, dt_ms: f32) -> bool {
+        self.virtual_desktops.tick_transition(dt_ms)
+    }
+
+    /// Returns the current [`TransitionFrameTransform`] for the active desktop switch, if any.
+    #[must_use]
+    pub fn current_desktop_transition_transform(&self) -> Option<TransitionFrameTransform> {
+        let logical_w = (self.output_size.w as f32 / self.fractional_scale().as_f32()).max(1.0);
+        self.virtual_desktops.current_frame_transform(logical_w)
     }
 
     /// Executes the Dual Kawase blur schedule on `renderer` against `source_texture`.
@@ -1448,5 +1483,41 @@ mod tests {
                 .ensure_xwayland(XwaylandLaunchReason::ExplicitLaunchRequest)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn runtime_virtual_desktop_switch_and_animation_ticks() {
+        let (_display, mut state) = test_state();
+        let now = Instant::now();
+        let manifest = ThemeManifest::plastik_2026();
+        let mut runtime = LiveCompositorRuntime::new(
+            manifest,
+            Size::from((1920, 1080)),
+            1.0,
+            now,
+        )
+        .expect("runtime init");
+
+        runtime.set_desktop_animation(DesktopSwitchAnimation::CubeRotate);
+        assert_eq!(
+            runtime.virtual_desktops.switch_animation(),
+            DesktopSwitchAnimation::CubeRotate
+        );
+
+        let (prev, curr) = runtime.switch_virtual_desktop(&mut state, 3);
+        assert_eq!((prev, curr), (1, 3));
+        assert_eq!(state.active_workspace, 3);
+        assert!(runtime.virtual_desktops.active_transition().is_some());
+
+        assert!(runtime.tick_desktop_transition(140.0));
+        let tf = runtime
+            .current_desktop_transition_transform()
+            .expect("mid-transition transform");
+        assert!((tf.progress - 0.5).abs() < 1e-3);
+        assert!(tf.outgoing_tilt_deg < 0.0);
+
+        assert!(runtime.tick_desktop_transition(140.0));
+        assert!(runtime.virtual_desktops.active_transition().is_none());
+        assert!(runtime.current_desktop_transition_transform().is_none());
     }
 }

@@ -20,6 +20,7 @@ use theme_engine::{ExternalSyncGenerator, ThemeLoader, ThemeManifest};
 
 use crate::cli::{
     AiCommand, CliArgs, Command, DictationCommand, PluginCommand, ThemeCommand, WindowCommand,
+    WorkspaceCommand,
 };
 
 static SNAPSHOT_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -120,6 +121,15 @@ pub enum CommandOutput {
         window_id: u64,
         direction: TileDirection,
         window: Option<WindowInfo>,
+    },
+    WorkspaceSwitch {
+        previous: u32,
+        current: u32,
+        animation: String,
+    },
+    WorkspaceAnim {
+        animation: String,
+        label: String,
     },
     AiAsk {
         prompt: String,
@@ -226,6 +236,14 @@ impl CommandOutput {
                 direction,
                 if *tiled { "ok" } else { "unchanged" }
             ),
+            Self::WorkspaceSwitch {
+                previous,
+                current,
+                animation,
+            } => format!("Switched desktop {previous} -> {current} (animation: {animation})"),
+            Self::WorkspaceAnim { animation, label } => {
+                format!("Desktop switch animation set to '{animation}' ({label})")
+            }
             Self::AiAsk { response, .. } => {
                 if let Some(text) = response.get("answer").and_then(Value::as_str) {
                     text.to_string()
@@ -376,6 +394,7 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
         Command::Theme(cmd) => execute_theme(cmd, ctx),
         Command::Plugin(cmd) => execute_plugin(cmd, ctx),
         Command::Window(cmd) => execute_window(cmd, ctx),
+        Command::Workspace(cmd) => execute_workspace(cmd, ctx),
         Command::Ai(cmd) => execute_ai(cmd, ctx),
         Command::Dictation(cmd) => execute_dictation(cmd),
         Command::Update { dry_run } => execute_update(*dry_run, ctx),
@@ -673,6 +692,62 @@ fn resolve_focused_window_id(sock_path: &Path) -> Result<u64> {
         .or_else(|| windows.first())
         .map(|w| w.id)
         .context("no open windows available to tile")
+}
+
+fn execute_workspace(cmd: &WorkspaceCommand, ctx: &CliContext) -> Result<CommandOutput> {
+    let sock_path = ctx.runtime_dir.join("compositor.sock");
+    match cmd {
+        WorkspaceCommand::Switch { workspace } => {
+            let req = IpcRequest::new(
+                1,
+                "compositor.workspace.switch",
+                json!({ "workspace": workspace }),
+            );
+            let resp = send_ipc_request(&sock_path, &req)?;
+            let result = extract_ipc_result(resp)?;
+            let previous = result
+                .get("previous")
+                .and_then(Value::as_u64)
+                .unwrap_or(1) as u32;
+            let current = result
+                .get("current")
+                .and_then(Value::as_u64)
+                .unwrap_or(*workspace as u64) as u32;
+            let animation = result
+                .get("animation")
+                .and_then(Value::as_str)
+                .unwrap_or("slide_horizontal")
+                .to_string();
+            Ok(CommandOutput::WorkspaceSwitch {
+                previous,
+                current,
+                animation,
+            })
+        }
+        WorkspaceCommand::Anim { animation } => {
+            let req = IpcRequest::new(
+                2,
+                "compositor.desktop.animation",
+                json!({ "animation": animation }),
+            );
+            let resp = send_ipc_request(&sock_path, &req)?;
+            let result = extract_ipc_result(resp)?;
+            let anim_id = result
+                .get("animation")
+                .and_then(Value::as_str)
+                .unwrap_or(animation.as_str())
+                .to_string();
+            let label = result
+                .get("label")
+                .and_then(Value::as_str)
+                .unwrap_or(&anim_id)
+                .to_string();
+            Ok(CommandOutput::WorkspaceAnim {
+                animation: anim_id,
+                label,
+            })
+        }
+    }
 }
 
 fn execute_ai(cmd: &AiCommand, ctx: &CliContext) -> Result<CommandOutput> {

@@ -13,3 +13,4 @@ pub mod ssd;
 pub mod state;
 pub mod switcher;
 pub mod tiling;
+pub mod virtual_desktops;

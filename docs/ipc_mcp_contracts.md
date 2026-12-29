@@ -107,7 +107,8 @@ Manages Wayland/Xwayland windows, workspaces, tiling, screenshots, and Dual Kawa
 | `compositor.window.focus` | `{ "window_id": u64 }` | `{ "focused": bool, "window_id": u64 }` |
 | `compositor.window.close` | `{ "window_id": u64 }` | `{ "closed": bool, "window_id": u64 }` |
 | `compositor.window.tile` | `{ "window_id": u64, "direction": TileDirection }` | `{ "tiled": bool, "window": WindowInfo }` |
-| `compositor.workspace.switch` | `{ "workspace": u32, "output"?: string }` | `{ "previous": u32, "current": u32 }` |
+| `compositor.workspace.switch` | `{ "workspace": u32, "output"?: string }` | `{ "previous": u32, "current": u32, "animation": string }` |
+| `compositor.desktop.animation` | `{ "animation"?: "slide_horizontal" \| "cube_rotate" \| "cross_fade" \| "zoom_out_in" \| "instant" }` | `{ "animation": string, "label": string }` |
 | `compositor.screenshot.capture` | `{ "mode": ScreenshotMode, "output_path"?: string, "copy_to_clipboard"?: bool }` | `{ "path": string, "width": u32, "height": u32 }` |
 | `compositor.blur.set` | `{ "enabled": bool, "strength"?: u32, "passes"?: u32 }` | `{ "enabled": bool, "strength": u32, "passes": u32 }` |
 | `compositor.output.configure` | `{ "name": string, "width": i32, "height": i32, "refresh_mhz": i32, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "transform"?: string, "vrr_enabled"?: bool, "primary"?: bool, "mirror_of"?: string }` | `{ "configured": bool, "name": string, "logical_x": i32, "logical_y": i32, "scale_factor": f64, "vrr_enabled": bool, "primary": bool, "mirror_of": string? }` |
