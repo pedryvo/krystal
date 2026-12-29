@@ -55,4 +55,8 @@ pub enum PluginError {
         code: i32,
         message: String,
     },
+
+    /// Plugin violated its declared sandbox permissions.
+    #[error("sandbox policy violation: {0}")]
+    SandboxViolation(String),
 }

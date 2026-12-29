@@ -229,7 +229,9 @@ impl ProcessPluginHost {
         }
 
         let entrypoint = plugin.entrypoint_path();
+        let policy = crate::sandbox::PluginSandboxPolicy::from_permissions(&plugin.manifest.permissions);
         let mut cmd = Command::new(&entrypoint);
+        policy.scrub_tokio_command(&mut cmd);
         cmd.args(args)
             .current_dir(&plugin.root_dir)
             .stdin(Stdio::piped())

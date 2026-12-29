@@ -11,6 +11,7 @@ pub mod dbus;
 pub mod domain;
 pub mod ipc;
 pub mod mcp;
+pub mod security;
 
 pub use dbus::{
     BatchProposalSignal, NotificationSignal, NotificationUrgency, PlaybackStateChangedSignal,
@@ -28,6 +29,9 @@ pub use ipc::{
 };
 pub use mcp::{
     ToolAnnotations, ToolCall, ToolDefinition, ToolResult, ToolResultContent, ToolsListResponse,
+};
+pub use security::{
+    SOCKET_MODE, SecurityError, bind_secure_unix_listener, current_uid, peer_uid, verify_peer_uid,
 };
 
 #[cfg(test)]
