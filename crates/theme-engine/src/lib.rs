@@ -1,5 +1,6 @@
 //! Theme engine for kde35-rs: manifests, vector rendering, cosmic-text HiDPI, and external sync.
 
+pub mod aero_material;
 pub mod error;
 pub mod i18n;
 pub mod loader;
@@ -10,6 +11,10 @@ pub mod text;
 pub mod vector;
 pub mod window_kit;
 
+pub use aero_material::{
+    ElevationSurface, WallpaperGenerator, draw_aero_double_rim, draw_classic_scrollbar,
+    draw_cursor_tracking_glow, draw_multi_layer_shadow, draw_text_halo,
+};
 pub use error::ThemeError;
 pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
