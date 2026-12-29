@@ -7,3 +7,8 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+rusqlite = { workspace = true }
+lofty = { workspace = true }
+walkdir = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
