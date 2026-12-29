@@ -702,7 +702,263 @@ pub struct InitReport {
     pub kde35_config_path: PathBuf,
     pub theme_config_path: PathBuf,
     pub plugins_config_path: PathBuf,
+    pub bindings_config_path: PathBuf,
 }
+
+/// Default Hyprland-style keybindings written to `~/.config/krystal/bindings.toml` on first run.
+pub const DEFAULT_BINDINGS_TOML: &str = r#"# Krystal / kde35-rs Keybindings (Hyprland-style)
+# Edit this file (or use Hyprland syntax in ~/.config/krystal/bindings.conf)
+# and reload/restart your session to customize shortcuts.
+
+# --- Applications & Launchers ---
+[[bind]]
+mods = ["Super"]
+key = "Return"
+action = "exec"
+arg = "ghostty"
+
+[[bind]]
+mods = ["Alt"]
+key = "F2"
+action = "krunner"
+
+[[bind]]
+mods = ["Super"]
+key = "Space"
+action = "krunner"
+
+[[bind]]
+mods = ["Super", "Alt"]
+key = "Space"
+action = "power_menu"
+
+[[bind]]
+mods = ["Super"]
+key = "D"
+action = "dictation_toggle"
+
+# --- Window Management & Hybrid Tiling ---
+[[bind]]
+mods = ["Super"]
+key = "Q"
+action = "close_window"
+
+[[bind]]
+mods = ["Super"]
+key = "T"
+action = "toggle_tiling"
+
+[[bind]]
+mods = ["Super"]
+key = "F"
+action = "toggle_fullscreen"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "F"
+action = "toggle_floating"
+
+[[bind]]
+mods = ["Super"]
+key = "Left"
+action = "focus_left"
+
+[[bind]]
+mods = ["Super"]
+key = "Right"
+action = "focus_right"
+
+[[bind]]
+mods = ["Super"]
+key = "Up"
+action = "focus_up"
+
+[[bind]]
+mods = ["Super"]
+key = "Down"
+action = "focus_down"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "Left"
+action = "move_left"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "Right"
+action = "move_right"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "Up"
+action = "move_up"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "Down"
+action = "move_down"
+
+[[bind]]
+mods = ["Alt"]
+key = "Tab"
+action = "window_switcher"
+
+# --- Virtual Desktops (1..8) ---
+[[bind]]
+mods = ["Super"]
+key = "1"
+action = "workspace"
+arg = "1"
+
+[[bind]]
+mods = ["Super"]
+key = "2"
+action = "workspace"
+arg = "2"
+
+[[bind]]
+mods = ["Super"]
+key = "3"
+action = "workspace"
+arg = "3"
+
+[[bind]]
+mods = ["Super"]
+key = "4"
+action = "workspace"
+arg = "4"
+
+[[bind]]
+mods = ["Super"]
+key = "5"
+action = "workspace"
+arg = "5"
+
+[[bind]]
+mods = ["Super"]
+key = "6"
+action = "workspace"
+arg = "6"
+
+[[bind]]
+mods = ["Super"]
+key = "7"
+action = "workspace"
+arg = "7"
+
+[[bind]]
+mods = ["Super"]
+key = "8"
+action = "workspace"
+arg = "8"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "1"
+action = "move_to_workspace"
+arg = "1"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "2"
+action = "move_to_workspace"
+arg = "2"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "3"
+action = "move_to_workspace"
+arg = "3"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "4"
+action = "move_to_workspace"
+arg = "4"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "5"
+action = "move_to_workspace"
+arg = "5"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "6"
+action = "move_to_workspace"
+arg = "6"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "7"
+action = "move_to_workspace"
+arg = "7"
+
+[[bind]]
+mods = ["Super", "Shift"]
+key = "8"
+action = "move_to_workspace"
+arg = "8"
+
+[[bind]]
+mods = ["Ctrl", "Alt"]
+key = "Left"
+action = "workspace_prev"
+
+[[bind]]
+mods = ["Ctrl", "Alt"]
+key = "Right"
+action = "workspace_next"
+
+# --- Session & Screenshots ---
+[[bind]]
+mods = ["Super"]
+key = "L"
+action = "lock_session"
+
+[[bind]]
+mods = []
+key = "Print"
+action = "exec"
+arg = "kde35 shot area"
+
+[[bind]]
+mods = ["Shift"]
+key = "Print"
+action = "exec"
+arg = "kde35 shot full"
+
+# --- Audio & Media Keys ---
+[[bind]]
+mods = []
+key = "XF86AudioRaiseVolume"
+action = "volume_up"
+
+[[bind]]
+mods = []
+key = "XF86AudioLowerVolume"
+action = "volume_down"
+
+[[bind]]
+mods = []
+key = "XF86AudioMute"
+action = "volume_mute"
+
+[[bind]]
+mods = []
+key = "XF86AudioPlay"
+action = "media_play_pause"
+
+[[bind]]
+mods = []
+key = "XF86AudioNext"
+action = "media_next"
+
+[[bind]]
+mods = []
+key = "XF86AudioPrev"
+action = "media_prev"
+"#;
 
 /// Detects hardware/environment and initializes default `plastik` theme & essential plugins.
 #[derive(Debug, Clone)]
@@ -771,6 +1027,19 @@ impl FirstRunSetup {
              ]\n";
         fs::write(&plugins_config_path, plugins_toml)?;
 
+        let base_config_dir = self
+            .paths
+            .config_dir
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(&self.paths.config_dir);
+        let krystal_config_dir = base_config_dir.join("krystal");
+        fs::create_dir_all(&krystal_config_dir)?;
+        let bindings_config_path = krystal_config_dir.join("bindings.toml");
+        if !bindings_config_path.exists() {
+            fs::write(&bindings_config_path, DEFAULT_BINDINGS_TOML)?;
+        }
+
         Ok(InitReport {
             gpus,
             max_resolution,
@@ -780,6 +1049,7 @@ impl FirstRunSetup {
             kde35_config_path,
             theme_config_path,
             plugins_config_path,
+            bindings_config_path,
         })
     }
 }
@@ -1382,5 +1652,21 @@ mod tests {
         assert!(plugins_toml.contains("\"kicker\""));
         assert!(plugins_toml.contains("\"taskbar\""));
         assert!(plugins_toml.contains("\"systray\""));
+
+        let bindings_toml =
+            fs::read_to_string(&report.bindings_config_path).expect("read bindings.toml");
+        assert!(bindings_toml.contains("Return"));
+        assert!(bindings_toml.contains("close_window"));
+        assert!(bindings_toml.contains("XF86AudioRaiseVolume"));
+        assert!(bindings_toml.contains("lock_session"));
+        assert!(report.bindings_config_path.ends_with("krystal/bindings.toml"));
+
+        // Re-running init must preserve existing user-customized bindings.toml
+        fs::write(&report.bindings_config_path, "# custom user bindings\n")
+            .expect("write custom bindings");
+        let report2 = setup.run(&runner).expect("re-run init");
+        let preserved =
+            fs::read_to_string(&report2.bindings_config_path).expect("read preserved bindings");
+        assert_eq!(preserved, "# custom user bindings\n");
     }
 }

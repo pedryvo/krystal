@@ -143,6 +143,12 @@ cp "${REPO_ROOT}/packaging/portals.conf" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/applications/"*.desktop "${PAYLOAD_DIR}/packaging/applications/"
 cp "${REPO_ROOT}/themes/"*.toml "${PAYLOAD_DIR}/themes/"
 cp -a "${REPO_ROOT}/plugins/." "${PAYLOAD_DIR}/plugins/"
+mkdir -p "${PAYLOAD_DIR}/config"
+for cfg in bindings.toml bindings.conf; do
+    if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
+        cp "${REPO_ROOT}/config/${cfg}" "${PAYLOAD_DIR}/config/${cfg}"
+    fi
+done
 cp "${REPO_ROOT}/LICENSE" "${PAYLOAD_DIR}/LICENSE"
 
 rpmbuild -bb \
