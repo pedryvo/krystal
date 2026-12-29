@@ -13,7 +13,8 @@
   <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL v3"></a>
   <img src="https://img.shields.io/badge/HiDPI-Native_Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_KRunner-7c3aed?style=for-the-badge" alt="AI Native MCP">
-  <img src="https://img.shields.io/badge/Status-Phases_0--5_Complete-2ea44f?style=for-the-badge" alt="Status">
+  <a href="https://github.com/pedryvo/kde35-rs/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/kde35-rs/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Status-Phases_0--9-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -163,6 +164,10 @@ cargo check --workspace
 | **Phase 3 — `app-files` + `app-amarok`** | Konqueror File Manager mode + Amarok 1.4 music player with SQLite, `lofty`, `rodio`, MPRIS & AI/plugin hooks | ✅ Completed |
 | **Phase 4 — `ai-hub` + `kde35-cli`** | MCP server, KRunner AI (`Alt+F2`), global selection actions, `webapp`, `shot`/`record`, `snapshot`/`rollback`, `init` | ✅ Completed |
 | **Phase 5 — Session & Polish** | DRM/KMS + `libinput` + `seatd` SDDM session, `Xwayland` on demand, portals, pixel-perfect 1:1 QA | ✅ Completed |
+| **Phase 6 — Live Compositor (V2)** | DRM/KMS & `libinput`/`seatd` loop, GLES2 + Dual Kawase Blur renderer, live SSD/tiling & global keybindings | ✅ Completed |
+| **Phase 7 — Live Shell & Daemons (V2)** | Live `shell-kicker` popups & applets, SNI tray + taskbar bridge, `org.freedesktop.Notifications` toast daemon, Wayland clipboard watcher | ✅ Completed |
+| **Phase 8 — Live Apps & WindowKit (V2)** | `theme-engine` Wayland `WindowKit`, live `app-files`, live `app-amarok` + IPC, live `KRunner AI` controller | ✅ Completed |
+| **Phase 9 — Hardening & Packaging (V2)** | Wayland session lock, plugin/IPC sandboxing, i18n & accessibility, GitHub Actions CI & Arch/Omarchy `PKGBUILD` | 🚧 In Progress |
 
 ---
 
