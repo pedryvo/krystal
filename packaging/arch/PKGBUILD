@@ -79,8 +79,8 @@ package() {
   install -Dm755 target/release/kde35-session "${pkgdir}/usr/bin/kde35-session"
   ln -s kde35-cli "${pkgdir}/usr/bin/kde35"
 
-  # Audio, displays, mini-apps & auxiliary binaries (installed when present in workspace build)
-  for extra_bin in kde35-audio kde35-displays kde35-apps dictation-superwhisper volume-mixer; do
+  # Audio, displays, mini-apps, control center & auxiliary binaries (installed when present in workspace build)
+  for extra_bin in kde35-audio kde35-displays kde35-apps kde35-control dictation-superwhisper volume-mixer; do
     if [[ -f "target/release/${extra_bin}" ]]; then
       install -Dm755 "target/release/${extra_bin}" "${pkgdir}/usr/bin/${extra_bin}"
     fi

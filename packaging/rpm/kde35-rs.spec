@@ -57,8 +57,8 @@ for bin in shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session; do
 done
 ln -s kde35-cli %{buildroot}%{_bindir}/kde35
 
-# Optional / Phase 10-13 binaries
-for extra_bin in kde35-audio kde35-displays kde35-apps dictation-superwhisper volume-mixer; do
+# Optional / Phase 10-14 binaries
+for extra_bin in kde35-audio kde35-displays kde35-apps kde35-control dictation-superwhisper volume-mixer; do
     if [ -f "%{_sourcedir}/payload/binaries/${extra_bin}" ]; then
         install -Dm755 "%{_sourcedir}/payload/binaries/${extra_bin}" "%{buildroot}%{_bindir}/${extra_bin}"
     fi

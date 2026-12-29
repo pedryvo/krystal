@@ -146,6 +146,13 @@ pub enum CommandOutput {
         file: PathBuf,
         text: String,
     },
+    ControlLaunch {
+        program: String,
+        args: Vec<String>,
+        section: Option<String>,
+        dry_run: bool,
+        pid: Option<u32>,
+    },
     Update(UpdateReport),
     SnapshotCreate(SnapshotManifest),
     SnapshotList {
@@ -270,6 +277,26 @@ impl CommandOutput {
             },
             Self::DictationTranscribe { file, text } => {
                 format!("{}: {text}", file.display())
+            }
+            Self::ControlLaunch {
+                program,
+                args,
+                dry_run,
+                pid,
+                ..
+            } => {
+                let cmdline = if args.is_empty() {
+                    program.clone()
+                } else {
+                    format!("{program} {}", args.join(" "))
+                };
+                if *dry_run {
+                    format!("Control launch plan (dry-run): {cmdline}")
+                } else if let Some(pid) = pid {
+                    format!("Launched {cmdline} (pid {pid})")
+                } else {
+                    format!("Launched {cmdline}")
+                }
             }
             Self::Update(report) => {
                 let header = if report.dry_run {
@@ -397,6 +424,7 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
         Command::Workspace(cmd) => execute_workspace(cmd, ctx),
         Command::Ai(cmd) => execute_ai(cmd, ctx),
         Command::Dictation(cmd) => execute_dictation(cmd),
+        Command::Control { section, dry_run } => execute_control(section.as_deref(), *dry_run),
         Command::Update { dry_run } => execute_update(*dry_run, ctx),
         Command::Snapshot { dir, list } => {
             let snapshots_dir = dir.as_deref().unwrap_or(&ctx.snapshots_dir);
@@ -411,6 +439,39 @@ pub fn execute(args: &CliArgs, ctx: &CliContext) -> Result<CommandOutput> {
             rollback_snapshot(ctx, snapshots_dir, id.as_deref())
         }
     }
+}
+
+/// Builds the launch plan for `kde35-control` and spawns it unless `dry_run` is true.
+pub fn execute_control(section: Option<&str>, dry_run: bool) -> Result<CommandOutput> {
+    let program = env::var("KDE35_CONTROL_BIN").unwrap_or_else(|_| "kde35-control".to_string());
+    let mut args = Vec::new();
+    if let Some(sec) = section {
+        args.push("--section".to_string());
+        args.push(sec.to_string());
+    }
+
+    if dry_run || env::var_os("KDE35_CLI_DRY_RUN").is_some() {
+        return Ok(CommandOutput::ControlLaunch {
+            program,
+            args,
+            section: section.map(ToOwned::to_owned),
+            dry_run: true,
+            pid: None,
+        });
+    }
+
+    let child = ProcessCommand::new(&program)
+        .args(&args)
+        .spawn()
+        .with_context(|| format!("failed to launch '{program}'"))?;
+
+    Ok(CommandOutput::ControlLaunch {
+        program,
+        args,
+        section: section.map(ToOwned::to_owned),
+        dry_run: false,
+        pid: Some(child.id()),
+    })
 }
 
 fn execute_theme(cmd: &ThemeCommand, ctx: &CliContext) -> Result<CommandOutput> {

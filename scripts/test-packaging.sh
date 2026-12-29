@@ -61,7 +61,7 @@ done
 MOCK_BIN_DIR="$(mktemp -d)"
 trap 'rm -rf "${MOCK_BIN_DIR}"' EXIT
 
-for bin in compositor shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session kde35-audio kde35-displays kde35-apps dictation-superwhisper volume-mixer; do
+for bin in compositor shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session kde35-audio kde35-displays kde35-apps kde35-control dictation-superwhisper volume-mixer; do
     printf '#!/bin/sh\nexit 0\n' > "${MOCK_BIN_DIR}/${bin}"
     chmod +x "${MOCK_BIN_DIR}/${bin}"
 done

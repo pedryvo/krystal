@@ -58,6 +58,10 @@ pub enum Command {
     Workspace(WorkspaceCommand),
     Ai(AiCommand),
     Dictation(DictationCommand),
+    Control {
+        section: Option<String>,
+        dry_run: bool,
+    },
     Update {
         dry_run: bool,
     },
@@ -146,6 +150,7 @@ pub fn help_text() -> String {
          \x20 window tile [<id>] <direction>   Tile window (left|right|up|down|grid|master_stack)\n\
          \x20 ai ask \"<prompt>\"                Send a prompt to ai-hub over IPC/MCP\n\
          \x20 dictation <subcommand>           Control Superwhisper dictation (start|stop|toggle|status|read|transcribe <file>)\n\
+         \x20 control [section] [--dry-run]    Launch Krystal Control Center (optionally at section)\n\
          \x20 update [--dry-run]               Orchestrate system, plugin, and theme updates\n\
          \x20 snapshot [--dir <path>] [--list] Create or list config & theme snapshots\n\
          \x20 rollback [id] [--dir <path>]     Restore a snapshot (defaults to latest)\n",
@@ -196,6 +201,7 @@ where
         "workspace" => Command::Workspace(parse_workspace(rest)?),
         "ai" => Command::Ai(parse_ai(rest)?),
         "dictation" => Command::Dictation(parse_dictation(rest)?),
+        "control" => parse_control(rest)?,
         "update" => parse_update(rest)?,
         "snapshot" => parse_snapshot(rest)?,
         "rollback" => parse_rollback(rest)?,
@@ -416,6 +422,26 @@ fn parse_dictation(args: &[String]) -> Result<DictationCommand, CliParseError> {
         }
         other => Err(CliParseError::UnknownCommand(format!("dictation {other}"))),
     }
+}
+
+fn parse_control(args: &[String]) -> Result<Command, CliParseError> {
+    let mut section = None;
+    let mut dry_run = false;
+    for arg in args {
+        match arg.as_str() {
+            "--dry-run" | "-n" => dry_run = true,
+            other if other.starts_with('-') => {
+                return Err(CliParseError::UnknownFlag(other.to_string()));
+            }
+            other => {
+                if section.is_some() {
+                    return Err(CliParseError::UnexpectedArgument(other.to_string()));
+                }
+                section = Some(other.to_string());
+            }
+        }
+    }
+    Ok(Command::Control { section, dry_run })
 }
 
 fn parse_update(args: &[String]) -> Result<Command, CliParseError> {

@@ -612,4 +612,40 @@ entrypoint = "./broken"
             other => panic!("expected Row WidgetNode, got {other:?}"),
         }
     }
+
+    #[test]
+    fn parse_control_command_and_dry_run() {
+        let parsed = parse_args(["control", "appearance"]).expect("parse control appearance");
+        assert_eq!(
+            parsed,
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Control {
+                    section: Some("appearance".to_string()),
+                    dry_run: false,
+                },
+            })
+        );
+
+        let parsed_default = parse_args(["control"]).expect("parse control without section");
+        assert_eq!(
+            parsed_default,
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Control {
+                    section: None,
+                    dry_run: false,
+                },
+            })
+        );
+
+        let env = TempEnv::new("control-dry-run");
+        let output = run(["--json", "control", "appearance", "--dry-run"], &env.ctx)
+            .expect("run control dry-run");
+        let json: serde_json::Value = serde_json::from_str(&output).expect("valid json");
+        assert_eq!(json["kind"], "control_launch");
+        assert_eq!(json["section"], "appearance");
+        assert_eq!(json["dry_run"], true);
+        assert_eq!(json["args"], json!(["--section", "appearance"]));
+    }
 }

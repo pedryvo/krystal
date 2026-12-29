@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--13-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--14-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -88,6 +88,7 @@ Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, s
 - **Hybrid Stacking + Tiling:** Classic floating windows by default; `Super+T` / `Super+Arrows` tiles workspaces while preserving SSD borders.
 - **HyprMon-Style Display Manager (`kde35-displays`):** Drag-and-drop 2D monitor arrangement with magnetic edge snapping, resolution/Hz, fractional HiDPI scale (`1.0x`–`2.0x`), rotation, VRR, and persistent `~/.config/kde35/monitors.toml`.
 - **Animated Multi-Monitor Virtual Desktops:** Each virtual desktop owns its own window group across all connected monitors, with **5 selectable switch animations** (`SlideHorizontal`, `CubeRotate`, `CrossFade`, `ZoomOutIn`, `Instant`) configurable in `kde35-displays` or `kde35 workspace anim <style>`.
+- **Krystal Control Center (`kde35-control`):** Unified KDE 3.5-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`kde35 control [section]`).
 
 ### 🎵 Audio Mixer, 10-Band EQ & Amarok 1.4
 - **Amarok 1.4 (`app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
@@ -178,6 +179,7 @@ krystal/
 | **Phase 11 — Live Runtime & Session** | `LiveCompositorRuntime`, `WindowApp` wiring & `kde35-session` supervisor | ✅ Completed |
 | **Phase 12 — Audio EQ, Displays, Voice & Repos** | PipeWire 10-band EQ (`kde35-audio`), HyprMon displays (`kde35-displays`), Superwhisper & Arch/Deb/RPM repos | ✅ Completed |
 | **Phase 13 — 10 Mini-Apps & Virtual Desktops** | `kde35-apps` (7 utilities + 3 games) + multi-monitor virtual desktops with 5 selectable animations | ✅ Completed |
+| **Phase 14 — Krystal Control Center (`KControl`)** | Unified KDE 3.5-style Settings & System Control Center (`kde35-control`, `kde35 control`) | ✅ Completed |
 
 ---
 

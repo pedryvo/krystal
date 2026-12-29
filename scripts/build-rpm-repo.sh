@@ -85,6 +85,7 @@ OPTIONAL_BINS=(
     "kde35-audio"
     "kde35-displays"
     "kde35-apps"
+    "kde35-control"
     "dictation-superwhisper"
     "volume-mixer"
 )
