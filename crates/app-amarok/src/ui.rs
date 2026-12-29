@@ -1170,6 +1170,29 @@ impl AmarokUiState {
         let selection_color = parse_hex_color(&self.manifest.colors.accent)
             .context("invalid manifest accent color")?;
 
+        if self.playlist.is_empty() {
+            let header_bottom = layout.playlist_header.y + layout.playlist_header.height as i32;
+            let body_y = header_bottom.max(layout.playlist_pane.y);
+            let body_h = (layout.playlist_pane.y + layout.playlist_pane.height as i32 - body_y)
+                .max(0) as u32;
+            let empty_bounds = RenderRect {
+                x: layout.playlist_pane.x,
+                y: body_y,
+                width: layout.playlist_pane.width,
+                height: body_h,
+            };
+            render_empty_playlist_state(
+                &self.renderer,
+                &mut self.text_engine,
+                dst,
+                ctx,
+                empty_bounds,
+                metrics,
+                !self.transport.search_query.trim().is_empty(),
+            )?;
+            return Ok(());
+        }
+
         for (idx, row_rect) in layout.playlist_rows.iter().enumerate() {
             if row_rect.width == 0 || row_rect.height == 0 {
                 continue;
@@ -1255,6 +1278,80 @@ fn sanitize_scale(scale: f32) -> f32 {
     } else {
         1.0
     }
+}
+
+/// Renders an illustrated empty-playlist / empty-search state (Crystal SVG `audio` icon +
+/// helpful prompt) centered inside `bounds`.
+pub fn render_empty_playlist_state(
+    renderer: &VectorThemeRenderer,
+    text_engine: &mut TextEngine,
+    dst: &mut Pixmap,
+    ctx: &RenderContext,
+    bounds: RenderRect,
+    metrics: &ScaledMetrics,
+    has_search_query: bool,
+) -> Result<()> {
+    if bounds.width == 0 || bounds.height == 0 {
+        return Ok(());
+    }
+
+    let manifest = renderer.manifest();
+    let text_rgba = parse_hex_rgba(&manifest.colors.text)?;
+    let surface_rgba = parse_hex_rgba(&manifest.colors.surface)?;
+    let muted_rgba = blend_rgba(text_rgba, surface_rgba, 0.35);
+    let hinting = manifest.text.hinting_mode;
+
+    let icon_logical = manifest.metrics.icon_sizes.large.round().max(32.0) as u32;
+    let icon_pix = if let Ok(mut cache) = renderer.icon_cache().lock() {
+        cache.get_or_load_icon("audio", icon_logical, ctx.scale_factor).ok()
+    } else {
+        None
+    };
+
+    let (title, prompt) = if has_search_query {
+        (
+            "No matching tracks found",
+            "Try clearing or adjusting your search filter.",
+        )
+    } else {
+        (
+            "Playlist is empty",
+            "Select a track from your Collection to start listening.",
+        )
+    };
+
+    let title_raster = text_engine.rasterize_text(title, ctx.scale_factor, hinting, text_rgba);
+    let prompt_raster = text_engine.rasterize_text(prompt, ctx.scale_factor, hinting, muted_rgba);
+
+    let pad = metrics.padding.round().max(6.0) as i32;
+    let icon_h = icon_pix.as_ref().map(|p| p.height() as i32).unwrap_or(0);
+    let total_h = icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + prompt_raster.height as i32;
+    let mut cursor_y = bounds.y + ((bounds.height as i32 - total_h) / 2).max(0);
+
+    if let Some(icon) = icon_pix {
+        let icon_x = bounds.x + ((bounds.width as i32 - icon.width() as i32) / 2).max(0);
+        composite_pixmap(dst, &icon, icon_x, cursor_y);
+        cursor_y += icon.height() as i32 + pad;
+    }
+
+    let title_rect = RenderRect {
+        x: bounds.x + pad,
+        y: cursor_y,
+        width: bounds.width.saturating_sub((pad * 2).max(0) as u32).max(1),
+        height: title_raster.height.max(1),
+    };
+    composite_centered_text(dst, &title_raster, title_rect);
+    cursor_y += title_raster.height as i32 + (pad / 2).max(2);
+
+    let prompt_rect = RenderRect {
+        x: bounds.x + pad,
+        y: cursor_y,
+        width: bounds.width.saturating_sub((pad * 2).max(0) as u32).max(1),
+        height: prompt_raster.height.max(1),
+    };
+    composite_centered_text(dst, &prompt_raster, prompt_rect);
+
+    Ok(())
 }
 
 fn format_duration(secs: u32) -> String {
@@ -1543,5 +1640,42 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn empty_playlist_and_search_render_illustrated_state() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut ui = AmarokUiState::with_default_demo(manifest.clone(), 1.0);
+        ui.playlist.clear();
+        ui.active_track_index = None;
+
+        let pix_empty = ui.render_offscreen().expect("render empty playlist");
+        assert!(pix_empty.pixels().iter().any(|px| px.alpha() > 0));
+
+        ui.transport.search_query = "nonexistent-track".to_string();
+        let pix_search = ui.render_offscreen().expect("render empty search results");
+        assert!(pix_search.pixels().iter().any(|px| px.alpha() > 0));
+        assert_ne!(pix_empty.data(), pix_search.data());
+
+        // Direct helper check at 1.5x
+        let ctx_15x = RenderContext::new(1.5, 800, 500);
+        let metrics_15x = ScaledMetrics::from_manifest(&manifest, &ctx_15x);
+        let mut standalone = Pixmap::new(800, 500).expect("allocate pixmap");
+        render_empty_playlist_state(
+            &ui.renderer,
+            &mut ui.text_engine,
+            &mut standalone,
+            &ctx_15x,
+            RenderRect {
+                x: 0,
+                y: 0,
+                width: 800,
+                height: 500,
+            },
+            &metrics_15x,
+            false,
+        )
+        .expect("render_empty_playlist_state should succeed");
+        assert!(standalone.data().iter().any(|&b| b != 0));
     }
 }
