@@ -3,6 +3,7 @@
 pub mod clipboard_daemon;
 pub mod daemon;
 pub mod krunner;
+pub mod live_krunner;
 pub mod mcp;
 pub mod providers;
 pub mod selection;
@@ -15,6 +16,10 @@ pub use clipboard_daemon::{
 };
 
 pub use daemon::{AiHubDaemon, DaemonConfig, default_socket_path};
+pub use live_krunner::{
+    KRunnerResultItem, KRunnerResultKind, LiveKRunnerConfig, LiveKRunnerController,
+    LiveKRunnerError, LiveKRunnerExecution, default_plugins_dir, render_krunner_offscreen,
+};
 pub use mcp::{InMemoryDesktopDispatcher, McpServer, ServiceDispatcher, UnixSocketDispatcher};
 pub use providers::{
     ClaudeCodeProvider, CursorProvider, GeminiProvider, LlmProvider, LlmRequest, LlmResponse,

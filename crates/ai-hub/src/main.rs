@@ -2,8 +2,12 @@
 
 use std::path::PathBuf;
 
-use ai_hub::{AiHubDaemon, DaemonConfig, ProviderKind, default_socket_path};
+use ai_hub::{
+    AiHubDaemon, DaemonConfig, LiveKRunnerConfig, LiveKRunnerController, ProviderKind,
+    default_plugins_dir, default_socket_path,
+};
 use anyhow::Result;
+use theme_engine::ThemeManifest;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -16,6 +20,7 @@ async fn main() -> Result<()> {
         socket_path: default_socket_path(),
         ..DaemonConfig::default()
     };
+    let mut krunner_query: Option<String> = None;
 
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -31,8 +36,26 @@ async fn main() -> Result<()> {
                     config.default_provider = val.parse::<ProviderKind>()?;
                 }
             }
+            "--krunner" => {
+                krunner_query = Some(args.next().unwrap_or_default());
+            }
             _ => {}
         }
+    }
+
+    if let Some(query) = krunner_query {
+        let mut controller = LiveKRunnerController::with_live_unix_sockets(
+            ThemeManifest::plastik_2026(),
+            LiveKRunnerConfig {
+                plugins_dir: default_plugins_dir(),
+                ..LiveKRunnerConfig::default()
+            },
+        );
+        if !query.trim().is_empty() {
+            let results = controller.update_query(query).await?;
+            println!("{}", serde_json::to_string_pretty(results)?);
+        }
+        return Ok(());
     }
 
     AiHubDaemon::new(config).run().await
