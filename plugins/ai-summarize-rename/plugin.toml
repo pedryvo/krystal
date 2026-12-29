@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.ai-summarize-rename"
+name = "AI Summarize & Rename"
+version = "0.1.0"
+icon = "document-edit"
+description = "Proposes PDF/file summaries and organized rename plans with mandatory diff confirmation"
+
+[extension]
+slot = "files_action"
+runtime = "process"
+entrypoint = "./bin/ai-summarize-rename"
+
+[permissions]
+network = false
+filesystem = true
+ipc = true

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""ai-summarize-rename: app-files action plugin proposing PDF/file summaries and rename diff plans."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import sys
+import uuid
+from typing import Any
+
+PLUGIN_ID = "org.kde35.ai-summarize-rename"
+
+
+def _slugify(name: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", name.strip().lower()).strip("-")
+    return slug or "document"
+
+
+def _summarize_file(path: Path) -> str:
+    if not path.exists() or not path.is_file():
+        return f"Planned rename for {path.name}"
+    try:
+        if path.suffix.lower() == ".pdf":
+            raw = path.read_bytes()[:4096]
+            text = re.sub(rb"[^a-zA-Z0-9 ,.;:-]+", b" ", raw).decode("ascii", errors="ignore")
+            snippet = " ".join(text.split())[:120]
+            return f"PDF ({path.stat().st_size} B): {snippet}" if snippet else f"PDF document ({path.stat().st_size} B)"
+        content = path.read_text(encoding="utf-8", errors="ignore")
+        first_line = next((ln.strip() for ln in content.splitlines() if ln.strip()), "")
+        return first_line[:120] if first_line else f"File ({path.stat().st_size} B)"
+    except Exception:
+        return f"File {path.name}"
+
+
+def propose_summarize_rename(params: dict[str, Any]) -> dict[str, Any]:
+    raw_paths = params.get("paths") or []
+    style = str(params.get("style", "date_prefix")).lower()
+    date_tag = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    summaries: list[dict[str, str]] = []
+    operations: list[dict[str, Any]] = []
+
+    for raw in raw_paths:
+        src = Path(str(raw))
+        stem_slug = _slugify(src.stem)
+        if style == "kebab":
+            new_name = f"{stem_slug}{src.suffix.lower()}"
+        else:
+            new_name = f"{date_tag}_{stem_slug}{src.suffix.lower()}"
+        dst = src.with_name(new_name)
+
+        summaries.append({"path": str(src), "summary": _summarize_file(src)})
+        if str(dst) != str(src):
+            operations.append({"op": "rename", "from": str(src), "to": str(dst)})
+
+    return {
+        "proposal_id": f"aisum-{uuid.uuid4().hex[:12]}",
+        "summary": f"Summarize {len(summaries)} file(s) and propose {len(operations)} organized rename(s)",
+        "requires_confirmation": True,
+        "confirmation_token": None,
+        "summaries": summaries,
+        "operations": operations,
+    }
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method == "files.action.propose":
+        return {"jsonrpc": "2.0", "id": req_id, "result": propose_summarize_rename(params)}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

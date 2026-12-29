@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""lyrics-story: Amarok Context panel plugin returning lyrics and trivia WidgetNode trees."""
+
+from __future__ import annotations
+
+import json
+import sys
+from typing import Any
+
+PLUGIN_ID = "org.kde35.lyrics-story"
+
+
+def build_widget_node(track: dict[str, Any] | None) -> dict[str, Any]:
+    if not track or not track.get("title"):
+        return {
+            "type": "column",
+            "spacing": "normal",
+            "children": [
+                {
+                    "type": "row",
+                    "spacing": "compact",
+                    "children": [
+                        {"type": "icon", "name": "view-media-lyrics", "size": "medium"},
+                        {"type": "label", "text": "Lyrics & Track Story", "muted": False, "monospace": False},
+                    ],
+                },
+                {
+                    "type": "label",
+                    "text": "Play a track in Amarok to load lyrics and background trivia.",
+                    "muted": True,
+                    "monospace": False,
+                },
+            ],
+        }
+
+    title = str(track.get("title", "Unknown Track"))
+    artist = str(track.get("artist", "Unknown Artist"))
+    album = str(track.get("album", ""))
+
+    header_subtitle = f"{artist} — {album}" if album else artist
+    lyrics_preview = (
+        f"[Verse 1]\n"
+        f"Listening to {title} by {artist},\n"
+        f"crystal glass and glowing phosphor light."
+    )
+    trivia_text = (
+        f"Context Trivia: '{title}' by {artist}"
+        + (f" (from '{album}')" if album else "")
+        + " — ready for synchronized lyric & liner-note lookup."
+    )
+
+    return {
+        "type": "column",
+        "spacing": "normal",
+        "children": [
+            {
+                "type": "row",
+                "spacing": "compact",
+                "children": [
+                    {"type": "icon", "name": "view-media-lyrics", "size": "medium"},
+                    {"type": "label", "text": title, "muted": False, "monospace": False},
+                    {"type": "spacer", "flex": 1},
+                    {
+                        "type": "tooltip",
+                        "text": "Refresh lyrics and trivia",
+                        "child": {
+                            "type": "button",
+                            "id": "lyrics-story:refresh",
+                            "label": "Refresh",
+                            "enabled": True,
+                            "primary": False,
+                        },
+                    },
+                ],
+            },
+            {"type": "label", "text": header_subtitle, "muted": True, "monospace": False},
+            {"type": "label", "text": lyrics_preview, "muted": False, "monospace": False},
+            {"type": "label", "text": trivia_text, "muted": True, "monospace": False},
+        ],
+    }
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method in {"amarok.panel.render", "render_widget"}:
+        track = params.get("track")
+        widget = build_widget_node(track if isinstance(track, dict) else None)
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"widget": widget}}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

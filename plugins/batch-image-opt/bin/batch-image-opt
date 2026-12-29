@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""batch-image-opt: app-files action plugin proposing batch image resize/WebP/JPG conversion."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import uuid
+from typing import Any
+
+PLUGIN_ID = "org.kde35.batch-image-opt"
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
+
+
+def propose_optimization(params: dict[str, Any]) -> dict[str, Any] | tuple[int, str]:
+    root_path = str(params.get("root_path", ".")).strip() or "."
+    raw_paths = params.get("paths") or []
+    target_format = str(params.get("format", "webp")).lower()
+    if target_format not in {"webp", "jpg"}:
+        return -32602, f"Unsupported format '{target_format}'; expected 'webp' or 'jpg'"
+
+    max_width = int(params.get("max_width", 1920))
+    quality = int(params.get("quality", 85))
+    if max_width <= 0 or not (1 <= quality <= 100):
+        return -32602, "Invalid max_width or quality bounds"
+
+    out_dir = str(Path(root_path) / f"optimized-{target_format}")
+    previews: list[dict[str, Any]] = []
+    operations: list[dict[str, Any]] = [{"op": "create_dir", "path": out_dir}]
+
+    for raw in raw_paths:
+        src = Path(str(raw))
+        if src.suffix.lower() not in IMAGE_EXTS:
+            continue
+        dst = Path(out_dir) / f"{src.stem}.{target_format}"
+        source_bytes = src.stat().st_size if src.exists() and src.is_file() else None
+        estimated_bytes = int(source_bytes * (0.45 if target_format == "webp" else 0.65)) if source_bytes is not None else None
+        previews.append(
+            {
+                "source": str(src),
+                "target": str(dst),
+                "target_format": target_format,
+                "max_width": max_width,
+                "quality": quality,
+                "source_bytes": source_bytes,
+                "estimated_bytes": estimated_bytes,
+            }
+        )
+        operations.append({"op": "rename", "from": str(src), "to": str(dst)})
+
+    return {
+        "proposal_id": f"imgopt-{uuid.uuid4().hex[:12]}",
+        "summary": f"Convert {len(previews)} image(s) to {target_format.upper()} (max width {max_width}px, quality {quality}%)",
+        "requires_confirmation": True,
+        "confirmation_token": None,
+        "previews": previews,
+        "operations": operations,
+    }
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
+    req_id = req.get("id")
+    method = req.get("method")
+    params = req.get("params") or {}
+
+    if method == "health":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"status": "ok", "plugin_id": PLUGIN_ID}}
+
+    if method == "files.action.propose":
+        res = propose_optimization(params)
+        if isinstance(res, tuple):
+            code, msg = res
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": msg}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": res}
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            print(
+                json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": f"Parse error: {exc}"}}),
+                flush=True,
+            )
+            continue
+
+        if not isinstance(req, dict) or "method" not in req:
+            print(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": req.get("id") if isinstance(req, dict) else None,
+                        "error": {"code": -32600, "message": "Invalid Request"},
+                    }
+                ),
+                flush=True,
+            )
+            continue
+
+        print(json.dumps(handle_request(req)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

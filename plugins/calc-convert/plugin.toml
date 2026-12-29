@@ -1,0 +1,16 @@
+[plugin]
+id = "org.kde35.calc-convert"
+name = "Calculator & Unit Converter"
+version = "0.1.0"
+icon = "accessories-calculator"
+description = "Evaluates math expressions and unit/currency conversions via JSON-RPC stdio"
+
+[extension]
+slot = "krunner_provider"
+runtime = "process"
+entrypoint = "./bin/calc-convert"
+
+[permissions]
+network = false
+filesystem = false
+ipc = false
