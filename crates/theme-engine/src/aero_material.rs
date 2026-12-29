@@ -698,6 +698,12 @@ impl WallpaperGenerator {
         }
     }
 
+    /// Decodes a PNG wallpaper file into a `tiny_skia::Pixmap`.
+    pub fn decode_png_bytes(bytes: &[u8]) -> Result<Pixmap, ThemeError> {
+        Pixmap::decode_png(bytes)
+            .map_err(|err| ThemeError::InvalidContext(format!("decode PNG wallpaper: {err}")))
+    }
+
     /// Parses and rasterizes a generated wallpaper SVG into a `tiny_skia::Pixmap`.
     pub fn rasterize_wallpaper(
         manifest: &ThemeManifest,

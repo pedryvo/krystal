@@ -1011,19 +1011,37 @@ impl LiveCompositorRuntime {
             &self.wallpaper_buffer,
             Some((w, h, id, _)) if *w == phys_w && *h == phys_h && id == &theme_id
         );
-        if needs_wallpaper
-            && let Ok(pixmap) =
+        if needs_wallpaper {
+            let file_name = if theme_id.contains("dark") {
+                "krystal-dark-aero.png"
+            } else {
+                "krystal-bliss-aero.png"
+            };
+            let candidates = [
+                std::path::PathBuf::from(format!("assets/wallpapers/{file_name}")),
+                std::path::PathBuf::from(format!("/usr/share/krystal/wallpapers/{file_name}")),
+            ];
+            let loaded_png = candidates.iter().find_map(|p| {
+                let bytes = std::fs::read(p).ok()?;
+                theme_engine::WallpaperGenerator::decode_png_bytes(&bytes).ok()
+            });
+            let pixmap_opt = loaded_png.or_else(|| {
                 theme_engine::WallpaperGenerator::rasterize_wallpaper(&state.theme, phys_w, phys_h)
-        {
-            let buf = MemoryRenderBuffer::from_slice(
-                pixmap.data(),
-                smithay::backend::allocator::Fourcc::Abgr8888,
-                (phys_w as i32, phys_h as i32),
-                1,
-                Transform::Normal,
-                None,
-            );
-            self.wallpaper_buffer = Some((phys_w, phys_h, theme_id, buf));
+                    .ok()
+            });
+            if let Some(pixmap) = pixmap_opt {
+                let pw = pixmap.width() as i32;
+                let ph = pixmap.height() as i32;
+                let buf = MemoryRenderBuffer::from_slice(
+                    pixmap.data(),
+                    smithay::backend::allocator::Fourcc::Abgr8888,
+                    (pw, ph),
+                    1,
+                    Transform::Normal,
+                    None,
+                );
+                self.wallpaper_buffer = Some((phys_w, phys_h, theme_id, buf));
+            }
         }
         self.wallpaper_buffer
             .as_ref()

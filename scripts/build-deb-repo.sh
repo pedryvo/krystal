@@ -177,6 +177,10 @@ install -Dm644 "${REPO_ROOT}/assets/manifest.json" "${STAGE_DIR}/usr/share/kryst
 cp -a "${REPO_ROOT}/assets/icons/krystal/." "${STAGE_DIR}/usr/share/krystal/assets/icons/krystal/"
 install -dm755 "${STAGE_DIR}/usr/share/icons/Krystal"
 cp -a "${REPO_ROOT}/assets/icons/krystal/." "${STAGE_DIR}/usr/share/icons/Krystal/"
+if [[ -d "${REPO_ROOT}/assets/wallpapers" ]]; then
+  install -dm755 "${STAGE_DIR}/usr/share/krystal/wallpapers"
+  cp -a "${REPO_ROOT}/assets/wallpapers/." "${STAGE_DIR}/usr/share/krystal/wallpapers/"
+fi
 install -dm755 "${STAGE_DIR}/usr/share/krystal/plugins"
 cp -a "${REPO_ROOT}/plugins/." "${STAGE_DIR}/usr/share/krystal/plugins/"
 install -dm755 "${STAGE_DIR}/usr/share/krystal/config"

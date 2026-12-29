@@ -105,6 +105,10 @@ package() {
   cp -a assets/icons/krystal/. "${pkgdir}/usr/share/krystal/assets/icons/krystal/"
   install -dm755 "${pkgdir}/usr/share/icons/Krystal"
   cp -a assets/icons/krystal/. "${pkgdir}/usr/share/icons/Krystal/"
+  if [[ -d assets/wallpapers ]]; then
+    install -dm755 "${pkgdir}/usr/share/krystal/wallpapers"
+    cp -a assets/wallpapers/. "${pkgdir}/usr/share/krystal/wallpapers/"
+  fi
 
   # Built-in plugins (including dictation-superwhisper & volume-mixer plugins)
   install -dm755 "${pkgdir}/usr/share/krystal/plugins"

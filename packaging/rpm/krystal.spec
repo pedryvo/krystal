@@ -74,6 +74,10 @@ install -Dm644 %{_sourcedir}/payload/assets/manifest.json %{buildroot}%{_datadir
 cp -a %{_sourcedir}/payload/assets/icons/krystal/. %{buildroot}%{_datadir}/krystal/assets/icons/krystal/
 install -dm755 %{buildroot}%{_datadir}/icons/Krystal
 cp -a %{_sourcedir}/payload/assets/icons/krystal/. %{buildroot}%{_datadir}/icons/Krystal/
+if [ -d %{_sourcedir}/payload/assets/wallpapers ]; then
+    install -dm755 %{buildroot}%{_datadir}/krystal/wallpapers
+    cp -a %{_sourcedir}/payload/assets/wallpapers/. %{buildroot}%{_datadir}/krystal/wallpapers/
+fi
 
 # Themes, built-in plugins & default keybindings/rules config
 install -Dm644 %{_sourcedir}/payload/themes/*.toml %{buildroot}%{_datadir}/krystal/themes/
