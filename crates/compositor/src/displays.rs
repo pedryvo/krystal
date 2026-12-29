@@ -32,6 +32,10 @@ use tiny_skia::{Color, Paint, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, Tr
 use crate::{
     backend_drm::{OutputConfig, OutputPlacement},
     ipc::IpcServer,
+    virtual_desktops::{
+        DEFAULT_VIRTUAL_DESKTOPS, DesktopSwitchAnimation, VirtualDesktopManager,
+        render_transition_preview,
+    },
 };
 
 /// Supported fractional HiDPI scale presets.
@@ -201,10 +205,24 @@ impl MonitorSpec {
 pub struct MonitorsConfigFile {
     #[serde(default = "default_config_version")]
     pub version: u32,
+    #[serde(default = "default_virtual_desktop_count")]
+    pub virtual_desktop_count: u32,
+    #[serde(default = "default_active_desktop")]
+    pub active_desktop: u32,
+    #[serde(default)]
+    pub switch_animation: DesktopSwitchAnimation,
     pub monitors: Vec<MonitorSpec>,
 }
 
 const fn default_config_version() -> u32 {
+    1
+}
+
+const fn default_virtual_desktop_count() -> u32 {
+    DEFAULT_VIRTUAL_DESKTOPS
+}
+
+const fn default_active_desktop() -> u32 {
     1
 }
 
@@ -215,6 +233,7 @@ pub struct DisplayConfigManager {
     saved_snapshot: Vec<MonitorSpec>,
     selected_index: usize,
     snap_threshold: i32,
+    virtual_desktops: VirtualDesktopManager,
 }
 
 impl DisplayConfigManager {
@@ -230,6 +249,7 @@ impl DisplayConfigManager {
             saved_snapshot,
             selected_index: 0,
             snap_threshold: DEFAULT_SNAP_THRESHOLD,
+            virtual_desktops: VirtualDesktopManager::default(),
         }
     }
 
@@ -641,6 +661,45 @@ impl DisplayConfigManager {
         PathBuf::from("/tmp/kde35/monitors.toml")
     }
 
+    /// Returns a reference to the [`VirtualDesktopManager`].
+    #[must_use]
+    pub const fn virtual_desktops(&self) -> &VirtualDesktopManager {
+        &self.virtual_desktops
+    }
+
+    /// Returns a mutable reference to the [`VirtualDesktopManager`].
+    pub fn virtual_desktops_mut(&mut self) -> &mut VirtualDesktopManager {
+        &mut self.virtual_desktops
+    }
+
+    /// Returns the configured [`DesktopSwitchAnimation`].
+    #[must_use]
+    pub const fn switch_animation(&self) -> DesktopSwitchAnimation {
+        self.virtual_desktops.switch_animation()
+    }
+
+    /// Sets the [`DesktopSwitchAnimation`].
+    pub fn set_switch_animation(&mut self, animation: DesktopSwitchAnimation) {
+        self.virtual_desktops.set_switch_animation(animation);
+    }
+
+    /// Cycles to the next [`DesktopSwitchAnimation`] and returns it.
+    pub fn cycle_switch_animation(&mut self) -> DesktopSwitchAnimation {
+        let next = self.virtual_desktops.switch_animation().next();
+        self.virtual_desktops.set_switch_animation(next);
+        next
+    }
+
+    /// Sets the number of virtual desktops (`1..=8`).
+    pub fn set_virtual_desktop_count(&mut self, count: u32) {
+        self.virtual_desktops.set_desktop_count(count);
+    }
+
+    /// Switches to `desktop` (`1..=desktop_count`) and returns `(previous, current)`.
+    pub fn switch_virtual_desktop(&mut self, desktop: u32) -> (u32, u32) {
+        self.virtual_desktops.switch_to(desktop, None)
+    }
+
     /// Serializes the current monitor configuration to TOML and writes it to `path`.
     pub fn save_to_path(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
@@ -649,6 +708,9 @@ impl DisplayConfigManager {
         }
         let file = MonitorsConfigFile {
             version: default_config_version(),
+            virtual_desktop_count: self.virtual_desktops.desktop_count(),
+            active_desktop: self.virtual_desktops.active_desktop(),
+            switch_animation: self.virtual_desktops.switch_animation(),
             monitors: self.monitors.clone(),
         };
         let encoded = toml::to_string_pretty(&file).context("serialize monitors.toml")?;
@@ -663,7 +725,14 @@ impl DisplayConfigManager {
             .with_context(|| format!("read monitor config {}", path.display()))?;
         let parsed: MonitorsConfigFile =
             toml::from_str(&raw).with_context(|| format!("parse {}", path.display()))?;
-        Ok(Self::new(parsed.monitors))
+        let mut mgr = Self::new(parsed.monitors);
+        mgr.virtual_desktops
+            .set_desktop_count(parsed.virtual_desktop_count);
+        mgr.virtual_desktops
+            .set_switch_animation(parsed.switch_animation);
+        mgr.virtual_desktops
+            .switch_to(parsed.active_desktop, Some(0.0));
+        Ok(mgr)
     }
 
     /// Converts all active (non-mirrored) monitors into [`OutputConfig`] items.
@@ -769,6 +838,9 @@ enum HitAction {
     ToggleVrr,
     SetPrimary,
     ToggleMirror,
+    SelectDesktop(u32),
+    CycleDesktopAnimation,
+    PreviewDesktopAnimation,
     Reset,
     Apply,
 }
@@ -817,6 +889,7 @@ pub struct DisplayManagerWindow {
     hit_regions: Vec<HitRegion>,
     canvas_monitor_rects: Vec<(usize, f32, f32, f32, f32)>,
     canvas_transform: Option<CanvasTransform>,
+    preview_progress: f32,
 }
 
 impl DisplayManagerWindow {
@@ -829,7 +902,7 @@ impl DisplayManagerWindow {
             manifest,
             text_engine,
             logical_width: 960,
-            logical_height: 680,
+            logical_height: 760,
             scale_factor: 1.0,
             ipc_socket: None,
             config_path: None,
@@ -841,6 +914,7 @@ impl DisplayManagerWindow {
             hit_regions: Vec::new(),
             canvas_monitor_rects: Vec::new(),
             canvas_transform: None,
+            preview_progress: 0.5,
         }
     }
 
@@ -1047,7 +1121,7 @@ impl WindowApp for DisplayManagerWindow {
 
         // Top 2D Arrangement Canvas
         let header_h = 36.0;
-        let controls_h = 230.0;
+        let controls_h = 310.0;
         let canvas_x = pad * 2.0;
         let canvas_y = header_h + pad;
         let canvas_w = (logical_w - pad * 4.0).max(200.0);
@@ -1390,9 +1464,160 @@ impl WindowApp for DisplayManagerWindow {
                 },
             )?;
 
-            row_y += btn_h + pad * 2.0;
+            row_y += btn_h + pad * 1.5;
 
-            // Row 4: Status message + Reset / Apply buttons
+            // Row 4: Virtual Desktops & Switch Animation controls + live preview
+            let active_desk = self.manager.virtual_desktops().active_desktop();
+            let desk_count = self.manager.virtual_desktops().desktop_count();
+            let active_anim = self.manager.switch_animation();
+
+            let vd_lbl = self.text_engine.rasterize_text_with_style(
+                "Desktops:",
+                &TextStyle::from_manifest(&self.manifest),
+                s,
+                text_rgba,
+            );
+            blit_rgba_clipped(
+                &mut canvas,
+                &vd_lbl.pixels,
+                vd_lbl.width,
+                vd_lbl.height,
+                (inner_x * s).round() as i32,
+                ((row_y + 6.0) * s).round() as i32,
+            );
+
+            let mut dx = inner_x + 74.0;
+            for d in 1..=desk_count {
+                let is_active = d == active_desk;
+                let win_count = self.manager.virtual_desktops().windows_on_desktop(d).len();
+                let lbl = if win_count > 0 {
+                    format!("D{d} ({win_count})")
+                } else {
+                    format!("D{d}")
+                };
+                self.render_button(
+                    &mut canvas,
+                    &renderer,
+                    ctx,
+                    HitRegion {
+                        x: dx,
+                        y: row_y,
+                        w: 58.0,
+                        h: btn_h,
+                        action: HitAction::SelectDesktop(d),
+                    },
+                    &lbl,
+                    is_active,
+                    if is_active { on_accent_rgba } else { text_rgba },
+                )?;
+                dx += 64.0;
+            }
+
+            let anim_lbl = format!("Anim: {}", active_anim.label());
+            self.render_button(
+                &mut canvas,
+                &renderer,
+                ctx,
+                HitRegion {
+                    x: dx + 6.0,
+                    y: row_y,
+                    w: 170.0,
+                    h: btn_h,
+                    action: HitAction::CycleDesktopAnimation,
+                },
+                &anim_lbl,
+                false,
+                text_rgba,
+            )?;
+
+            self.render_button(
+                &mut canvas,
+                &renderer,
+                ctx,
+                HitRegion {
+                    x: dx + 184.0,
+                    y: row_y,
+                    w: 84.0,
+                    h: btn_h,
+                    action: HitAction::PreviewDesktopAnimation,
+                },
+                "Preview",
+                false,
+                text_rgba,
+            )?;
+
+            // Live transition preview card & per-monitor window summary
+            let preview_w = 180.0;
+            let preview_h = 56.0;
+            let preview_x = ctrl_x + ctrl_w - pad * 2.0 - preview_w;
+            let preview_y = row_y;
+            let preview_ctx = RenderContext {
+                physical_width: (preview_w * s).round().max(1.0) as u32,
+                physical_height: (preview_h * s).round().max(1.0) as u32,
+                scale_factor: s,
+            };
+            let next_desk = if active_desk < desk_count {
+                active_desk + 1
+            } else {
+                1
+            };
+            let preview_px = render_transition_preview(
+                &self.manifest,
+                &mut self.text_engine,
+                &preview_ctx,
+                active_anim,
+                active_desk,
+                next_desk,
+                self.preview_progress,
+            )?;
+            canvas.draw_pixmap(
+                (preview_x * s).round() as i32,
+                (preview_y * s).round() as i32,
+                preview_px.as_ref(),
+                &PixmapPaint::default(),
+                Transform::identity(),
+                None,
+            );
+
+            row_y += btn_h + pad;
+
+            let mon_wins = self
+                .manager
+                .virtual_desktops()
+                .windows_on_desktop_monitor(active_desk, &sel.name);
+            let win_summary = if mon_wins.is_empty() {
+                format!("Desktop {active_desk} on {}: no assigned windows", sel.name)
+            } else {
+                let ids: Vec<String> = mon_wins
+                    .iter()
+                    .map(|w| {
+                        if w.title.is_empty() {
+                            format!("#{}", w.window_id)
+                        } else {
+                            format!("{} (#{})", w.title, w.window_id)
+                        }
+                    })
+                    .collect();
+                format!("Desktop {active_desk} on {}: {}", sel.name, ids.join(", "))
+            };
+            let win_raster = self.text_engine.rasterize_text_with_style(
+                &win_summary,
+                &TextStyle::from_manifest(&self.manifest).with_size_multiplier(0.84),
+                s,
+                muted_rgba,
+            );
+            blit_rgba_clipped(
+                &mut canvas,
+                &win_raster.pixels,
+                win_raster.width,
+                win_raster.height,
+                (inner_x * s).round() as i32,
+                ((row_y + 2.0) * s).round() as i32,
+            );
+
+            row_y += 22.0 + pad;
+
+            // Row 5: Status message + Reset / Apply buttons
             let status_text = format!(
                 "{}  |  pos=({}, {})  size={}x{}",
                 self.status_message,
@@ -1530,6 +1755,30 @@ impl WindowApp for DisplayManagerWindow {
                         }
                         HitAction::ToggleMirror => {
                             self.manager.toggle_mirror(sel);
+                        }
+                        HitAction::SelectDesktop(d) => {
+                            let (prev, curr) = self.manager.switch_virtual_desktop(d);
+                            self.status_message = format!(
+                                "Switched Desktop {prev} -> Desktop {curr} ({})",
+                                self.manager.switch_animation().label()
+                            );
+                        }
+                        HitAction::CycleDesktopAnimation => {
+                            let next = self.manager.cycle_switch_animation();
+                            self.status_message =
+                                format!("Desktop switch animation: {}", next.label());
+                        }
+                        HitAction::PreviewDesktopAnimation => {
+                            self.preview_progress = if self.preview_progress >= 0.74 {
+                                0.25
+                            } else {
+                                self.preview_progress + 0.25
+                            };
+                            self.status_message = format!(
+                                "Previewing {} ({:.0}%)",
+                                self.manager.switch_animation().label(),
+                                self.preview_progress * 100.0
+                            );
                         }
                         HitAction::Reset => {
                             self.manager.reset();
@@ -1849,15 +2098,82 @@ mod tests {
             let mut window =
                 DisplayManagerWindow::new(DisplayConfigManager::demo_dual_setup(), manifest);
 
-            let px_1x = WindowHost::render_once_headless(&mut window, 960, 680, 1.0)
+            let px_1x = WindowHost::render_once_headless(&mut window, 960, 760, 1.0)
                 .unwrap_or_else(|e| panic!("render 1.0x {rel}: {e}"));
             assert_eq!(px_1x.width(), 960);
-            assert_eq!(px_1x.height(), 680);
+            assert_eq!(px_1x.height(), 760);
 
-            let px_15x = WindowHost::render_once_headless(&mut window, 960, 680, 1.5)
+            let px_15x = WindowHost::render_once_headless(&mut window, 960, 760, 1.5)
                 .unwrap_or_else(|e| panic!("render 1.5x {rel}: {e}"));
             assert_eq!(px_15x.width(), 1440);
-            assert_eq!(px_15x.height(), 1020);
+            assert_eq!(px_15x.height(), 1140);
         }
+    }
+
+    #[test]
+    fn monitors_toml_persists_virtual_desktop_count_and_switch_animation() {
+        let dir = std::env::temp_dir().join(format!("kde35-vd-cfg-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("monitors.toml");
+
+        let mut mgr = DisplayConfigManager::demo_dual_setup();
+        mgr.set_virtual_desktop_count(6);
+        mgr.set_switch_animation(DesktopSwitchAnimation::CubeRotate);
+        mgr.switch_virtual_desktop(3);
+        mgr.save_to_path(&path).expect("save monitors.toml");
+
+        let loaded = DisplayConfigManager::load_from_path(&path).expect("load monitors.toml");
+        assert_eq!(loaded.virtual_desktops().desktop_count(), 6);
+        assert_eq!(loaded.virtual_desktops().active_desktop(), 3);
+        assert_eq!(loaded.switch_animation(), DesktopSwitchAnimation::CubeRotate);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn display_manager_window_renders_virtual_desktops_and_animation_controls() {
+        use crate::virtual_desktops::DesktopWindowPlacement;
+
+        let mut mgr = DisplayConfigManager::demo_dual_setup();
+        mgr.set_switch_animation(DesktopSwitchAnimation::ZoomOutIn);
+        mgr.virtual_desktops_mut().assign_window(
+            1,
+            DesktopWindowPlacement::new(11, "eDP-1", (0, 0, 960, 1080)).with_title("Konsole"),
+        );
+        mgr.virtual_desktops_mut().assign_window(
+            1,
+            DesktopWindowPlacement::new(12, "DP-1", (1920, 0, 1280, 1440)).with_title("Kate"),
+        );
+
+        let mut window = DisplayManagerWindow::new(mgr, ThemeManifest::plastik_2026());
+        let px_1x = WindowHost::render_once_headless(&mut window, 960, 760, 1.0)
+            .expect("render 1.0x with virtual desktops");
+        assert_eq!(px_1x.width(), 960);
+        assert_eq!(px_1x.height(), 760);
+
+        // Verify hit regions include desktop tabs & animation selector
+        assert!(
+            window
+                .hit_regions
+                .iter()
+                .any(|r| matches!(r.action, HitAction::SelectDesktop(2)))
+        );
+        assert!(
+            window
+                .hit_regions
+                .iter()
+                .any(|r| r.action == HitAction::CycleDesktopAnimation)
+        );
+        assert!(
+            window
+                .hit_regions
+                .iter()
+                .any(|r| r.action == HitAction::PreviewDesktopAnimation)
+        );
+
+        let px_15x = WindowHost::render_once_headless(&mut window, 960, 760, 1.5)
+            .expect("render 1.5x with virtual desktops");
+        assert_eq!(px_15x.width(), 1440);
+        assert_eq!(px_15x.height(), 1140);
     }
 }

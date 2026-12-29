@@ -139,6 +139,12 @@ struct WorkspaceSwitchParams {
     workspace: u32,
 }
 
+#[derive(Debug, Deserialize, Default)]
+struct DesktopAnimationParams {
+    #[serde(default)]
+    animation: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 struct OutputConfigureParams {
     name: String,
@@ -247,7 +253,45 @@ pub fn handle_request(state: &mut CompositorState, req: &IpcRequest) -> IpcRespo
             let (previous, current) = state.switch_workspace(params.workspace);
             IpcResponse::ok(
                 req.id.clone(),
-                json!({ "previous": previous, "current": current }),
+                json!({
+                    "previous": previous,
+                    "current": current,
+                    "animation": state.desktop_switch_animation.as_str(),
+                }),
+            )
+        }
+        "compositor.desktop.animation" => {
+            let params: DesktopAnimationParams = if req.params.is_null() {
+                DesktopAnimationParams::default()
+            } else {
+                match serde_json::from_value(req.params.clone()) {
+                    Ok(p) => p,
+                    Err(err) => {
+                        return IpcResponse::err(
+                            Some(req.id.clone()),
+                            IpcError::new(error_codes::INVALID_PARAMS, err.to_string()),
+                        );
+                    }
+                }
+            };
+            if let Some(anim_str) = params.animation {
+                let Some(parsed) = crate::virtual_desktops::DesktopSwitchAnimation::from_cli_str(&anim_str) else {
+                    return IpcResponse::err(
+                        Some(req.id.clone()),
+                        IpcError::new(
+                            error_codes::INVALID_PARAMS,
+                            format!("unknown desktop switch animation: {anim_str}"),
+                        ),
+                    );
+                };
+                state.desktop_switch_animation = parsed;
+            }
+            IpcResponse::ok(
+                req.id.clone(),
+                json!({
+                    "animation": state.desktop_switch_animation.as_str(),
+                    "label": state.desktop_switch_animation.label(),
+                }),
             )
         }
         "compositor.output.configure" => {
@@ -352,6 +396,12 @@ mod tests {
 
         let switch_req = IpcRequest::new(2, "compositor.workspace.switch", json!({ "workspace": 3 }));
         let switch_resp = handle_request(&mut state, &switch_req);
-        assert_eq!(switch_resp.result.unwrap(), json!({ "previous": 1, "current": 3 }));
+        let sw_res = switch_resp.result.unwrap();
+        assert_eq!(sw_res["previous"], 1);
+        assert_eq!(sw_res["current"], 3);
+
+        let anim_req = IpcRequest::new(3, "compositor.desktop.animation", json!({ "animation": "cube" }));
+        let anim_resp = handle_request(&mut state, &anim_req);
+        assert_eq!(anim_resp.result.unwrap()["animation"], "cube_rotate");
     }
 }

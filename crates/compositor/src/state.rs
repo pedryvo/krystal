@@ -80,7 +80,10 @@ use smithay::{
 use theme_engine::ThemeManifest;
 use tracing::{debug, info, warn};
 
-use crate::ssd::{DecorationMode, DecorationPolicy, DecorationState};
+use crate::{
+    ssd::{DecorationMode, DecorationPolicy, DecorationState},
+    virtual_desktops::DesktopSwitchAnimation,
+};
 
 /// Default workspace index (1-based, matching `kde35-protocol` contracts).
 pub const DEFAULT_WORKSPACE: u32 = 1;
@@ -237,6 +240,7 @@ pub struct CompositorState {
     pub windows: Vec<ManagedWindow>,
     pub next_window_id: u64,
     pub active_workspace: u32,
+    pub desktop_switch_animation: DesktopSwitchAnimation,
     pub focused_window_id: Option<u64>,
     pub running: bool,
     pub theme: ThemeManifest,
@@ -294,6 +298,7 @@ impl CompositorState {
             windows: Vec::new(),
             next_window_id: 1,
             active_workspace: DEFAULT_WORKSPACE,
+            desktop_switch_animation: DesktopSwitchAnimation::default(),
             focused_window_id: None,
             running: true,
             theme: ThemeManifest::plastik_2026(),

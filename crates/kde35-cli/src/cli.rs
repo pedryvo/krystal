@@ -55,6 +55,7 @@ pub enum Command {
     Theme(ThemeCommand),
     Plugin(PluginCommand),
     Window(WindowCommand),
+    Workspace(WorkspaceCommand),
     Ai(AiCommand),
     Dictation(DictationCommand),
     Update {
@@ -96,6 +97,13 @@ pub enum WindowCommand {
     },
 }
 
+/// `kde35 workspace` subcommands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkspaceCommand {
+    Switch { workspace: u32 },
+    Anim { animation: String },
+}
+
 /// `kde35 ai` subcommands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AiCommand {
@@ -133,6 +141,8 @@ pub fn help_text() -> String {
          \x20 plugin list [--slot <slot>]      List installed plugins\n\
          \x20 plugin install <path-or-repo>    Validate plugin.toml and install plugin\n\
          \x20 window list [--workspace <n>]    List open windows via compositor IPC\n\
+         \x20 workspace switch <n>             Switch active virtual desktop\n\
+         \x20 workspace anim <style>           Set desktop switch animation (slide|cube|fade|zoom|instant)\n\
          \x20 window tile [<id>] <direction>   Tile window (left|right|up|down|grid|master_stack)\n\
          \x20 ai ask \"<prompt>\"                Send a prompt to ai-hub over IPC/MCP\n\
          \x20 dictation <subcommand>           Control Superwhisper dictation (start|stop|toggle|status|read|transcribe <file>)\n\
@@ -183,6 +193,7 @@ where
         "theme" => Command::Theme(parse_theme(rest)?),
         "plugin" => Command::Plugin(parse_plugin(rest)?),
         "window" => Command::Window(parse_window(rest)?),
+        "workspace" => Command::Workspace(parse_workspace(rest)?),
         "ai" => Command::Ai(parse_ai(rest)?),
         "dictation" => Command::Dictation(parse_dictation(rest)?),
         "update" => parse_update(rest)?,
@@ -513,5 +524,43 @@ fn parse_tile_direction(value: &str) -> Result<TileDirection, CliParseError> {
             value: value.to_string(),
             reason: "expected left, right, up, down, grid, or master_stack".to_string(),
         }),
+    }
+}
+
+fn parse_workspace(args: &[String]) -> Result<WorkspaceCommand, CliParseError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliParseError::MissingArgument(
+            "workspace subcommand (switch|anim)",
+        ));
+    };
+    match sub {
+        "switch" => {
+            let Some(ws_str) = args.get(1) else {
+                return Err(CliParseError::MissingArgument("<desktop>"));
+            };
+            let workspace = ws_str.parse::<u32>().map_err(|_| CliParseError::InvalidValue {
+                flag: "workspace",
+                value: ws_str.clone(),
+                reason: "expected positive integer desktop number".to_string(),
+            })?;
+            ensure_no_extra(&args[2..])?;
+            Ok(WorkspaceCommand::Switch { workspace })
+        }
+        "anim" => {
+            let Some(anim) = args.get(1) else {
+                return Err(CliParseError::MissingArgument(
+                    "<slide|cube|fade|zoom|instant>",
+                ));
+            };
+            if anim.starts_with('-') {
+                return Err(CliParseError::UnknownFlag(anim.clone()));
+            }
+            ensure_no_extra(&args[2..])?;
+            Ok(WorkspaceCommand::Anim {
+                animation: anim.clone(),
+            })
+        }
+        other if other.starts_with('-') => Err(CliParseError::UnknownFlag(other.to_string())),
+        other => Err(CliParseError::UnknownCommand(format!("workspace {other}"))),
     }
 }
