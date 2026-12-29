@@ -427,6 +427,13 @@ impl SessionSupervisor {
             "KRYSTAL_LOG_DIR".to_string(),
             session_log_dir().to_string_lossy().into_owned(),
         );
+        // Propagate cursor theme defaults so Wayland/GTK/Qt/Xwayland share a consistent pointer.
+        if std::env::var_os("XCURSOR_THEME").is_none() {
+            env.insert("XCURSOR_THEME".to_string(), "default".to_string());
+        }
+        if std::env::var_os("XCURSOR_SIZE").is_none() {
+            env.insert("XCURSOR_SIZE".to_string(), "24".to_string());
+        }
         // On Arch/Omarchy, `seatd.service` is often inactive with a root-only `/run/seatd.sock`.
         // Prefer systemd-logind automatically when `LIBSEAT_BACKEND` is not explicitly set.
         if std::env::var_os("LIBSEAT_BACKEND").is_none() && Path::new("/run/systemd/seats").exists()
@@ -554,8 +561,13 @@ impl SessionSupervisor {
 
         let compositor_spec = &plan.steps[0];
         // When running nested (`winit`), the compositor MUST connect to the host display server
-        // (e.g. Hyprland's WAYLAND_DISPLAY), NOT our own child socket name.
+        // (e.g. Hyprland's WAYLAND_DISPLAY), while binding our own child socket via
+        // `KRYSTAL_CHILD_WAYLAND_DISPLAY` so `ai-hub` and `shell-kicker` connect cleanly.
         let mut compositor_env = plan.env.clone();
+        compositor_env.insert(
+            "KRYSTAL_CHILD_WAYLAND_DISPLAY".to_string(),
+            plan.wayland_display.clone(),
+        );
         if plan.backend == SessionBackend::Winit {
             if let Ok(host_wd) = std::env::var("WAYLAND_DISPLAY")
                 && !host_wd.is_empty()

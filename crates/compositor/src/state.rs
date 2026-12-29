@@ -258,9 +258,15 @@ pub fn bind_wayland_socket()
     use anyhow::Context;
     use smithay::reexports::wayland_server::ListeningSocket;
 
-    if let Ok(explicit) = std::env::var("WAYLAND_DISPLAY")
-        && !explicit.trim().is_empty()
-    {
+    let explicit_child = std::env::var("KRYSTAL_CHILD_WAYLAND_DISPLAY")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            std::env::var("WAYLAND_DISPLAY")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+        });
+    if let Some(explicit) = explicit_child {
         match ListeningSocket::bind(explicit.trim()) {
             Ok(listener) => {
                 let name = listener

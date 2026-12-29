@@ -467,6 +467,10 @@ pub struct ControlCenterConfig {
     pub theme_preset: ThemePreset,
     pub window_button_style: WindowButtonStyle,
     pub icon_theme: String,
+    #[serde(default = "default_cursor_theme")]
+    pub cursor_theme: String,
+    #[serde(default = "default_cursor_size")]
+    pub cursor_size: u16,
     pub external_sync_generator: bool,
     pub hinting: FontHintingMode,
     pub reduce_motion: bool,
@@ -507,6 +511,8 @@ impl Default for ControlCenterConfig {
             theme_preset: ThemePreset::Plastik,
             window_button_style: WindowButtonStyle::PlastikBevel,
             icon_theme: "Krystal".to_string(),
+            cursor_theme: default_cursor_theme(),
+            cursor_size: default_cursor_size(),
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
             reduce_motion: false,
@@ -690,6 +696,48 @@ pub fn uninstall_user_font(file_name: &str, target_dir: &Path) -> Result<(), Str
     Ok(())
 }
 
+fn default_cursor_theme() -> String {
+    "default".to_string()
+}
+
+const fn default_cursor_size() -> u16 {
+    24
+}
+
+/// Discovers installed XCursor themes (`<dir>/cursors/`) across standard XDG and system paths.
+pub fn discover_cursor_themes() -> Vec<String> {
+    let mut dirs = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+        dirs.push(data_home.join("icons"));
+    } else if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(home.join(".local/share/icons"));
+    }
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(home.join(".icons"));
+    }
+    dirs.push(PathBuf::from("/usr/share/icons"));
+
+    let mut found = vec!["default".to_string()];
+    for base in dirs {
+        let Ok(entries) = fs::read_dir(&base) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.join("cursors").is_dir() {
+                continue;
+            }
+            if let Some(name) = path.file_name().and_then(|n| n.to_str())
+                && !found.iter().any(|existing| existing == name)
+            {
+                found.push(name.to_string());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
 /// Discovers Freedesktop Icon Theme Specification (`index.theme`) themes
 /// installed in standard XDG/system paths plus `assets/icons`.
 pub fn discover_icon_themes() -> Vec<String> {
@@ -853,6 +901,8 @@ pub enum ControlAction {
     CycleThemePreset,
     CycleWindowButtonStyle,
     CycleIconTheme,
+    CycleCursorTheme,
+    CycleCursorSize,
     ToggleExternalSync,
     CycleHinting,
     ToggleReduceMotion,
@@ -1089,6 +1139,20 @@ impl ControlCenterApp {
             ControlAction::CycleIconTheme => {
                 let themes = discover_icon_themes();
                 self.config.icon_theme = next_owned_in_list(&self.config.icon_theme, &themes);
+                self.mark_modified();
+            }
+            ControlAction::CycleCursorTheme => {
+                let cursors = discover_cursor_themes();
+                self.config.cursor_theme = next_owned_in_list(&self.config.cursor_theme, &cursors);
+                self.mark_modified();
+            }
+            ControlAction::CycleCursorSize => {
+                self.config.cursor_size = match self.config.cursor_size {
+                    16 => 24,
+                    24 => 32,
+                    32 => 48,
+                    _ => 16,
+                };
                 self.mark_modified();
             }
             ControlAction::ToggleExternalSync => {
@@ -1522,6 +1586,16 @@ impl ControlCenterApp {
                     "Icon Theme (XDG)",
                     &cfg.icon_theme,
                     ControlAction::CycleIconTheme,
+                ),
+                SettingRow::interactive(
+                    "Cursor Theme (XCursor)",
+                    &cfg.cursor_theme,
+                    ControlAction::CycleCursorTheme,
+                ),
+                SettingRow::interactive(
+                    "Cursor Size",
+                    &format!("{} px", cfg.cursor_size),
+                    ControlAction::CycleCursorSize,
                 ),
                 SettingRow::interactive(
                     "ExternalSyncGenerator",
