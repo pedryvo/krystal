@@ -3,6 +3,7 @@
 pub mod error;
 pub mod manifest;
 pub mod renderer;
+pub mod text;
 
 pub use error::ThemeError;
 pub use manifest::{
@@ -12,6 +13,7 @@ pub use manifest::{
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
+pub use text::{RasterizedText, TextEngine, TextMetrics, TextStyle};
 
 #[cfg(test)]
 mod tests {
