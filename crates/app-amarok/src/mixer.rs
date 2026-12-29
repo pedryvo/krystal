@@ -1181,12 +1181,19 @@ impl AudioMixerWindow {
         self.selected_band = band_idx;
         let freq = format_eq_freq(EQ_BAND_FREQS[band_idx]);
         self.status_message = format!("{freq}: {:+.1} dB", self.eq.bands_db[band_idx]);
+        self.persist_eq_config();
+    }
+
+    fn persist_eq_config(&self) {
+        if let Err(err) = write_pipewire_eq_config(&self.eq, None) {
+            tracing::debug!(error = %err, "failed to persist PipeWire EQ config");
+        }
     }
 }
 
 impl WindowApp for AudioMixerWindow {
     fn title(&self) -> &str {
-        "KDE 3.5 Audio Mixer & Equalizer"
+        "Krystal Audio Mixer & 10-Band EQ"
     }
 
     fn initial_size(&self) -> (u32, u32) {
@@ -1671,12 +1678,14 @@ impl WindowApp for AudioMixerWindow {
                     } else {
                         "10-Band EQ bypassed".to_string()
                     };
+                    self.persist_eq_config();
                     return true;
                 }
                 for (preset, rect) in &layout.eq_preset_btns {
                     if rect.contains(px, py) {
                         self.eq.apply_preset(*preset);
                         self.status_message = format!("EQ preset: {}", preset.label());
+                        self.persist_eq_config();
                         return true;
                     }
                 }
@@ -1733,22 +1742,26 @@ impl WindowApp for AudioMixerWindow {
             0xff52 => {
                 let next = self.eq.bands_db[self.selected_band] + 0.5;
                 self.eq.set_band_db(self.selected_band, next);
+                self.persist_eq_config();
                 true
             }
             0xff54 => {
                 let next = self.eq.bands_db[self.selected_band] - 0.5;
                 self.eq.set_band_db(self.selected_band, next);
+                self.persist_eq_config();
                 true
             }
             // 'b' or Space toggles EQ bypass
             0x0062 | 0x0020 => {
                 self.eq.set_enabled(!self.eq.enabled);
+                self.persist_eq_config();
                 true
             }
             // '1'..'7' selects EqPreset
             k @ 0x0031..=0x0037 => {
                 let idx = (k - 0x0031) as usize;
                 self.eq.apply_preset(EqPreset::ALL[idx]);
+                self.persist_eq_config();
                 true
             }
             _ => false,
