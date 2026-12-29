@@ -894,7 +894,7 @@ fn block_on_local<F: std::future::Future>(fut: F) -> Result<F::Output> {
 
 impl WindowApp for LiveAmarokApp {
     fn title(&self) -> &str {
-        "Amarok"
+        "Kadenza"
     }
 
     fn initial_size(&self) -> (u32, u32) {

@@ -72,8 +72,8 @@ package() {
   # Core binaries
   install -Dm755 target/release/compositor "${pkgdir}/usr/bin/kde35-compositor"
   install -Dm755 target/release/shell-kicker "${pkgdir}/usr/bin/shell-kicker"
-  install -Dm755 target/release/app-files "${pkgdir}/usr/bin/app-files"
-  install -Dm755 target/release/app-amarok "${pkgdir}/usr/bin/app-amarok"
+  install -Dm755 target/release/krate "${pkgdir}/usr/bin/krate"
+  install -Dm755 target/release/kadenza "${pkgdir}/usr/bin/kadenza"
   install -Dm755 target/release/ai-hub "${pkgdir}/usr/bin/ai-hub"
   install -Dm755 target/release/kde35-cli "${pkgdir}/usr/bin/kde35-cli"
   install -Dm755 target/release/kde35-session "${pkgdir}/usr/bin/kde35-session"

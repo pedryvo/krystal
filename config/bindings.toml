@@ -20,7 +20,7 @@ args = "$terminal"
 mods = ["$mainMod"]
 key = "E"
 action = "exec"
-args = "app-files"
+args = "krate"
 
 [[bind]]
 mods = ["$mainMod"]

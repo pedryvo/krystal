@@ -92,12 +92,12 @@ Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, s
 - **Krystal Control Center (`kde35-control`):** Unified KDE 3.5-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`kde35 control [section]`).
 - **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`), configurable stiffness presets (`Subtle`, `Classic Compiz`, `Super Jelly`), and open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`) — configurable live in `kde35-control` (`Desktops & Displays`) and applied via `compositor.effects.set` IPC.
 
-### 🎵 Audio Mixer, 10-Band EQ & Amarok 1.4
-- **Amarok 1.4 (`app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
+### 🎵 Audio Mixer, 10-Band EQ & Kadenza
+- **Kadenza (`kadenza` in `app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
 - **PipeWire Audio Mixer & 10-Band EQ (`kde35-audio`):** Integrated **Input (microphones)** and **Output (sinks)** selector, per-app streams, and a **10-band graphic equalizer** (`31Hz`–`16kHz`, `-12..=+12 dB`, 7 presets) writing native PipeWire `filter-chain` (`99-kde35-eq.conf`).
 
-### 📁 File Manager & 10 Curated Mini-Apps (`kde35-apps`)
-- **Konqueror File Manager Mode (`app-files`):** 2-pane tree + Crystal SVG grid/list, tabs, async 1,000+ file queue, Freedesktop trash, drag-and-drop, and **mandatory diff confirmation modal** for AI batch actions.
+### 📁 Krate File Manager & 10 Curated Mini-Apps (`kde35-apps`)
+- **Krate (`krate` in `app-files`):** 2-pane tree + Crystal SVG grid/list, tabs, async 1,000+ file queue, Freedesktop trash, drag-and-drop, and **mandatory diff confirmation modal** for AI batch actions.
 - **10 Essential Mini-Apps & Classic Games** (all `.desktop`-registered in the K-Menu):
 
 | Utilities (7) | Classic Micro-Games (3) |
@@ -187,8 +187,8 @@ krystal/
 │   ├── plugin-host/    # Declarative plugin.toml loader, env-scrubbing/bwrap sandbox & WidgetBridge
 │   ├── compositor/     # Smithay compositor (SSD, HiDPI, Kawase blur, tiling, virtual desktops, HyprMon displays, DRM/KMS)
 │   ├── shell-kicker/   # wlr-layer-shell panel, K-Menu, Power User menu, taskbar, SNI tray & Notifications daemon
-│   ├── app-files/      # Konqueror File Manager mode + async ops + mandatory AI diff modal
-│   ├── app-amarok/     # Amarok 1.4 music player + PipeWire Mixer & 10-Band EQ (`kde35-audio`)
+│   ├── app-files/      # Krate (`krate`) 2-pane file manager + async ops + mandatory AI diff modal
+│   ├── app-amarok/     # Kadenza (`kadenza`) 3-pane music player + PipeWire Mixer & 10-Band EQ (`kde35-audio`)
 │   ├── app-utils/      # 10 curated mini-apps & classic micro-games (`kde35-apps`)
 │   ├── ai-hub/         # MCP daemon, LLM providers, KRunner AI, clipboard daemon & Superwhisper dictation
 │   └── kde35-cli/      # `kde35` CLI & `kde35-session` supervisor
@@ -208,12 +208,12 @@ krystal/
 | **Phase 0 — Foundation** | Cargo workspace, `AGENTS.md`, read-only `reference/` clones, frozen UI & IPC/MCP contracts | ✅ Completed |
 | **Phase 1 — `theme-engine` + `compositor`** | 4 presets, `cosmic-text`, `resvg`, `Smithay`, SSD, fractional HiDPI, hybrid tiling, Dual Kawase Blur | ✅ Completed |
 | **Phase 2 — `shell-kicker` + `plugin-host`** | `wlr-layer-shell` panel, K-Menu, Power User menu, taskbar, SNI tray, isolated `plugin.toml` runtime | ✅ Completed |
-| **Phase 3 — `app-files` + `app-amarok`** | Konqueror File Manager mode + Amarok 1.4 with SQLite FTS5, `lofty`, `rodio`, MPRIS2 & AI diff | ✅ Completed |
+| **Phase 3 — `app-files` + `app-amarok`** | **Krate** (`krate`) file manager + **Kadenza** (`kadenza`) music player with SQLite FTS5, `lofty`, `rodio`, MPRIS2 & AI diff | ✅ Completed |
 | **Phase 4 — `ai-hub` + `kde35-cli`** | MCP server, KRunner AI (`Alt+F2`), global selection actions, `webapp`, `shot`/`record`, `init` | ✅ Completed |
 | **Phase 5 — Session & Polish** | DRM/KMS + `libinput` + `seatd`, `Xwayland`, portals, pixel-perfect 1:1 HiDPI QA & E2E tests | ✅ Completed |
 | **Phase 6 — Live Compositor Wiring** | Protocol handlers (`layer-shell`, `xdg-decoration`, `screencopy`), `CompositorRenderPipeline`, `InputRouter` | ✅ Completed |
 | **Phase 7 — Live Shell & Daemons** | `KickerShellController` popups/applets, `org.freedesktop.Notifications` toasts & clipboard daemon | ✅ Completed |
-| **Phase 8 — WindowKit & Live Apps** | `WindowHost` Wayland event loop + live `app-files`, `app-amarok` & `KRunner` | ✅ Completed |
+| **Phase 8 — WindowKit & Live Apps** | `WindowHost` Wayland event loop + live `krate` (`app-files`), `kadenza` (`app-amarok`) & `KRunner` | ✅ Completed |
 | **Phase 9 — Lock, Sandbox & CI** | `ext-session-lock-v1`, `bwrap`/UID `SO_PEERCRED` sandboxing, `i18n`/`A11y`, CI & `PKGBUILD` | ✅ Completed |
 | **Phase 10 — Aero & Flutter UX Polish** | WCAG AA contrast tokens, `motion.rs` springs/scroll, `aero_material.rs`, `Alt+Tab` switcher | ✅ Completed |
 | **Phase 11 — Live Runtime & Session** | `LiveCompositorRuntime`, `WindowApp` wiring & `kde35-session` supervisor | ✅ Completed |

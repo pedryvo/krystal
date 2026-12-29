@@ -526,12 +526,12 @@ impl Default for ControlCenterConfig {
                 },
                 PluginToggle {
                     id: "amarok-lyrics".to_string(),
-                    name: "Amarok Lyrics Fetcher".to_string(),
+                    name: "Kadenza Lyrics Fetcher".to_string(),
                     enabled: true,
                 },
                 PluginToggle {
                     id: "files-batch-rename".to_string(),
-                    name: "Konqueror AI Batch Rename".to_string(),
+                    name: "Krate AI Batch Rename".to_string(),
                     enabled: true,
                 },
                 PluginToggle {

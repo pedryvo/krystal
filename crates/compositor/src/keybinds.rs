@@ -124,7 +124,7 @@ impl KeybindRegistry {
         );
         reg.bind(
             KeyCombo::new(super_only, InputKey::KeyE),
-            KeybindAction::Exec("app-files".to_string()),
+            KeybindAction::Exec("krate".to_string()),
         );
         reg.bind(
             KeyCombo::new(super_only, InputKey::KeyC),
@@ -1011,7 +1011,7 @@ mod tests {
         );
         assert_eq!(
             defaults.lookup(super_only, InputKey::KeyE),
-            Some(&KeybindAction::Exec("app-files".to_string()))
+            Some(&KeybindAction::Exec("krate".to_string()))
         );
         assert_eq!(
             defaults.lookup(super_only, InputKey::KeyC),

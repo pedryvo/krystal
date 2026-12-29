@@ -52,7 +52,7 @@ install -dm755 %{buildroot}%{_datadir}/kde35-rs/plugins
 
 # Core binaries
 install -Dm755 %{_sourcedir}/payload/binaries/compositor %{buildroot}%{_bindir}/kde35-compositor
-for bin in shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session; do
+for bin in shell-kicker krate kadenza ai-hub kde35-cli kde35-session; do
     install -Dm755 "%{_sourcedir}/payload/binaries/${bin}" "%{buildroot}%{_bindir}/${bin}"
 done
 ln -s kde35-cli %{buildroot}%{_bindir}/kde35

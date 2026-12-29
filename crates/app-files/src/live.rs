@@ -988,7 +988,7 @@ impl LiveFileManager {
 
 impl WindowApp for LiveFileManager {
     fn title(&self) -> &str {
-        "Konqueror Files"
+        "Krate"
     }
 
     fn initial_size(&self) -> (u32, u32) {

@@ -60,7 +60,7 @@ impl CliArgs {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "Usage: app-files [--headless] [--ipc-only] [--root PATH] [--ipc-socket PATH] [--plugins-dir PATH] [--scale FACTOR]"
+                        "Usage: krate [--headless] [--ipc-only] [--root PATH] [--ipc-socket PATH] [--plugins-dir PATH] [--scale FACTOR]"
                     );
                     std::process::exit(0);
                 }

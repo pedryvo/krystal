@@ -773,7 +773,11 @@ fn parse_clause_to_tool_call(call_id: &str, clause: &str) -> Option<ToolCall> {
     }
 
     // 5. Music playback (`app_amarok.playback.control` / `app_amarok.playlist.queue_mood`)
-    if lower.contains("toca") || lower.contains("play") || lower.contains("amarok") {
+    if lower.contains("toca")
+        || lower.contains("play")
+        || lower.contains("kadenza")
+        || lower.contains("amarok")
+    {
         let action = if lower.contains("pause") || lower.contains("pausa") {
             "pause"
         } else if lower.contains("next") || lower.contains("próxima") || lower.contains("proxima") {
@@ -888,12 +892,12 @@ fn default_desktop_apps() -> Vec<DesktopAppEntry> {
         DesktopAppEntry::new("org.kde.konsole", "Konsole", "konsole", "utilities-terminal")
             .with_keywords(["terminal", "shell", "bash", "zsh"])
             .with_desktop_file("/usr/share/applications/org.kde.konsole.desktop"),
-        DesktopAppEntry::new("org.kde35.files", "Files", "app-files", "system-file-manager")
-            .with_keywords(["konqueror", "arquivos", "files", "dolphin"])
-            .with_desktop_file("/usr/share/applications/org.kde35.files.desktop"),
-        DesktopAppEntry::new("org.kde35.amarok", "Amarok", "app-amarok", "amarok")
-            .with_keywords(["music", "música", "player", "audio"])
-            .with_desktop_file("/usr/share/applications/org.kde35.amarok.desktop"),
+        DesktopAppEntry::new("org.krystal.krate", "Krate", "krate", "system-file-manager")
+            .with_keywords(["krate", "arquivos", "files", "file-manager", "konqueror"])
+            .with_desktop_file("/usr/share/applications/org.krystal.krate.desktop"),
+        DesktopAppEntry::new("org.krystal.kadenza", "Kadenza", "kadenza", "amarok")
+            .with_keywords(["kadenza", "music", "música", "player", "audio", "amarok"])
+            .with_desktop_file("/usr/share/applications/org.krystal.kadenza.desktop"),
     ]
 }
 
