@@ -351,7 +351,7 @@ fn fallback_svg_for_icon(icon_id: &str) -> &'static str {
     }
 }
 
-/// Draws a KDE 3.5 Plastik-style surface or button with a subtle vertical gradient and 1px physical 3D bevels.
+/// Draws a Krystal Plastik-style surface or button with a subtle vertical gradient and 1px physical 3D bevels.
 pub fn draw_plastik_bevel(
     pixmap: &mut Pixmap,
     rect: RenderRect,
@@ -709,7 +709,7 @@ pub fn draw_aero_glass_highlight(
 
 /// Draws titlebar window control buttons respecting `manifest.window_button_layout`:
 /// - `WindowButtonLayout::Left`: Aqua-style traffic lights on the left edge
-/// - `WindowButtonLayout::Right`: Classic KDE 3.5 Plastik bevelled buttons on the right edge
+/// - `WindowButtonLayout::Right`: Classic Krystal Plastik bevelled buttons on the right edge
 pub fn draw_window_buttons(
     pixmap: &mut Pixmap,
     titlebar_rect: RenderRect,
@@ -791,7 +791,7 @@ pub fn draw_window_buttons(
             }
         }
         WindowButtonLayout::Right => {
-            // Classic KDE 3.5 right-aligned minimize, maximize, close bevelled buttons.
+            // Classic Krystal right-aligned minimize, maximize, close bevelled buttons.
             let total_w = 3.0 * btn_size + 2.0 * gap;
             let start_x = (titlebar_rect.x as f32 + titlebar_rect.width as f32 - pad - total_w)
                 .max(titlebar_rect.x as f32 + 2.0);

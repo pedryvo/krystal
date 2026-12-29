@@ -3,7 +3,7 @@
 pkgname=krystal
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland"
+pkgdesc="Classic Krystal desktop experience reimagined from scratch in Rust + Wayland"
 arch=('x86_64' 'aarch64')
 url="https://github.com/pedryvo/krystal"
 license=('GPL-3.0-only')

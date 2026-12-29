@@ -103,7 +103,7 @@ pub const MINI_APPS: [MiniAppEntry; 10] = [
         title: "KMines",
         icon_id: "app/clanbomber",
         category: AppCategory::Games,
-        description: "Classic KDE 3.5 Minesweeper",
+        description: "Classic Krystal Minesweeper",
         desktop_id: "krystal-mines",
     },
     MiniAppEntry {
@@ -177,7 +177,7 @@ pub fn format_app_list() -> String {
 /// Formats the `--help` usage text.
 pub fn format_help() -> String {
     let mut out = String::from(
-        "krystal-apps — KDE 3.5-inspired mini-utilities and micro-games\n\n\
+        "krystal-apps — Krystal-inspired mini-utilities and micro-games\n\n\
          USAGE:\n\
          \tkrystal-apps <name> [--headless] [--scale <f32>] [--theme <path>]\n\
          \tkrystal-apps --list\n\

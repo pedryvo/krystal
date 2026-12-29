@@ -6,7 +6,7 @@ Thank you for your interest in contributing to **Krystal**!
 
 Before submitting a pull request, please review [AGENTS.md](AGENTS.md) and [docs/ipc_mcp_contracts.md](docs/ipc_mcp_contracts.md):
 
-1. **Read-Only Reference:** Never modify anything inside `reference/`. Upstream TDE/KDE 3.5 repositories are used strictly as read-only visual and SVG references.
+1. **Read-Only Reference:** Never modify anything inside `reference/`. Upstream TDE/Krystal repositories are used strictly as read-only visual and SVG references.
 2. **Zero Hardcoded UI Tokens:** All colors, corner radii, shadows, and fonts must come from `theme-engine` (`themes/*.toml`).
 3. **Physical HiDPI Rendering:** Text (`cosmic-text`) and SVG icons (`resvg` + `tiny-skia`) must respect the physical `scale_factor`.
 4. **AI Safety:** Any destructive or batch AI action in `app-files` (`krate`) must require an explicit visual diff confirmation modal and a valid confirmation token.

@@ -333,7 +333,7 @@ async fn dispatch_with_respawn(
     }
 }
 
-/// Unified live controller for the KDE 3.5 Kicker panel, K-Menu, Power User Menu,
+/// Unified live controller for the Krystal Kicker panel, K-Menu, Power User Menu,
 /// Taskbar, Workspace Pager, System Tray, `kicker_applet` plugins, and theme hot-reload.
 pub struct KickerShellController {
     panel: KickerPanelState,
@@ -872,7 +872,7 @@ impl KickerShellController {
             .render_widget_to_pixmap(
                 &ctx,
                 SemanticWidget::Button {
-                    label: "KDE 3.5 Applications".to_string(),
+                    label: "Krystal Applications".to_string(),
                     pressed: false,
                     hovered: false,
                     focused: true,

@@ -1,4 +1,4 @@
-//! Classic KDE 3.5 KControl (`ControlCenterApp`) for `krystal`.
+//! Classic Krystal KControl (`ControlCenterApp`) for `krystal`.
 
 use std::env;
 use std::fs;
@@ -23,7 +23,7 @@ use crate::ui_helpers::{
     render_themed_button, render_window_chrome,
 };
 
-/// The 8 classic KDE 3.5 KControl categories.
+/// The 8 classic Krystal KControl categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ControlCategory {
     Appearance,
@@ -675,7 +675,7 @@ struct Hitbox {
     action: ControlAction,
 }
 
-/// Classic KDE 3.5 KControl window implementing [`WindowApp`].
+/// Classic Krystal KControl window implementing [`WindowApp`].
 pub struct ControlCenterApp {
     manifest: ThemeManifest,
     renderer: VectorThemeRenderer,

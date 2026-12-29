@@ -177,7 +177,7 @@ cat > "${STAGE_DIR}/.PKGINFO" <<EOF
 pkgname = ${PKG_NAME}
 pkgbase = ${PKG_NAME}
 pkgver = ${PKG_VERSION}-${PKG_REL}
-pkgdesc = Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland
+pkgdesc = Classic Krystal desktop experience reimagined from scratch in Rust + Wayland
 url = https://github.com/pedryvo/krystal
 builddate = ${BUILD_DATE}
 packager = pedryvo <https://github.com/pedryvo/krystal>

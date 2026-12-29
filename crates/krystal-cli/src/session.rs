@@ -327,7 +327,7 @@ pub fn parse_exec_once_conf(input: &str) -> Result<Vec<String>> {
 /// Returns the CLI help text for `krystal-session`.
 pub fn session_help_text() -> String {
     "\
-krystal-session — KDE 3.5 (krystal) Wayland session supervisor
+krystal-session — Krystal Wayland session supervisor
 
 USAGE:
     krystal-session [OPTIONS]

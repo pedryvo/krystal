@@ -88,7 +88,7 @@ Modern Linux desktops often force a choice between **minimalist tiling composito
 | **AI & CLI** | None | DIY scripts | **Native MCP Server, KRunner AI (`Alt+F2`), Global Selection Actions & `krystal` CLI** |
 
 > [!NOTE]
-> **Zero Legacy C++ in Runtime:** Upstream TDE/KDE 3.5 repositories (`tdebase`, `tdeartwork`, `tdelibs`) are used strictly as **read-only** references in `reference/` for Crystal SVG assets and classic proportions.
+> **Zero Legacy C++ in Runtime:** Upstream TDE/Krystal repositories (`tdebase`, `tdeartwork`, `tdelibs`) are used strictly as **read-only** references in `reference/` for Crystal SVG assets and classic proportions.
 
 ---
 
@@ -98,8 +98,8 @@ Every window titlebar (SSD), panel, popup, notification toast, and mini-app is r
 
 | Preset | Inspiration | Signature Visuals | Palette Swatches |
 | :--- | :--- | :--- | :--- |
-| **`plastik`** *(Default)* | KDE 3.5 (2005) | Crisp `1px` physical 3D bevels, subtle gradients, `2–3px` corners, right-aligned buttons, rigid pixel-grid font hinting | ![Steel Blue](https://img.shields.io/badge/-%23418EDC-418EDC?style=flat-square) ![Classic Silver](https://img.shields.io/badge/-%23EFEFEF-EFEFEF?style=flat-square) ![Active Slate](https://img.shields.io/badge/-%23678DB2-678DB2?style=flat-square) |
-| **`liquid-glass`** | Mosfet Liquid (KDE 3) | Glossy gel buttons, translucent Kicker & menus, soft white top-edge specular highlight, light blur | ![Liquid Cyan](https://img.shields.io/badge/-%231C6BC4-1C6BC4?style=flat-square) ![Gel White](https://img.shields.io/badge/-%23EEF5FA-EEF5FA?style=flat-square) ![Deep Glass](https://img.shields.io/badge/-%231F4E78-1F4E78?style=flat-square) |
+| **`plastik`** *(Default)* | Krystal (2005) | Crisp `1px` physical 3D bevels, subtle gradients, `2–3px` corners, right-aligned buttons, rigid pixel-grid font hinting | ![Steel Blue](https://img.shields.io/badge/-%23418EDC-418EDC?style=flat-square) ![Classic Silver](https://img.shields.io/badge/-%23EFEFEF-EFEFEF?style=flat-square) ![Active Slate](https://img.shields.io/badge/-%23678DB2-678DB2?style=flat-square) |
+| **`liquid-glass`** | Mosfet Liquid (Krystal) | Glossy gel buttons, translucent Kicker & menus, soft white top-edge specular highlight, light blur | ![Liquid Cyan](https://img.shields.io/badge/-%231C6BC4-1C6BC4?style=flat-square) ![Gel White](https://img.shields.io/badge/-%23EEF5FA-EEF5FA?style=flat-square) ![Deep Glass](https://img.shields.io/badge/-%231F4E78-1F4E78?style=flat-square) |
 | **`aqua-fruit-2000`** | iMac G3 / OS X Jaguar–Panther | Translucent *Bondi Blue*, *Tangerine*, *Strawberry* & *Graphite* accents, specular pill buttons, pinstripes, left traffic-light buttons | ![Bondi Blue](https://img.shields.io/badge/-%2300728F-00728F?style=flat-square) ![Tangerine](https://img.shields.io/badge/-%23F28500-F28500?style=flat-square) ![Strawberry](https://img.shields.io/badge/-%23E63946-E63946?style=flat-square) ![Graphite](https://img.shields.io/badge/-%236C757D-6C757D?style=flat-square) |
 | **`frutiger-aero`** | Aero Era (2006–2009) | High-translucency glass panels & titlebars powered by **Dual Kawase Blur** (GLSL), diagonal glass reflections, multi-layer shadows | ![Aero Sky](https://img.shields.io/badge/-%231673B2-1673B2?style=flat-square) ![Aurora Mint](https://img.shields.io/badge/-%2338BDF8-38BDF8?style=flat-square) ![Glass Mist](https://img.shields.io/badge/-%231B3B5A-1B3B5A?style=flat-square) |
 
@@ -114,7 +114,7 @@ Switching themes (`krystal theme set frutiger-aero`) hot-reloads the compositor,
 - **Hybrid Stacking + Tiling:** Classic floating windows by default; `Super+T` / `Super+Arrows` tiles workspaces while preserving SSD borders.
 - **HyprMon-Style Display Manager (`krystal-displays`):** Drag-and-drop 2D monitor arrangement with magnetic edge snapping, resolution/Hz, fractional HiDPI scale (`1.0x`–`2.0x`), rotation, VRR, and persistent `~/.config/krystal/monitors.toml`.
 - **Animated Multi-Monitor Virtual Desktops:** Each virtual desktop owns its own window group across all connected monitors, with **5 selectable switch animations** (`SlideHorizontal`, `CubeRotate`, `CrossFade`, `ZoomOutIn`, `Instant`) configurable in `krystal-displays` or `krystal workspace anim <style>`.
-- **Krystal Control Center (`krystal-control`):** Unified KDE 3.5-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`krystal control [section]`).
+- **Krystal Control Center (`krystal-control`):** Unified Krystal-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`krystal control [section]`).
 - **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`), configurable stiffness presets (`Subtle`, `Classic Compiz`, `Super Jelly`), and open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`) — configurable live in `krystal-control` (`Desktops & Displays`) and applied via `compositor.effects.set` IPC.
 
 ### 🎵 Audio Mixer, 10-Band EQ & Kadenza
@@ -254,7 +254,7 @@ krystal/
 | **Phase 11 — Live Runtime & Session** | `LiveCompositorRuntime`, `WindowApp` wiring & `krystal-session` supervisor | ✅ Completed |
 | **Phase 12 — Audio EQ, Displays, Voice & Repos** | PipeWire 10-band EQ (`krystal-audio`), HyprMon displays (`krystal-displays`), Superwhisper & Arch/Deb/RPM repos | ✅ Completed |
 | **Phase 13 — 10 Mini-Apps & Virtual Desktops** | `krystal-apps` (7 utilities + 3 games) + multi-monitor virtual desktops with 5 selectable animations | ✅ Completed |
-| **Phase 14 — Krystal Control Center (`KControl`)** | Unified KDE 3.5-style Settings & System Control Center (`krystal-control`, `krystal control`) | ✅ Completed |
+| **Phase 14 — Krystal Control Center (`KControl`)** | Unified Krystal-style Settings & System Control Center (`krystal-control`, `krystal control`) | ✅ Completed |
 | **Phase 15 — Configurable Keybindings** | Hyprland-style `~/.config/krystal/bindings.toml` & `bindings.conf`, `krystal init` generation, Control Center reference & package config | ✅ Completed |
 | **Phase 16 — Events, Scratchpad, Rules & Doctor** | `events.sock` NDJSON broadcast (`EventStreamServer`), `Super+S` Scratchpad, `windowrule` rules, Wayland protocols & `krystal doctor [--json]` | ✅ Completed |
 | **Phase 17 — Compiz Wobbly Windows & Effects** | Spring-physics Wobbly Windows (`Wobbly`/`JellyBounce`), `MagicLamp`/`ZoomFade`/`BurnDissolve` open/close/minimize effects, stiffness presets & `krystal-control` UI | ✅ Completed |

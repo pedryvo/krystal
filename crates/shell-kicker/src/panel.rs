@@ -139,7 +139,7 @@ pub fn load_theme_manifest(path: &Path) -> Result<ThemeManifest> {
         .with_context(|| format!("failed to parse theme manifest {}", path.display()))
 }
 
-/// Core state and vector renderer for the KDE 3.5 Kicker bottom panel.
+/// Core state and vector renderer for the Krystal Kicker bottom panel.
 pub struct KickerPanelState {
     manifest: ThemeManifest,
     renderer: VectorThemeRenderer,

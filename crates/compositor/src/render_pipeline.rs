@@ -7,7 +7,7 @@
 //! - [`KawasePassScheduler`] & [`GlesKawaseResources`]: Dual Kawase blur GLSL
 //!   program management and ping-pong FBO pass scheduling for `GlesRenderer`.
 //! - [`CursorThemeManager`]: `wp-cursor-shape-v1` / `ResizeEdge` to classic
-//!   KDE 3.5 / XCursor fallback RGBA cursor buffer generator and cache.
+//!   Krystal / XCursor fallback RGBA cursor buffer generator and cache.
 
 use std::{collections::HashMap, fmt};
 
@@ -1046,7 +1046,7 @@ pub struct CursorBuffer {
     pub buffer: MemoryRenderBuffer,
 }
 
-/// Manages classic KDE 3.5 / XCursor fallback RGBA cursor buffers across HiDPI scales.
+/// Manages classic Krystal / XCursor fallback RGBA cursor buffers across HiDPI scales.
 #[derive(Debug, Clone)]
 pub struct CursorThemeManager {
     base_logical_size: u32,
@@ -1408,7 +1408,7 @@ mod tests {
                 .unwrap_or_else(|e| panic!("pipeline init failed for {file_name}: {e}"));
 
             let tex_1x = pipeline
-                .get_or_render_ssd("Konqueror — KDE 3.5", true, scale_1x, 640, 400)
+                .get_or_render_ssd("Konqueror — Krystal", true, scale_1x, 640, 400)
                 .unwrap_or_else(|e| panic!("1x render failed for {file_name}: {e}"))
                 .clone();
 
@@ -1428,7 +1428,7 @@ mod tests {
             );
 
             let tex_15x = pipeline
-                .get_or_render_ssd("Konqueror — KDE 3.5", true, scale_15x, 640, 400)
+                .get_or_render_ssd("Konqueror — Krystal", true, scale_15x, 640, 400)
                 .unwrap_or_else(|e| panic!("1.5x render failed for {file_name}: {e}"))
                 .clone();
 
@@ -1449,13 +1449,13 @@ mod tests {
             // Cache hit verification: same parameters should not grow the cache.
             let len_before = pipeline.ssd_cache_len();
             let _cached = pipeline
-                .get_or_render_ssd("Konqueror — KDE 3.5", true, scale_15x, 640, 400)
+                .get_or_render_ssd("Konqueror — Krystal", true, scale_15x, 640, 400)
                 .expect("cached lookup");
             assert_eq!(pipeline.ssd_cache_len(), len_before);
 
             // Inactive state should produce a distinct cache entry.
             let tex_inactive = pipeline
-                .get_or_render_ssd("Konqueror — KDE 3.5", false, scale_1x, 640, 400)
+                .get_or_render_ssd("Konqueror — Krystal", false, scale_1x, 640, 400)
                 .expect("inactive render");
             assert_ne!(tex_inactive.titlebar_rgba, tex_1x.titlebar_rgba);
             assert_eq!(pipeline.ssd_cache_len(), 3);

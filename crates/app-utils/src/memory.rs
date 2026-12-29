@@ -1,4 +1,4 @@
-//! Classic 4x4 / 6x4 Memory Card Matching micro-game for KDE 3.5 using Crystal SVG icons.
+//! Classic 4x4 / 6x4 Memory Card Matching micro-game for Krystal using Crystal SVG icons.
 
 use crate::game_ui::{
     KEYSYM_1, KEYSYM_2, KEYSYM_R_LOWER, KEYSYM_R_UPPER, LogicalRect, SimpleRng, ThemePalette,
@@ -379,7 +379,7 @@ impl MemoryApp {
 
 impl WindowApp for MemoryApp {
     fn title(&self) -> &str {
-        "KMemory — KDE 3.5"
+        "KMemory — Krystal"
     }
 
     fn initial_size(&self) -> (u32, u32) {

@@ -1,7 +1,7 @@
 Name:           krystal
 Version:        %{?pkg_version}%{!?pkg_version:0.1.0}
 Release:        1%{?dist}
-Summary:        Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland
+Summary:        Classic Krystal desktop experience reimagined from scratch in Rust + Wayland
 
 License:        GPL-3.0-only
 URL:            https://github.com/pedryvo/krystal
@@ -31,7 +31,7 @@ Recommends:     wireplumber
 Recommends:     python3
 
 %description
-Classic KDE 3.5 desktop experience reimagined from scratch in Rust + Wayland.
+Classic Krystal desktop experience reimagined from scratch in Rust + Wayland.
 Built with Smithay, cosmic-text, resvg, and tiny-skia, featuring native 4K/HiDPI
 vector rendering, declarative plugins, MCP AI Hub, krystal-audio, and krystal-displays.
 

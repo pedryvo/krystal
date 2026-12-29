@@ -422,7 +422,7 @@ pub fn draw_multi_layer_shadow(
     Ok(())
 }
 
-/// Renders a KDE 3.5 / Aero vertical scrollbar track and draggable thumb using
+/// Renders a Krystal / Aero vertical scrollbar track and draggable thumb using
 /// [`ThemeManifest`] tokens.
 pub fn draw_classic_scrollbar(
     pixmap: &mut Pixmap,
@@ -571,7 +571,7 @@ pub fn draw_classic_scrollbar(
             None,
         );
 
-        // Classic KDE 3.5 / Aero center grip ridges.
+        // Classic Krystal / Aero center grip ridges.
         let grip_half_w = (inner_w * 0.28).max(2.0);
         let grip_cx = inner_x + inner_w * 0.5;
         let grip_cy = thumb_y + thumb_h * 0.5;

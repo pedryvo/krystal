@@ -143,7 +143,7 @@ impl AmarokPluginSlot {
                         monospace: false,
                     },
                     WidgetNode::Label {
-                        text: "Recorded in 2005; remastered for KDE 3.5.".to_string(),
+                        text: "Recorded in 2005; remastered for Krystal.".to_string(),
                         muted: true,
                         monospace: false,
                     },

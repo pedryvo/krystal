@@ -1,4 +1,4 @@
-//! `krystal-control` — Classic KDE 3.5 KControl binary for `krystal`.
+//! `krystal-control` — Classic Krystal KControl binary for `krystal`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -73,7 +73,7 @@ where
 }
 
 fn format_help() -> &'static str {
-    "krystal-control — KDE 3.5 Control Center (KControl)\n\
+    "krystal-control — Krystal Control Center (KControl)\n\
      \n\
      USAGE:\n\
        krystal-control [OPTIONS]\n\

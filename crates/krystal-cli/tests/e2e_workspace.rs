@@ -487,7 +487,7 @@ async fn e2e_cross_crate_contracts_ai_hub_files_amarok_compositor() {
         id: None,
         path: "/music/crystal_skies.flac".to_string(),
         title: "Crystal Skies".to_string(),
-        artist: "KDE 3.5 Ensemble".to_string(),
+        artist: "Krystal Ensemble".to_string(),
         album: "Plastik Echoes".to_string(),
         genre: "Ambient".to_string(),
         year: Some(2005),

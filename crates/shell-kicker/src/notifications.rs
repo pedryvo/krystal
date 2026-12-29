@@ -1,5 +1,5 @@
 //! Desktop Notification daemon (`org.freedesktop.Notifications`), queue/DND
-//! state manager (`NotificationCenter`), and classic KDE 3.5 passive popup
+//! state manager (`NotificationCenter`), and classic Krystal passive popup
 //! toast renderer (`NotificationToastRenderer`).
 
 use std::collections::{HashMap, VecDeque};
@@ -597,7 +597,7 @@ pub async fn serve_notifications_daemon(
     Ok(())
 }
 
-/// Renders classic KDE 3.5 passive popup toasts using `VectorThemeRenderer`, `TextEngine`, and `IconCache`.
+/// Renders classic Krystal passive popup toasts using `VectorThemeRenderer`, `TextEngine`, and `IconCache`.
 pub struct NotificationToastRenderer {
     manifest: ThemeManifest,
     renderer: VectorThemeRenderer,
@@ -678,7 +678,7 @@ impl NotificationToastRenderer {
         (width.max(1), height.max(1))
     }
 
-    /// Renders a single classic KDE 3.5 passive popup toast into an offscreen `tiny_skia::Pixmap`.
+    /// Renders a single classic Krystal passive popup toast into an offscreen `tiny_skia::Pixmap`.
     pub fn render_toast(&mut self, notification: &Notification) -> Result<Pixmap> {
         let (width, height) = self.toast_size_physical(notification);
         let ctx = RenderContext::new(self.scale_factor, width, height);
@@ -698,7 +698,7 @@ impl NotificationToastRenderer {
             .render_surface_to_pixmap(&ctx, SemanticSurface::Tooltip, total_bounds)
             .context("failed to render notification toast background")?;
 
-        // Classic KDE 3.5 passive popup titlebar strip
+        // Classic Krystal passive popup titlebar strip
         let header_h = metrics.titlebar_height.round().max(16.0) as u32;
         let header_bounds = RenderRect {
             x: 0,
@@ -1217,7 +1217,7 @@ mod tests {
             app_name: "Amarok".to_string(),
             app_icon: "amarok".to_string(),
             summary: "Now Playing: Plastik Dreams".to_string(),
-            body: "KDE 3.5 Classic Audio".to_string(),
+            body: "Krystal Classic Audio".to_string(),
             actions: vec![
                 "next".to_string(),
                 "Next".to_string(),

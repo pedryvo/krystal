@@ -8,7 +8,7 @@ use crate::error::ThemeError;
 pub enum WindowButtonLayout {
     /// Window controls positioned on the left edge (e.g., macOS-style).
     Left,
-    /// Window controls positioned on the right edge (classic KDE 3.5 Plastik/Keramik default).
+    /// Window controls positioned on the right edge (classic Krystal Plastik/Keramik default).
     #[default]
     Right,
 }
@@ -17,7 +17,7 @@ pub enum WindowButtonLayout {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextHintingMode {
-    /// Crisp pixel-grid-aligned hinting (classic KDE 3.5 look).
+    /// Crisp pixel-grid-aligned hinting (classic Krystal look).
     #[default]
     RigidGrid,
     /// Subpixel/smooth hinting optimized for high-DPI displays.

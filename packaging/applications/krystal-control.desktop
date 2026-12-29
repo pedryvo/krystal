@@ -2,7 +2,7 @@
 Type=Application
 Name=Krystal Control Center
 GenericName=Control Center
-Comment=Unified KDE 3.5-style Settings & System Control Center
+Comment=Unified Krystal-style Settings & System Control Center
 Exec=krystal-control
 TryExec=krystal-control
 Icon=kcontrol

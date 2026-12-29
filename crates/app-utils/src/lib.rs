@@ -1,4 +1,4 @@
-//! `app-utils` — 10 lightweight KDE 3.5-inspired mini-utilities, classic micro-games, and KControl.
+//! `app-utils` — 10 lightweight Krystal-inspired mini-utilities, classic micro-games, and KControl.
 
 pub mod blocks;
 pub mod calc;

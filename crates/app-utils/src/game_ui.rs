@@ -1,4 +1,4 @@
-//! Shared HiDPI rendering, color derivation, and input helpers for classic KDE 3.5 games.
+//! Shared HiDPI rendering, color derivation, and input helpers for classic Krystal games.
 
 use theme_engine::{
     RenderContext, RenderRect, SemanticWidget, TextEngine, TextStyle, ThemeError, ThemeManifest,

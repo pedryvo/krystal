@@ -327,7 +327,7 @@ fn window_button_layout_left_vs_right_pixel_placement() {
 #[test]
 fn text_engine_rasterizes_all_scales_and_hinting_modes() {
     let presets = load_official_presets();
-    let sample = "KDE 3.5 Desktop — HiDPI 123";
+    let sample = "Krystal Desktop — HiDPI 123";
     let text_color = [16, 20, 24, 255];
 
     for manifest in &presets {

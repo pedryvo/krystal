@@ -295,7 +295,7 @@ id = "org.krystal.clock"
 name = "Analog Clock"
 version = "0.2.0"
 icon = "clock"
-description = "Classic KDE 3.5 clock applet"
+description = "Classic Krystal clock applet"
 
 [extension]
 slot = "kicker_applet"

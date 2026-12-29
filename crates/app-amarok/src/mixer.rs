@@ -763,8 +763,8 @@ pub fn generate_pipewire_eq_config(state: &EqualizerState) -> String {
     out.push_str("context.modules = [\n");
     out.push_str("  { name = libpipewire-module-filter-chain\n");
     out.push_str("    args = {\n");
-    out.push_str("      node.description = \"KDE 3.5 10-Band Equalizer Sink\"\n");
-    out.push_str("      media.name       = \"KDE 3.5 10-Band Equalizer\"\n");
+    out.push_str("      node.description = \"Krystal 10-Band Equalizer Sink\"\n");
+    out.push_str("      media.name       = \"Krystal 10-Band Equalizer\"\n");
     out.push_str("      filter.graph = {\n");
     out.push_str("        nodes = [\n");
 
@@ -1255,7 +1255,7 @@ impl WindowApp for AudioMixerWindow {
         draw_text_at(
             &mut pixmap,
             &mut self.text_engine,
-            "KDE 3.5 Audio Mixer & 10-Band Equalizer",
+            "Krystal Audio Mixer & 10-Band Equalizer",
             &title_style,
             ctx.scale_factor,
             colors.text_rgba,
@@ -2280,7 +2280,7 @@ mod tests {
         let written = write_pipewire_eq_config(&eq, Some(&target)).expect("write eq conf");
         assert_eq!(written, target);
         let read_back = std::fs::read_to_string(&written).expect("read eq conf");
-        assert!(read_back.contains("KDE 3.5 10-Band Equalizer"));
+        assert!(read_back.contains("Krystal 10-Band Equalizer"));
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
 

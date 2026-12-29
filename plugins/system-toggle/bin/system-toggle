@@ -58,8 +58,8 @@ ACTIONS: list[dict[str, Any]] = [
     {
         "id": "theme-switch:plastik",
         "category": "theme_switch",
-        "title": "Switch Theme: Plastik (KDE 3.5)",
-        "subtitle": "Apply classic KDE 3.5 Plastik theme via theme-engine",
+        "title": "Switch Theme: Plastik (Krystal)",
+        "subtitle": "Apply classic Krystal Plastik theme via theme-engine",
         "icon": "preferences-desktop-theme",
         "keywords": ["theme", "plastik", "kde", "style"],
         "ipc": {"service": "theme-engine", "method": "theme.set", "params": {"theme_id": "plastik", "sync_external": True}},

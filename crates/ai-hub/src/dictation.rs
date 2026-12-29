@@ -615,7 +615,7 @@ mod tests {
                 "ready": true,
                 "phase": "idle",
                 "last": {
-                    "text": "Hello KDE 3.5",
+                    "text": "Hello Krystal",
                     "language": "en"
                 }
             }"#
@@ -625,7 +625,7 @@ mod tests {
         let st = client.status().expect("status");
         assert!(st.ready);
         assert_eq!(st.phase, DictationPhase::Idle);
-        assert_eq!(st.last_dictation.as_deref(), Some("Hello KDE 3.5"));
+        assert_eq!(st.last_dictation.as_deref(), Some("Hello Krystal"));
     }
 
     #[test]

@@ -53,10 +53,10 @@ impl From<fdo::Error> for TrayError {
 }
 
 // ---------------------------------------------------------------------------
-// Classic KDE 3.5 Clock Formatter
+// Classic Krystal Clock Formatter
 // ---------------------------------------------------------------------------
 
-/// Day of week for classic KDE 3.5 clock date tooltips.
+/// Day of week for classic Krystal clock date tooltips.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weekday {
     Monday,
@@ -178,11 +178,11 @@ impl ClockDateTime {
 pub struct FormattedClock {
     /// Panel clock label (`HH:MM` or `HH:MM:SS`).
     pub time_text: String,
-    /// Hover tooltip in classic KDE 3.5 format (`Weekday, Month Day, Year`).
+    /// Hover tooltip in classic Krystal format (`Weekday, Month Day, Year`).
     pub tooltip_text: String,
 }
 
-/// Classic KDE 3.5 Kicker clock formatter.
+/// Classic Krystal Kicker clock formatter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClockFormatter {
     /// Whether to include seconds (`HH:MM:SS` vs `HH:MM`).

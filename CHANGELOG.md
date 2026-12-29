@@ -13,7 +13,7 @@ All notable changes to **Krystal** (`krystal`) are documented in this file.
   - **Kadenza (`kadenza`):** 3-pane music player with SQLite FTS5 search, `lofty` metadata/cover art, `rodio` playback, and MPRIS2.
   - **Krystal Audio & EQ (`krystal-audio`):** PipeWire mixer and 10-band graphic equalizer.
   - **Krystal Displays (`krystal-displays`):** HyprMon-style 2D monitor arrangement and HiDPI/VRR configurator.
-  - **Krystal Control Center (`krystal-control`):** Unified KDE 3.5-style settings hub.
+  - **Krystal Control Center (`krystal-control`):** Unified Krystal-style settings hub.
   - **Mini-Apps (`krystal-apps`):** 7 utilities (`calc`, `notes`, `shot`, `view`, `sysmon`, `colors`, `timer`) and 3 classic games (`mines`, `blocks`, `memory`).
 - **AI Hub & Voice (`ai-hub`):** Native MCP server, KRunner AI (`Alt+F2` / `Super+Space`), clipboard daemon, Superwhisper dictation (`Super+D`), and 13 sandboxed declarative plugins (`plugin-host`).
 - **CLI & Packaging (`krystal-cli`, `packaging/`, `scripts/`):** `krystal` CLI, `krystal-session` supervisor, `krystal doctor`, and automated Arch (`pacman`), Debian/Ubuntu (`apt`), and Fedora/RHEL (`dnf`) repository builders.

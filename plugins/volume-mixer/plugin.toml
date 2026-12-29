@@ -3,7 +3,7 @@ id = "org.krystal.volume-mixer"
 name = "Volume Mixer"
 version = "0.1.0"
 icon = "audio-volume-high"
-description = "PipeWire volume indicator, mute toggle, and KDE 3.5 Audio Mixer launcher for Kicker"
+description = "PipeWire volume indicator, mute toggle, and Krystal Audio Mixer launcher for Kicker"
 
 [extension]
 slot = "kicker_applet"

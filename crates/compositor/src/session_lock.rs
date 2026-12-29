@@ -1,5 +1,5 @@
 //! Wayland `ext-idle-notify-v1` and `ext-session-lock-v1` state machines,
-//! PAM/unix_chkpwd password verification, and classic KDE 3.5 offscreen
+//! PAM/unix_chkpwd password verification, and classic Krystal offscreen
 //! lockscreen rendering via [`theme_engine::VectorThemeRenderer`] and [`theme_engine::TextEngine`].
 
 use std::fmt;
@@ -17,7 +17,7 @@ use crate::protocols::IdleInhibitTracker;
 use crate::render_pipeline::composite_straight_text_onto_premul_pixmap;
 use crate::ssd::FractionalScale;
 
-/// Logical dimensions of the classic KDE 3.5 lock dialog before `scale_factor` scaling.
+/// Logical dimensions of the classic Krystal lock dialog before `scale_factor` scaling.
 const DIALOG_LOGICAL_WIDTH: u32 = 420;
 const DIALOG_LOGICAL_HEIGHT: u32 = 240;
 
@@ -594,7 +594,7 @@ pub struct LockScreenFrame {
     pub rgba: Vec<u8>,
 }
 
-/// Renders the classic KDE 3.5 session lock dialog using [`VectorThemeRenderer`]
+/// Renders the classic Krystal session lock dialog using [`VectorThemeRenderer`]
 /// and [`TextEngine`] (`cosmic-text`), deriving all colors, metrics, and fonts from [`ThemeManifest`].
 pub struct LockScreenRenderer {
     manifest: ThemeManifest,
@@ -628,7 +628,7 @@ impl LockScreenRenderer {
         &self.manifest
     }
 
-    /// Renders a full-screen lock overlay with a centered classic KDE 3.5 unlock dialog.
+    /// Renders a full-screen lock overlay with a centered classic Krystal unlock dialog.
     pub fn render_lock_screen(
         &mut self,
         physical_width: u32,
@@ -659,7 +659,7 @@ impl LockScreenRenderer {
             backdrop_bottom,
         );
 
-        // Centered classic KDE 3.5 dialog dimensions scaled by physical `scale_factor`.
+        // Centered classic Krystal dialog dimensions scaled by physical `scale_factor`.
         let dialog_w = scale
             .scale_logical_size(DIALOG_LOGICAL_WIDTH)
             .min(physical_width.max(1));
@@ -721,7 +721,7 @@ impl LockScreenRenderer {
         let pad = metrics.padding.round().max(4.0) as u32;
 
         let title_text = self.text_engine.rasterize_text(
-            "Desktop Session Locked — KDE 3.5",
+            "Desktop Session Locked — Krystal",
             ctx.scale_factor,
             self.manifest.text.hinting_mode,
             text_rgba,

@@ -156,7 +156,7 @@ impl SsdMargins {
 /// Layout mode for a single virtual workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WorkspaceLayoutMode {
-    /// Classic KDE 3.5 stacking/floating mode (default).
+    /// Classic Krystal stacking/floating mode (default).
     #[default]
     Floating,
     /// Automatic non-overlapping tiling mode.

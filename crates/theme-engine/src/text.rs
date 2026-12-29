@@ -554,7 +554,7 @@ mod tests {
     #[test]
     fn offscreen_rasterization_scales_with_hidpi_factors() {
         let mut engine = TextEngine::new();
-        let text = "KDE 3.5 Plastik";
+        let text = "Krystal Plastik";
         let color = [0x1A, 0x1D, 0x21, 0xFF];
 
         let m1 = engine.measure_text(text, 1.0, TextHintingMode::RigidGrid);

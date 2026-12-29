@@ -1,4 +1,4 @@
-//! Classic falling-blocks (Tetris) micro-game for KDE 3.5.
+//! Classic falling-blocks (Tetris) micro-game for Krystal.
 
 use crate::game_ui::{
     KEYSYM_DOWN, KEYSYM_LEFT, KEYSYM_P_LOWER, KEYSYM_P_UPPER, KEYSYM_R_LOWER, KEYSYM_R_UPPER,
@@ -577,7 +577,7 @@ impl BlocksApp {
 
 impl WindowApp for BlocksApp {
     fn title(&self) -> &str {
-        "KBlocks — KDE 3.5"
+        "KBlocks — Krystal"
     }
 
     fn initial_size(&self) -> (u32, u32) {

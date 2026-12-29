@@ -2,7 +2,7 @@
 //!
 //! Captures the active Wayland primary selection (with clipboard fallback),
 //! builds structured AI prompts and response formatting for the 5 built-in
-//! KDE 3.5-style quick actions (*Explain*, *Translate*, *Summarize*,
+//! Krystal-style quick actions (*Explain*, *Translate*, *Summarize*,
 //! *Refactor*, *Save Note*), persists quick-notes, and computes a HiDPI
 //! `SelectionMenuLayout` derived strictly from `theme_engine::ThemeManifest`
 //! and `theme_engine::RenderContext`.
@@ -275,7 +275,7 @@ impl ClipboardSource for MockClipboardSource {
     }
 }
 
-/// The 5 built-in KDE 3.5-style Global Selection Actions.
+/// The 5 built-in Krystal-style Global Selection Actions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SelectionAction {
@@ -416,7 +416,7 @@ pub fn build_prompt(
     })
 }
 
-/// Formatted AI response ready for display in the KDE 3.5 popup/card.
+/// Formatted AI response ready for display in the Krystal popup/card.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FormattedResponse {
     pub action: SelectionAction,
@@ -580,7 +580,7 @@ pub struct SelectionMenuItemLayout {
     pub selected: bool,
 }
 
-/// Complete HiDPI physical-pixel layout for the KDE 3.5-style floating action menu.
+/// Complete HiDPI physical-pixel layout for the Krystal-style floating action menu.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelectionMenuLayout {
     pub scale_factor: f32,
@@ -955,7 +955,7 @@ mod tests {
 
         let mut menu = SelectionActionMenu::new(&notes_file);
         let first_source = MockClipboardSource::new()
-            .with_primary("First KDE 3.5 note", "text/plain;charset=utf-8");
+            .with_primary("First Krystal note", "text/plain;charset=utf-8");
         menu.capture_from(&first_source).expect("capture first");
         let first_saved = menu.execute_save_note().expect("save first note");
         assert_eq!(first_saved.path, notes_file);
@@ -967,7 +967,7 @@ mod tests {
         menu.execute_save_note().expect("save second note");
 
         let contents = fs::read_to_string(&notes_file).expect("read notes file");
-        assert!(contents.contains("First KDE 3.5 note"));
+        assert!(contents.contains("First Krystal note"));
         assert!(contents.contains(", primary)"));
         assert!(contents.contains("Second clipboard note"));
         assert!(contents.contains(", clipboard)"));

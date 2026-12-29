@@ -1,4 +1,4 @@
-//! Classic KMines (Minesweeper) micro-game for KDE 3.5.
+//! Classic KMines (Minesweeper) micro-game for Krystal.
 
 use crate::game_ui::{
     KEYSYM_1, KEYSYM_2, KEYSYM_3, KEYSYM_R_LOWER, KEYSYM_R_UPPER, LogicalRect, SimpleRng,
@@ -547,7 +547,7 @@ impl MinesApp {
 
 impl WindowApp for MinesApp {
     fn title(&self) -> &str {
-        "KMines — KDE 3.5"
+        "KMines — Krystal"
     }
 
     fn initial_size(&self) -> (u32, u32) {

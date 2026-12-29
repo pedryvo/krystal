@@ -134,7 +134,7 @@ pub enum DictationCommand {
 #[must_use]
 pub fn help_text() -> String {
     format!(
-        "krystal {version} — KDE 3.5-inspired Wayland desktop CLI\n\
+        "krystal {version} — Krystal-inspired Wayland desktop CLI\n\
          \n\
          USAGE:\n\
          \x20 krystal [GLOBAL FLAGS] <COMMAND> [ARGS]\n\

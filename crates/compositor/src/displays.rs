@@ -1043,7 +1043,7 @@ impl DisplayManagerWindow {
 
 impl WindowApp for DisplayManagerWindow {
     fn title(&self) -> &str {
-        "KDE 3.5 Display Arrangement (HyprMonFG)"
+        "Krystal Display Arrangement (HyprMonFG)"
     }
 
     fn initial_size(&self) -> (u32, u32) {
