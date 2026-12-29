@@ -1,23 +1,30 @@
 # Especificação de Chrome e `window_button_style`
 
-Este documento define a arquitetura visual de botões de barra de título e bordas do **Krystal**, suportada diretamente pelo campo `window_button_style` em `ThemeManifest` (`crates/theme-engine/src/manifest.rs`) e renderizada em `crates/theme-engine/src/vector.rs`.
+Este documento detalha as métricas de janela históricas (Windows Vista/7, Windows Longhorn e macOS Aqua) e os **6 presets de `window_button_style`** implementados em `crates/theme-engine/src/manifest.rs` e `crates/theme-engine/src/vector.rs`.
 
-## Tokens Comuns de Vidro & Luz
+## 1. Métricas Históricas de Moldura
 
-- **Borda dupla (Double Border):** aresta externa mais escura (`border`/`shadow`) + fio interno luminoso de `1px` físico (`highlight` ~60–75% alpha).
-- **Reflexo especular (Top-Half Gloss):** overlay semitransparente cobrindo os ~45–50% superiores do botão ou da barra de título.
-- **HiDPI-first:** todo raio, espessura de traço e glifo é multiplicado pelo `scale_factor` físico informado pelo compositor (mínimo `1px` físico).
-- **Estado inativo:** botões perdem saturação/contraste e usam tons derivados de `panel` / `text` sem perder legibilidade.
+| Sistema | Métrica oficial / de referência | Detalhe técnico |
+|---|---|---|
+| **Windows Vista / 7 Aero** | Moldura padrão de **`4px`** | Controlada por `PaddedBorderWidth` (`-60`, fórmula `-15 × px = 4px`), podendo ir até `1px` mínimo; `4px` equilibra estética e hit-testing de redimensionamento. |
+| **Windows Longhorn Plex / Slate** | Transição de blocos para orbes/abas | Introduziu molduras translúcidas (`Plex`, build 3683), variante grafite fosca (`Slate`, builds 405x) e o *glow* vermelho de hover no Fechar. |
+| **macOS Aqua (pinstripe)** | Barra `~26px` + textura listrada vertical | Textura sutil branca/cinza dando profundidade sob controles translúcidos. |
+| **macOS Aqua (brushed metal)** | Borda lateral de **`14px`** | Reservada no HIG (2004–2005) para apps de mídia (ex.: iTunes/QuickTime), nunca para diálogos padrão. |
 
-## Presets de `window_button_style`
+## 2. Presets Implementados (`window_button_style`)
 
-| Valor TOML | Enum Rust | Descrição visual | Origem / Referência |
+| Valor TOML | Enum Rust | Descrição visual | Origem |
 |---|---|---|---|
-| `plastik_bevel` | `PlastikBevel` | Botões quadrados com chanfro 3D clássico e glifos nítidos (`_`, `□`, `×`). | Plastik clássico (2005) |
-| `aqua_dots` | `AquaDots` | Três esferas semáforo (vermelho / âmbar / verde) com brilho especular superior e aro fino. | macOS Aqua HIG |
-| `aero_glass` | `AeroGlass` | Pílulas de vidro translúcidas conectadas/agrupadas com realce interno claro e destaque vermelho luminoso no botão Fechar. | Windows Vista / 7 (`7.css`) |
-| `liquid_orb` | `LiquidOrb` | Orbes vítreos translúcidos tingidos pelo `accent` do tema, com cúpula especular dupla. | Mosfet Liquid / Crystal |
-| `longhorn_tabs` | `LonghornTabs` | Abas foscas arredondadas encaixadas na moldura superior da janela, com acento discreto no Fechar. | Windows Longhorn (Plex / Slate) |
-| `minimal_pill` | `MinimalPill` | Cápsula translúcida minimalista contendo traços geométricos finos para quem prefere o vidro Aero mais limpo. | Aero moderno |
+| `plastik_bevel` | `PlastikBevel` | Quadrados chanfrados 3D com glifos nítidos (`_`, `□`, `×`). | Plastik clássico (2005) |
+| `aqua_dots` | `AquaDots` | Esferas semáforo (`#ED6A5F→#D33F31`, `#F6BE50→#D99B26`, `#61C555→#359B2E`; inativo `#D1D0D2`) com cúpula especular. | macOS Aqua HIG |
+| `aero_glass` | `AeroGlass` | Pílulas translúcidas agrupadas com borda interna clara de `1px` e destaque vermelho luminoso no Fechar. | Windows Vista / 7 (`7.css`) |
+| `liquid_orb` | `LiquidOrb` | Orbes vítreos translúcidos tingidos pelo `accent` do tema com brilho especular superior. | Mosfet Liquid |
+| `longhorn_tabs` | `LonghornTabs` | Abas arredondadas foscas encaixadas rentes ao topo da barra de título. | Windows Longhorn (Plex / Slate) |
+| `minimal_pill` | `MinimalPill` | Cápsula única translúcida com traços geométricos finos. | Aero moderno |
 
-> **Nota sobre posição:** `window_button_style` é independente de `window_button_layout` (`left` ou `right`). Isso permite, por exemplo, usar `aqua_dots` à esquerda ou à direita, ou `aero_glass` no estilo que o usuário preferir via `krystal-control`.
+> **Ortogonalidade:** `window_button_style` é independente de `window_button_layout` (`left` / `right`) — qualquer estilo funciona de ambos os lados e pode ser alternado ao vivo em `krystal-control` (`Appearance & Themes → Window Button Style`).
+
+## 3. Camadas de Borda Dupla (Double-Rim)
+1. **Aresta externa escura** (`border` ou `shadow` ~65% alpha) para separar a janela do wallpaper.
+2. **Fio interno luminoso** (`highlight` ~60–75% alpha, `1px` físico) simulando refração na aresta polida do vidro.
+3. **Faixa especular superior** (`highlight` ~40–45% alpha nos primeiros ~48% verticais) dando volume imediato sem poluir os glifos.

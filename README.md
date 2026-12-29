@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--17-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--22-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -25,6 +25,7 @@
   <a href="#-everything-built-in">Built-In Apps</a> •
   <a href="#-keybindings--customization">Keybindings</a> •
   <a href="#-ai-hub-voice--omarchy-cli">AI & Voice</a> •
+  <a href="docs/design/README.md">Design DB</a> •
   <a href="#-multi-distro-packages">Packages</a> •
   <a href="#-architecture">Architecture</a>
 </p>
@@ -40,7 +41,10 @@ When a release is tagged, GitHub Actions builds and publishes signed-ready packa
 ```bash
 # Arch Linux (pacman)
 echo -e "\n[krystal]\nSigLevel = Optional TrustAll\nServer = https://pedryvo.github.io/krystal/arch" | sudo tee -a /etc/pacman.conf
-sudo pacman -Syu krystal
+sudo pacman -Sy krystal
+
+# Note for Omarchy users: run `omarchy update` instead of direct `pacman -Syu`,
+# or install just the package with `sudo pacman -Sy krystal`.
 
 # Debian / Ubuntu (APT)
 echo "deb [trusted=yes] https://pedryvo.github.io/krystal/apt ./" | sudo tee /etc/apt/sources.list.d/krystal.list
@@ -96,12 +100,17 @@ Modern Linux desktops often force a choice between **minimalist tiling composito
 
 Every window titlebar (SSD), panel, popup, notification toast, and mini-app is rendered procedurally in physical pixels using **`theme-engine`** (`themes/*.toml`) with **WCAG AA contrast verification**, **Flutter-inspired spring motion**, **cursor-tracking specular glow**, **double-rim glass bevels**, and **procedural SVG wallpapers**:
 
-| Preset | Inspiration | Signature Visuals | Palette Swatches |
-| :--- | :--- | :--- | :--- |
-| **`plastik`** *(Default)* | Krystal (2005) | Crisp `1px` physical 3D bevels, subtle gradients, `2–3px` corners, right-aligned buttons, rigid pixel-grid font hinting | ![Steel Blue](https://img.shields.io/badge/-%23418EDC-418EDC?style=flat-square) ![Classic Silver](https://img.shields.io/badge/-%23EFEFEF-EFEFEF?style=flat-square) ![Active Slate](https://img.shields.io/badge/-%23678DB2-678DB2?style=flat-square) |
-| **`liquid-glass`** | Mosfet Liquid (Krystal) | Glossy gel buttons, translucent Kicker & menus, soft white top-edge specular highlight, light blur | ![Liquid Cyan](https://img.shields.io/badge/-%231C6BC4-1C6BC4?style=flat-square) ![Gel White](https://img.shields.io/badge/-%23EEF5FA-EEF5FA?style=flat-square) ![Deep Glass](https://img.shields.io/badge/-%231F4E78-1F4E78?style=flat-square) |
-| **`aqua-fruit-2000`** | iMac G3 / OS X Jaguar–Panther | Translucent *Bondi Blue*, *Tangerine*, *Strawberry* & *Graphite* accents, specular pill buttons, pinstripes, left traffic-light buttons | ![Bondi Blue](https://img.shields.io/badge/-%2300728F-00728F?style=flat-square) ![Tangerine](https://img.shields.io/badge/-%23F28500-F28500?style=flat-square) ![Strawberry](https://img.shields.io/badge/-%23E63946-E63946?style=flat-square) ![Graphite](https://img.shields.io/badge/-%236C757D-6C757D?style=flat-square) |
-| **`frutiger-aero`** | Aero Era (2006–2009) | High-translucency glass panels & titlebars powered by **Dual Kawase Blur** (GLSL), diagonal glass reflections, multi-layer shadows | ![Aero Sky](https://img.shields.io/badge/-%231673B2-1673B2?style=flat-square) ![Aurora Mint](https://img.shields.io/badge/-%2338BDF8-38BDF8?style=flat-square) ![Glass Mist](https://img.shields.io/badge/-%231B3B5A-1B3B5A?style=flat-square) |
+| Preset | Inspiration | Button Style (`window_button_style`) | Signature Visuals | Palette Swatches |
+| :--- | :--- | :--- | :--- | :--- |
+| **`plastik`** *(Default)* | Krystal (2005) | `plastik_bevel` *(right)* | Crisp `1px` physical 3D bevels, subtle gradients, `2–3px` corners, rigid pixel-grid font hinting | ![Steel Blue](https://img.shields.io/badge/-%23418EDC-418EDC?style=flat-square) ![Classic Silver](https://img.shields.io/badge/-%23EFEFEF-EFEFEF?style=flat-square) ![Active Slate](https://img.shields.io/badge/-%23678DB2-678DB2?style=flat-square) |
+| **`liquid-glass`** | Mosfet Liquid (Krystal) | `liquid_orb` *(right)* | Glossy gel buttons, translucent Kicker & menus, soft white top-edge specular highlight, light blur | ![Liquid Cyan](https://img.shields.io/badge/-%231C6BC4-1C6BC4?style=flat-square) ![Gel White](https://img.shields.io/badge/-%23EEF5FA-EEF5FA?style=flat-square) ![Deep Glass](https://img.shields.io/badge/-%231F4E78-1F4E78?style=flat-square) |
+| **`aqua-fruit-2000`** | iMac G3 / OS X Jaguar–Panther | `aqua_dots` *(left)* | Translucent *Bondi Blue*, *Tangerine*, *Strawberry* & *Graphite* accents, specular traffic-light orbs, pinstripes | ![Bondi Blue](https://img.shields.io/badge/-%2300728F-00728F?style=flat-square) ![Tangerine](https://img.shields.io/badge/-%23F28500-F28500?style=flat-square) ![Strawberry](https://img.shields.io/badge/-%23E63946-E63946?style=flat-square) ![Graphite](https://img.shields.io/badge/-%236C757D-6C757D?style=flat-square) |
+| **`frutiger-aero`** | Aero Era (2006–2009) | `aero_glass` *(right)* | High-translucency glass panels & titlebars powered by **Dual Kawase Blur** (GLSL), diagonal reflections, glowing red Close pill | ![Aero Sky](https://img.shields.io/badge/-%231673B2-1673B2?style=flat-square) ![Aurora Mint](https://img.shields.io/badge/-%2338BDF8-38BDF8?style=flat-square) ![Glass Mist](https://img.shields.io/badge/-%231B3B5A-1B3B5A?style=flat-square) |
+
+All **6 `window_button_style` presets** (`plastik_bevel`, `aqua_dots`, `aero_glass`, `liquid_orb`, `longhorn_tabs`, `minimal_pill`) are orthogonal to `window_button_layout` (`left` / `right`) and selectable live in **`krystal-control`** (*Appearance & Themes*).
+
+> [!TIP]
+> Explore the full visual research database (CARI, `frutiger-aero.org`, `7.css`, `Frutiger.js`, Windows Longhorn/Vista, macOS Aqua, Crystal SVG iconography & GLSL glass shader math) in **[`docs/design/`](docs/design/README.md)**.
 
 Switching themes (`krystal theme set frutiger-aero`) hot-reloads the compositor, shell, apps, and automatically syncs **Ghostty, Kitty, Alacritty, Foot, GTK 3/4, qt5ct/qt6ct/Kvantum**, and your **wallpaper** (pair with GPU-accelerated **Ghostty** or **Kitty** via `krystal-terminal.desktop`).
 
@@ -114,8 +123,9 @@ Switching themes (`krystal theme set frutiger-aero`) hot-reloads the compositor,
 - **Hybrid Stacking + Tiling:** Classic floating windows by default; `Super+T` / `Super+Arrows` tiles workspaces while preserving SSD borders.
 - **HyprMon-Style Display Manager (`krystal-displays`):** Drag-and-drop 2D monitor arrangement with magnetic edge snapping, resolution/Hz, fractional HiDPI scale (`1.0x`–`2.0x`), rotation, VRR, and persistent `~/.config/krystal/monitors.toml`.
 - **Animated Multi-Monitor Virtual Desktops:** Each virtual desktop owns its own window group across all connected monitors, with **5 selectable switch animations** (`SlideHorizontal`, `CubeRotate`, `CrossFade`, `ZoomOutIn`, `Instant`) configurable in `krystal-displays` or `krystal workspace anim <style>`.
-- **Krystal Control Center (`krystal-control`):** Unified Krystal-style (`KControl`) Settings & System Control Center with tree navigation across Appearance, Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`krystal control [section]`).
+- **Krystal Control Center (`krystal-control`):** Unified Control Center with tree navigation across Appearance (**Theme Preset**, **Window Button Style**, **XDG Icon Theme**, **UI/Mono Font discovery & User Font Manager**), Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`krystal control [section]`).
 - **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`), configurable stiffness presets (`Subtle`, `Classic Compiz`, `Super Jelly`), and open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`) — configurable live in `krystal-control` (`Desktops & Displays`) and applied via `compositor.effects.set` IPC.
+- **GPU-First Rendering Pipeline:** GLES `#version 100` shaders for virtual desktop transitions (`gpu_transitions.rs`), 4×4 wobbly mesh (`GlesWobblyRenderer`), SDF SSD chrome with bounded LRU cache, shelf-packing `TextureAtlas` (`gpu_renderer.rs`), and Dual Kawase blur scheduling for **Krystal Spotlight Vitral**.
 
 ### 🎵 Audio Mixer, 10-Band EQ & Kadenza
 - **Kadenza (`kadenza` in `app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
@@ -186,7 +196,7 @@ center = true
 
 ## 🤖 AI Hub, Voice & Omarchy CLI
 
-- **KRunner AI (`Alt+F2` / `Super+Space`):** Sub-50ms launcher routing apps, `calc-convert` / `quick-notes` / `system-toggle`, and multi-step natural language commands via **MCP (Model Context Protocol)**.
+- **Krystal Spotlight (Vitral) & KRunner AI (`Alt+F2` / `Super+Space`):** Incremental SQLite-indexed launcher (<5ms fuzzy search across 2,200+ entries, `.desktop` apps & Control Center deep-links), **always-on frosted vitral glass**, premultiplied HiDPI `cosmic-text` (`1.0x`–`2.0x`), Quick Look preview, `calc-convert` / `quick-notes` / `system-toggle`, and natural language commands via **MCP (Model Context Protocol)**.
 - **Superwhisper Voice Dictation (`Super+D`):** Native integration with `superwhisper` (`offline`, `offline_lite`, `cloud`), Kicker live indicator applet, and `krystal dictation <start|stop|toggle|status|read|transcribe>`.
 - **13 Sandboxed Declarative Plugins (`plugin.toml`):** Process-isolated JSON-RPC over stdio with env scrubbing & `bwrap` policies (`sysmon-mini`, `weather-glass`, `clipboard-history`, `media-mini-control`, `volume-mixer`, `dictation-superwhisper`, `calc-convert`, `quick-notes`, `system-toggle`, `batch-image-opt`, `ai-summarize-rename`, `lyrics-story`, `auto-playlist-mood`).
 
@@ -227,6 +237,11 @@ krystal/
 │   ├── app-utils/      # 10 curated mini-apps & classic micro-games (`krystal-apps`)
 │   ├── ai-hub/         # MCP daemon, LLM providers, KRunner AI, clipboard daemon & Superwhisper dictation
 │   └── krystal-cli/      # `krystal` CLI & `krystal-session` supervisor
+├── assets/
+│   └── icons/krystal/  # 318+ vendored Crystal SVG icons + Freedesktop XDG index.theme
+├── docs/
+│   ├── design/         # Frutiger Aero / Aqua / Longhorn research DB, palettes, shaders & chrome specs
+│   └── pages/          # GitHub Pages landing page (https://pedryvo.github.io/krystal/)
 ├── themes/             # plastik.toml, liquid-glass.toml, aqua-fruit-2000.toml, frutiger-aero.toml
 ├── plugins/            # 13 built-in declarative plugins
 ├── packaging/          # Arch PKGBUILD, Debian control, RPM spec, .desktop entries & portals.conf
@@ -258,6 +273,11 @@ krystal/
 | **Phase 15 — Configurable Keybindings** | Hyprland-style `~/.config/krystal/bindings.toml` & `bindings.conf`, `krystal init` generation, Control Center reference & package config | ✅ Completed |
 | **Phase 16 — Events, Scratchpad, Rules & Doctor** | `events.sock` NDJSON broadcast (`EventStreamServer`), `Super+S` Scratchpad, `windowrule` rules, Wayland protocols & `krystal doctor [--json]` | ✅ Completed |
 | **Phase 17 — Compiz Wobbly Windows & Effects** | Spring-physics Wobbly Windows (`Wobbly`/`JellyBounce`), `MagicLamp`/`ZoomFade`/`BurnDissolve` open/close/minimize effects, stiffness presets & `krystal-control` UI | ✅ Completed |
+| **Phase 18 — 4-Agent Audit & Polish** | Cross-crate visual, IPC, packaging, CI (`rustfmt` + `test-packaging.sh`), `CONTRIBUTING.md`, `CHANGELOG.md` & `SECURITY.md` pass | ✅ Completed |
+| **Phase 19 — Security, DRM & Xwayland Polish** | `SO_PEERCRED` socket auth, DPMS/DRM scanout plans, `XwaylandSocketPair`, Krate diff/context overlays, Kadenza auto-advance & live PipeWire EQ persistence | ✅ Completed |
+| **Phase 20 — Full Rebrand & XDG Icon Theme** | Complete Krystal / Krate / Kadenza naming, 318+ vendored SVG icons in `assets/icons/krystal/` with XDG `index.theme`, Frutiger Aero GitHub Pages & `social-preview.png` | ✅ Completed |
+| **Phase 21 — Krystal Spotlight (Vitral) & Font Manager** | Incremental SQLite Spotlight index, frosted vitral glass, HiDPI `cosmic-text`, Quick Look preview & user font install/uninstall in `krystal-control` | ✅ Completed |
+| **Phase 22 — GPU-First Shaders & Design DB** | GLES transition/wobbly/SDF shaders, `TextureAtlas`, `docs/design/` research database & 6 orthogonal `window_button_style` presets | ✅ Completed |
 
 ---
 
