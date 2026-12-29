@@ -152,6 +152,8 @@ pub struct KickerPanelState {
     clock_text: String,
     k_menu_open: bool,
     hovered_slot: Option<SlotKind>,
+    hover_intensity: f32,
+    pointer_x: Option<f32>,
 }
 
 impl KickerPanelState {
@@ -177,6 +179,8 @@ impl KickerPanelState {
             clock_text: "12:00".to_string(),
             k_menu_open: false,
             hovered_slot: None,
+            hover_intensity: 0.0,
+            pointer_x: None,
         }
     }
 
@@ -413,19 +417,74 @@ impl KickerPanelState {
             .collect()
     }
 
+    /// Returns the currently hovered `SlotKind`, if any.
+    pub fn hovered_slot(&self) -> Option<SlotKind> {
+        self.hovered_slot
+    }
+
+    /// Returns the current Aero hover-glow intensity in `[0.0, 1.0]`.
+    pub fn hover_intensity(&self) -> f32 {
+        self.hover_intensity
+    }
+
+    /// Returns the last tracked physical pointer X coordinate, if inside the panel.
+    pub fn pointer_x(&self) -> Option<f32> {
+        self.pointer_x
+    }
+
+    /// Clears pointer hover state (e.g. on pointer leave). Returns `true` if state changed.
+    pub fn clear_hover(&mut self) -> bool {
+        let changed = self.hovered_slot.is_some() || self.pointer_x.is_some();
+        self.hovered_slot = None;
+        self.pointer_x = None;
+        changed
+    }
+
+    /// Advances smooth Aero hover-glow interpolation by `dt_ms` milliseconds.
+    ///
+    /// Returns `true` while `hover_intensity` is actively transitioning (requiring a redraw)
+    /// and `false` once settled at its target value.
+    pub fn tick_hover(&mut self, dt_ms: f32) -> bool {
+        if !dt_ms.is_finite() || dt_ms <= 0.0 {
+            return false;
+        }
+        let target = if matches!(self.hovered_slot, Some(SlotKind::KButton | SlotKind::Taskbar)) {
+            1.0
+        } else {
+            0.0
+        };
+        let diff = target - self.hover_intensity;
+        if diff.abs() < 0.001 {
+            let changed = (self.hover_intensity - target).abs() > f32::EPSILON;
+            self.hover_intensity = target;
+            return changed;
+        }
+        // Smooth exponential ease-out (~160ms transition).
+        const HOVER_TAU_MS: f32 = 55.0;
+        let alpha = 1.0 - (-dt_ms / HOVER_TAU_MS).exp();
+        self.hover_intensity = (self.hover_intensity + diff * alpha).clamp(0.0, 1.0);
+        if (target - self.hover_intensity).abs() < 0.001 {
+            self.hover_intensity = target;
+        }
+        true
+    }
+
     /// Updates hover state from logical surface pointer coordinates. Returns `true` if redraw is needed.
     pub fn handle_pointer_motion(&mut self, logical_x: f64, logical_y: f64) -> bool {
         let ctx = self.render_context();
         let layout = self.compute_layout(&ctx);
-        let px = (logical_x * self.scale_factor as f64).round() as i32;
+        let phys_x = (logical_x * self.scale_factor as f64) as f32;
+        let px = phys_x.round() as i32;
         let py = (logical_y * self.scale_factor as f64).round() as i32;
         let next = layout.slot_at(px, py);
-        if next != self.hovered_slot {
-            self.hovered_slot = next;
-            true
-        } else {
-            false
-        }
+        let slot_changed = next != self.hovered_slot;
+        let pointer_moved = self
+            .pointer_x
+            .is_none_or(|prev| (prev - phys_x).abs() > 0.5)
+            && matches!(next, Some(SlotKind::KButton | SlotKind::Taskbar));
+        self.hovered_slot = next;
+        self.pointer_x = if next.is_some() { Some(phys_x) } else { None };
+        slot_changed || pointer_moved
     }
 
     /// Handles a pointer click at logical surface coordinates, returning the clicked `SlotKind`.
@@ -485,6 +544,18 @@ impl KickerPanelState {
             .render_widget_to_pixmap(ctx, widget, layout.k_button)
             .context("failed to render K-Button")?;
         composite_pixmap(dst, &btn_pixmap, layout.k_button.x, layout.k_button.y);
+
+        if self.hover_intensity > 0.0
+            && (self.hovered_slot == Some(SlotKind::KButton) || self.hovered_slot.is_none())
+        {
+            draw_aero_hover_glow(
+                dst,
+                layout.k_button,
+                self.pointer_x,
+                self.hover_intensity,
+                &self.manifest,
+            )?;
+        }
 
         let raster = self.text_engine.rasterize_text(
             "K",
@@ -552,6 +623,22 @@ impl KickerPanelState {
                 .render_widget_to_pixmap(ctx, widget, bounds)
                 .context("failed to render taskbar item")?;
             composite_pixmap(dst, &btn_pixmap, bounds.x, bounds.y);
+
+            let pointer_in_btn = self.pointer_x.is_some_and(|px| {
+                px >= bounds.x as f32 && px < (bounds.x + bounds.width as i32) as f32
+            });
+            if self.hover_intensity > 0.0
+                && self.hovered_slot == Some(SlotKind::Taskbar)
+                && pointer_in_btn
+            {
+                draw_aero_hover_glow(
+                    dst,
+                    bounds,
+                    self.pointer_x,
+                    self.hover_intensity,
+                    &self.manifest,
+                )?;
+            }
 
             let raster = self.text_engine.rasterize_text(
                 &task.title,
@@ -742,6 +829,79 @@ fn composite_pixmap(dst: &mut Pixmap, src: &Pixmap, x: i32, y: i32) {
     );
 }
 
+fn draw_aero_hover_glow(
+    dst: &mut Pixmap,
+    bounds: RenderRect,
+    pointer_x: Option<f32>,
+    intensity: f32,
+    manifest: &ThemeManifest,
+) -> Result<()> {
+    let intensity = intensity.clamp(0.0, 1.0);
+    if intensity <= 0.0 || bounds.width == 0 || bounds.height == 0 {
+        return Ok(());
+    }
+
+    let highlight = parse_hex_color(&manifest.colors.highlight)
+        .context("invalid manifest highlight color")?;
+    let accent =
+        parse_hex_color(&manifest.colors.accent).context("invalid manifest accent color")?;
+
+    let center_x = pointer_x
+        .unwrap_or(bounds.x as f32 + bounds.width as f32 * 0.5)
+        .clamp(bounds.x as f32, (bounds.x + bounds.width as i32) as f32);
+    let center_y = bounds.y as f32 + bounds.height as f32 * 0.85;
+    let radius = (bounds.width as f32 * 0.65).max(bounds.height as f32 * 1.1).max(4.0);
+
+    let center_color = tiny_skia::Color::from_rgba(
+        highlight.red(),
+        highlight.green(),
+        highlight.blue(),
+        0.42 * intensity,
+    )
+    .unwrap_or(highlight);
+    let mid_color = tiny_skia::Color::from_rgba(
+        accent.red(),
+        accent.green(),
+        accent.blue(),
+        0.22 * intensity,
+    )
+    .unwrap_or(accent);
+    let edge_color = tiny_skia::Color::from_rgba(accent.red(), accent.green(), accent.blue(), 0.0)
+        .unwrap_or(tiny_skia::Color::TRANSPARENT);
+
+    let Some(shader) = tiny_skia::RadialGradient::new(
+        tiny_skia::Point::from_xy(center_x, center_y),
+        tiny_skia::Point::from_xy(center_x, center_y),
+        radius,
+        vec![
+            tiny_skia::GradientStop::new(0.0, center_color),
+            tiny_skia::GradientStop::new(0.55, mid_color),
+            tiny_skia::GradientStop::new(1.0, edge_color),
+        ],
+        tiny_skia::SpreadMode::Pad,
+        Transform::identity(),
+    ) else {
+        return Ok(());
+    };
+
+    if let Some(rect) = tiny_skia::Rect::from_xywh(
+        bounds.x as f32,
+        bounds.y as f32,
+        bounds.width as f32,
+        bounds.height as f32,
+    ) {
+        let mut paint = tiny_skia::Paint {
+            shader,
+            anti_alias: true,
+            ..Default::default()
+        };
+        paint.blend_mode = tiny_skia::BlendMode::Screen;
+        dst.fill_rect(rect, &paint, Transform::identity(), None);
+    }
+
+    Ok(())
+}
+
 fn composite_centered_text(dst: &mut Pixmap, raster: &RasterizedText, bounds: RenderRect) {
     if raster.width == 0 || raster.height == 0 || raster.pixels.is_empty() {
         return;
@@ -907,5 +1067,65 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn hover_interpolation_and_aero_glow_rendering() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut state = KickerPanelState::new(manifest, 1.0, 1280);
+        state.set_tasks(vec![TaskbarItem {
+            window_id: 1,
+            app_id: "org.kde.konqueror".to_string(),
+            title: "Konqueror".to_string(),
+            focused: false,
+        }]);
+
+        assert!((state.hover_intensity() - 0.0).abs() < f32::EPSILON);
+        assert!(state.pointer_x().is_none());
+        assert!(!state.tick_hover(16.0));
+
+        let ctx = state.render_context();
+        let layout = state.compute_layout(&ctx);
+
+        // Move pointer into KButton
+        let kx = (layout.k_button.x + layout.k_button.width as i32 / 2) as f64;
+        let ky = (layout.k_button.y + layout.k_button.height as i32 / 2) as f64;
+        assert!(state.handle_pointer_motion(kx, ky));
+        assert_eq!(state.hovered_slot(), Some(SlotKind::KButton));
+        assert!(state.pointer_x().is_some());
+
+        let baseline = state.render_offscreen().expect("render baseline");
+
+        // Tick hover intensity upward smoothly
+        assert!(state.tick_hover(16.0));
+        let mid_intensity = state.hover_intensity();
+        assert!(mid_intensity > 0.0 && mid_intensity < 1.0);
+
+        for _ in 0..30 {
+            state.tick_hover(16.0);
+        }
+        assert!((state.hover_intensity() - 1.0).abs() < 0.001);
+        assert!(!state.tick_hover(16.0));
+
+        let hovered_k = state.render_offscreen().expect("render hovered KButton");
+        assert_ne!(baseline.data(), hovered_k.data());
+
+        // Move pointer into Taskbar
+        let tx = (layout.taskbar.x + 20) as f64;
+        let ty = (layout.taskbar.y + layout.taskbar.height as i32 / 2) as f64;
+        assert!(state.handle_pointer_motion(tx, ty));
+        assert_eq!(state.hovered_slot(), Some(SlotKind::Taskbar));
+        let hovered_task = state.render_offscreen().expect("render hovered taskbar");
+        assert!(hovered_task.pixels().iter().any(|px| px.alpha() > 0));
+
+        // Clear hover -> fades back to 0.0
+        assert!(state.clear_hover());
+        assert!(state.tick_hover(16.0));
+        assert!(state.hover_intensity() < 1.0);
+        for _ in 0..40 {
+            state.tick_hover(16.0);
+        }
+        assert!((state.hover_intensity() - 0.0).abs() < f32::EPSILON);
+        assert!(!state.tick_hover(16.0));
     }
 }

@@ -1453,8 +1453,18 @@ impl FileManagerRenderer {
             layout.splitter_bounds.y,
         );
 
-        // 7. Right pane: Icon Grid / Detail List
+        // 7. Right pane: Icon Grid / Detail List (or illustrated empty state)
         fill_rounded_rect(&mut dst, layout.right_pane_bounds, surface_color, 0.0);
+        if layout.item_cells.is_empty() {
+            render_empty_folder_state(
+                &self.renderer,
+                &mut self.text_engine,
+                &mut dst,
+                ctx,
+                layout.right_pane_bounds,
+                &metrics,
+            )?;
+        }
         let active_tab = state.active_tab();
         let item_icon_logical = match active_tab.view_mode {
             ViewMode::IconGrid => manifest.metrics.icon_sizes.large.round().max(16.0) as u32,
@@ -1552,6 +1562,84 @@ impl FileManagerRenderer {
 
         Ok(dst)
     }
+}
+
+/// Renders an illustrated empty-directory state (Crystal SVG `folder` icon + helpful message)
+/// centered inside `bounds`.
+pub fn render_empty_folder_state(
+    renderer: &VectorThemeRenderer,
+    text_engine: &mut TextEngine,
+    dst: &mut Pixmap,
+    ctx: &RenderContext,
+    bounds: RenderRect,
+    metrics: &ScaledMetrics,
+) -> Result<()> {
+    if bounds.width == 0 || bounds.height == 0 {
+        return Ok(());
+    }
+
+    let manifest = renderer.manifest();
+    let text_rgba = parse_text_rgba(manifest)?;
+    let surface_color = parse_hex_color(&manifest.colors.surface)
+        .with_context(|| format!("invalid manifest surface color '{}'", manifest.colors.surface))?;
+    let surf_u8 = surface_color.to_color_u8();
+    let muted_rgba = [
+        ((text_rgba[0] as f32 * 0.65) + (surf_u8.red() as f32 * 0.35)).round() as u8,
+        ((text_rgba[1] as f32 * 0.65) + (surf_u8.green() as f32 * 0.35)).round() as u8,
+        ((text_rgba[2] as f32 * 0.65) + (surf_u8.blue() as f32 * 0.35)).round() as u8,
+        text_rgba[3],
+    ];
+    let hinting = manifest.text.hinting_mode;
+
+    let icon_logical = manifest.metrics.icon_sizes.large.round().max(32.0) as u32;
+    let icon_pix = if let Ok(mut cache) = renderer.icon_cache().lock() {
+        cache.get_or_load_icon("folder", icon_logical, ctx.scale_factor).ok()
+    } else {
+        None
+    };
+
+    let title_raster = text_engine.rasterize_text(
+        "This folder is empty",
+        ctx.scale_factor,
+        hinting,
+        text_rgba,
+    );
+    let hint_raster = text_engine.rasterize_text(
+        "Drop files here or use New Folder to add items.",
+        ctx.scale_factor,
+        hinting,
+        muted_rgba,
+    );
+
+    let pad = metrics.padding.round().max(6.0) as i32;
+    let icon_h = icon_pix.as_ref().map(|p| p.height() as i32).unwrap_or(0);
+    let total_h = icon_h + pad + title_raster.height as i32 + (pad / 2).max(2) + hint_raster.height as i32;
+    let mut cursor_y = bounds.y + ((bounds.height as i32 - total_h) / 2).max(0);
+
+    if let Some(icon) = icon_pix {
+        let icon_x = bounds.x + ((bounds.width as i32 - icon.width() as i32) / 2).max(0);
+        composite_pixmap(dst, &icon, icon_x, cursor_y);
+        cursor_y += icon.height() as i32 + pad;
+    }
+
+    let title_rect = RenderRect {
+        x: bounds.x + pad,
+        y: cursor_y,
+        width: bounds.width.saturating_sub((pad * 2).max(0) as u32).max(1),
+        height: title_raster.height.max(1),
+    };
+    composite_centered_text(dst, &title_raster, title_rect);
+    cursor_y += title_raster.height as i32 + (pad / 2).max(2);
+
+    let hint_rect = RenderRect {
+        x: bounds.x + pad,
+        y: cursor_y,
+        width: bounds.width.saturating_sub((pad * 2).max(0) as u32).max(1),
+        height: hint_raster.height.max(1),
+    };
+    composite_centered_text(dst, &hint_raster, hint_rect);
+
+    Ok(())
 }
 
 fn parse_text_rgba(manifest: &ThemeManifest) -> Result<[u8; 4]> {
@@ -1908,5 +1996,46 @@ mod tests {
         // Ensure presets produce visually distinct output
         assert_ne!(rendered_hashes[0], rendered_hashes[1]);
         assert_ne!(rendered_hashes[1], rendered_hashes[2]);
+    }
+
+    #[test]
+    fn empty_folder_renders_illustrated_state_at_1x_and_15x() {
+        let dir = std::env::temp_dir().join("kde35_app_files_empty_folder_test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create empty temp dir");
+
+        let state = FileManagerState::from_filesystem(&dir).expect("open empty directory");
+        assert!(state.active_tab().entries.is_empty());
+
+        let manifest = ThemeManifest::plastik_2026();
+        let mut renderer = FileManagerRenderer::new(manifest.clone());
+
+        let ctx_1x = RenderContext::new(1.0, 960, 640);
+        let pix_1x = renderer
+            .render_offscreen(&state, &ctx_1x)
+            .expect("render empty folder at 1.0x");
+        assert!(pix_1x.data().iter().any(|&b| b != 0));
+
+        // Direct helper invocation at 1.5x should produce non-empty pixels inside bounds
+        let ctx_15x = RenderContext::new(1.5, 1440, 960);
+        let metrics_15x = ScaledMetrics::from_manifest(&manifest, &ctx_15x);
+        let mut standalone = Pixmap::new(600, 400).expect("allocate pixmap");
+        render_empty_folder_state(
+            &renderer.renderer,
+            &mut renderer.text_engine,
+            &mut standalone,
+            &ctx_15x,
+            RenderRect {
+                x: 0,
+                y: 0,
+                width: 600,
+                height: 400,
+            },
+            &metrics_15x,
+        )
+        .expect("render_empty_folder_state should succeed");
+        assert!(standalone.data().iter().any(|&b| b != 0));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

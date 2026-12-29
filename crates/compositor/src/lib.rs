@@ -10,4 +10,5 @@ pub mod render_pipeline;
 pub mod session_lock;
 pub mod ssd;
 pub mod state;
+pub mod switcher;
 pub mod tiling;
