@@ -788,10 +788,16 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn live_tray_service_registers_watcher_and_syncs_sni_item_to_registry() {
         let (server_stream, client_stream) =
             std::os::unix::net::UnixStream::pair().expect("create unix stream pair");
+        server_stream
+            .set_nonblocking(true)
+            .expect("nonblocking server stream");
+        client_stream
+            .set_nonblocking(true)
+            .expect("nonblocking client stream");
 
         let server_guid =
             zbus::Guid::from_static_str("0123456789abcdef0123456789abcdef").expect("valid guid");
