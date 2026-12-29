@@ -47,6 +47,10 @@ where
             }
             positional => {
                 if app_name.is_some() {
+                    if app_name.as_deref() == Some("view") {
+                        // Accept optional file path argument for `kde35-apps view <path>`.
+                        continue;
+                    }
                     bail!(
                         "unexpected extra argument '{positional}'. Run `kde35-apps --help` for usage."
                     );

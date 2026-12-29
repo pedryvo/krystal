@@ -8,10 +8,10 @@ import sys
 
 
 def query_mpris_state() -> tuple[str, str]:
-    """Query active MPRIS player via playerctl if available, else return Amarok idle state."""
+    """Query active MPRIS player via playerctl if available, else return Kadenza idle state."""
     playerctl = shutil.which("playerctl")
     if not playerctl:
-        return "Stopped", "Amarok — Ready"
+        return "Stopped", "Kadenza — Ready"
 
     try:
         status_proc = subprocess.run(
@@ -23,7 +23,7 @@ def query_mpris_state() -> tuple[str, str]:
         )
         status = status_proc.stdout.strip() or "Stopped"
         if status_proc.returncode != 0:
-            return "Stopped", "Amarok — Ready"
+            return "Stopped", "Kadenza — Ready"
 
         meta_proc = subprocess.run(
             [playerctl, "metadata", "--format", "{{artist}} - {{title}}"],
@@ -34,10 +34,10 @@ def query_mpris_state() -> tuple[str, str]:
         )
         track = meta_proc.stdout.strip()
         if not track or track == "-":
-            track = "Amarok — Playing" if status == "Playing" else "Amarok — Ready"
+            track = "Kadenza — Playing" if status == "Playing" else "Kadenza — Ready"
         return status, track
     except (OSError, subprocess.TimeoutExpired):
-        return "Stopped", "Amarok — Ready"
+        return "Stopped", "Kadenza — Ready"
 
 
 def run_mpris_action(action_id: str) -> None:

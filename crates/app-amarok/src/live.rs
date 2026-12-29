@@ -439,7 +439,9 @@ impl LiveAmarokApp {
     /// Handles a JSON-RPC 2.0 [`IpcRequest`] for `app_amarok.*` (and `amarok.*` aliases).
     pub async fn handle_ipc_request(&mut self, req: &IpcRequest) -> IpcResponse {
         match req.method.as_str() {
-            "app_amarok.playback.control" => self.ipc_playback_control(req).await,
+            "app_amarok.playback.control" | "amarok.playback.control" => {
+                self.ipc_playback_control(req).await
+            }
             "app_amarok.playback.play" | "amarok.playback.play" => self.ipc_play(req).await,
             "app_amarok.playback.pause" | "amarok.playback.pause" => self.ipc_pause(req),
             "app_amarok.playback.stop" | "amarok.playback.stop" => self.ipc_stop(req),

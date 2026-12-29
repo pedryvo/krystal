@@ -92,7 +92,20 @@ fn main() -> Result<()> {
 
     let mut library = match &cli.db_path {
         Some(path) => MusicLibrary::open(path)?,
-        None => MusicLibrary::open_in_memory()?,
+        None => {
+            let default_db = std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+                .map(|d| d.join("kadenza").join("library.db"));
+            if let Some(db_path) = default_db {
+                if let Some(parent) = db_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                MusicLibrary::open(&db_path).or_else(|_| MusicLibrary::open_in_memory())?
+            } else {
+                MusicLibrary::open_in_memory()?
+            }
+        }
     };
 
     if let Some(dir) = &cli.music_dir {
