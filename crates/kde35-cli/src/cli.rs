@@ -77,6 +77,7 @@ pub enum Command {
         id: Option<String>,
         dir: Option<PathBuf>,
     },
+    Doctor,
 }
 
 /// `kde35 theme` subcommands.
@@ -158,7 +159,8 @@ pub fn help_text() -> String {
          \x20 control [section] [--dry-run]    Launch Krystal Control Center (optionally at section)\n\
          \x20 update [--dry-run]               Orchestrate system, plugin, and theme updates\n\
          \x20 snapshot [--dir <path>] [--list] Create or list config & theme snapshots\n\
-         \x20 rollback [id] [--dir <path>]     Restore a snapshot (defaults to latest)\n",
+         \x20 rollback [id] [--dir <path>]     Restore a snapshot (defaults to latest)\n\
+         \x20 doctor                           Run system health diagnostics (DRM, IPC, PipeWire, fonts)\n",
         version = env!("CARGO_PKG_VERSION")
     )
 }
@@ -211,6 +213,10 @@ where
         "update" => parse_update(rest)?,
         "snapshot" => parse_snapshot(rest)?,
         "rollback" => parse_rollback(rest)?,
+        "doctor" => {
+            ensure_no_extra(rest)?;
+            Command::Doctor
+        }
         other if other.starts_with('-') => {
             return Err(CliParseError::UnknownFlag(other.to_string()));
         }

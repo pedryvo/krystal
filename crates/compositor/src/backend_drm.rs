@@ -944,7 +944,7 @@ pub fn run_drm_with_config(
     info!(wayland_display = %socket_name, "DRM Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(crate::ipc::IpcServer::default_socket_path);
-    let ipc_server = crate::ipc::IpcServer::bind(ipc_path)?;
+    let mut ipc_server = crate::ipc::IpcServer::bind(ipc_path)?;
 
     let initial_gpu_path = config
         .drm_device_override

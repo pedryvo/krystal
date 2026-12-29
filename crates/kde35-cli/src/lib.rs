@@ -2,6 +2,7 @@
 
 pub mod cli;
 pub mod commands;
+pub mod doctor;
 pub mod session;
 pub mod utils;
 
@@ -12,6 +13,7 @@ pub use cli::{
     ThemeCommand, WindowCommand, help_text, parse_args, version_text,
 };
 pub use commands::{CliContext, CommandOutput, execute};
+pub use doctor::{CheckStatus, DoctorCheck, DoctorReport};
 
 /// Parses CLI arguments and executes the command against `ctx`, returning formatted output.
 pub fn run<I, S>(args: I, ctx: &CliContext) -> Result<String>
@@ -650,6 +652,7 @@ entrypoint = "./broken"
     }
 
     #[test]
+<<<<<<< HEAD
     fn dispatch_ipc_round_trip() {
         let env = TempEnv::new("dispatch-ipc");
         let comp_sock = env.ctx.runtime_dir.join("compositor.sock");
@@ -690,5 +693,32 @@ entrypoint = "./broken"
         assert_eq!(parsed["result"]["dispatched"], true);
 
         comp_thread.join().unwrap();
+    }
+
+    #[test]
+    fn parse_and_run_doctor_json() {
+        let parsed = parse_args(["doctor"]).expect("parse doctor");
+        assert_eq!(
+            parsed,
+            ParseOutcome::Run(CliArgs {
+                json: false,
+                command: Command::Doctor,
+            })
+        );
+
+        let env = TempEnv::new("doctor-json");
+        let output = run(["doctor", "--json"], &env.ctx).expect("run doctor --json");
+        let json: serde_json::Value = serde_json::from_str(&output).expect("valid doctor json");
+        assert_eq!(json["kind"], "doctor");
+        assert!(json["overall_status"].is_string());
+        let checks = json["checks"].as_array().expect("checks array");
+        assert_eq!(checks.len(), 7);
+        for check in checks {
+            assert!(check["id"].is_string());
+            assert!(matches!(
+                check["status"].as_str(),
+                Some("ok" | "warn" | "fail")
+            ));
+        }
     }
 }
