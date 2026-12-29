@@ -5,6 +5,7 @@ pub mod backend_winit;
 pub mod blur;
 pub mod compat;
 pub mod ipc;
+pub mod render_pipeline;
 pub mod ssd;
 pub mod state;
 pub mod tiling;
