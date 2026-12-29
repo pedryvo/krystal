@@ -1325,23 +1325,25 @@ mod tests {
         )
         .expect("controller init");
 
-        // All 4 kicker_applet plugins from plugins/ are loaded
+        // All 6 kicker_applet plugins from plugins/ are loaded
         let ids = ctrl.loaded_applet_ids();
-        assert_eq!(ids.len(), 4);
+        assert_eq!(ids.len(), 6);
         assert!(ids.contains(&"org.kde35.weather-glass".to_string()));
         assert!(ids.contains(&"org.kde35.sysmon-mini".to_string()));
         assert!(ids.contains(&"org.kde35.media-mini-control".to_string()));
         assert!(ids.contains(&"org.kde35.clipboard-history".to_string()));
+        assert!(ids.contains(&"org.kde35.dictation-superwhisper".to_string()));
+        assert!(ids.contains(&"org.kde35.volume-mixer".to_string()));
 
         // Offscreen panel rendering includes the applet dock without error
         let panel_pixmap = ctrl.panel_mut().render_offscreen().expect("render panel");
         assert!(panel_pixmap.width() > 1920);
 
-        // Hit-test each of the 4 applet dock slots and click the first one
+        // Hit-test each of the 6 applet dock slots and click the first one
         let ctx = ctrl.panel().render_context();
         let layout = ctrl.panel().compute_layout(&ctx);
         let rects = ctrl.panel().applet_slot_rects(&ctx, &layout);
-        assert_eq!(rects.len(), 4);
+        assert_eq!(rects.len(), 6);
 
         let first = rects[0];
         let lx = (first.x as f64 + first.width as f64 / 2.0) / 1.25;
