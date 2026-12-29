@@ -1583,17 +1583,17 @@ mod tests {
         let default_1x = manager
             .get_wp_shape(WpCursorShape::Default, scale_1x)
             .clone();
-        assert_eq!(default_1x.width, 24);
-        assert_eq!(default_1x.height, 24);
-        assert_eq!(default_1x.rgba.len(), 24 * 24 * 4);
+        assert_eq!(default_1x.width, 22);
+        assert_eq!(default_1x.height, 22);
+        assert_eq!(default_1x.rgba.len(), 22 * 22 * 4);
         assert!(default_1x.rgba.chunks_exact(4).any(|px| px[3] > 0));
 
         let default_15x = manager
             .get_wp_shape(WpCursorShape::Default, scale_15x)
             .clone();
-        assert_eq!(default_15x.width, 36);
-        assert_eq!(default_15x.height, 36);
-        assert_eq!(default_15x.rgba.len(), 36 * 36 * 4);
+        assert_eq!(default_15x.width, 33);
+        assert_eq!(default_15x.height, 33);
+        assert_eq!(default_15x.rgba.len(), 33 * 33 * 4);
 
         let resize_shapes = [
             cursor_shape_from_resize_edge(ResizeEdge::Top),
@@ -1612,8 +1612,13 @@ mod tests {
 
         for shape in resize_shapes {
             let buf = manager.get_or_load(shape, scale_1x);
-            assert_eq!(buf.width, 24);
-            assert_eq!(buf.height, 24);
+            let expected = if matches!(shape, CursorIcon::Default | CursorIcon::Pointer) {
+                22
+            } else {
+                24
+            };
+            assert_eq!(buf.width, expected);
+            assert_eq!(buf.height, expected);
             assert!(buf.rgba.chunks_exact(4).any(|px| px[3] > 0));
             assert!(buf.hotspot_x >= 0 && buf.hotspot_x < buf.width as i32);
             assert!(buf.hotspot_y >= 0 && buf.hotspot_y < buf.height as i32);
