@@ -1049,8 +1049,8 @@ mod tests {
             "echo 'start:shell-kicker' >> '{log}'; trap 'exit 0' TERM; while true; do sleep 0.05; done",
             log = log_file.display()
         );
-        let exec1 = format!("echo 'start:exec-1' >> '{}'", log_file.display());
-        let exec2 = format!("echo 'start:exec-2' >> '{}'", log_file.display());
+        let exec1 = format!("sleep 0.05; echo 'start:exec-1' >> '{}'", log_file.display());
+        let exec2 = format!("sleep 0.05; echo 'start:exec-2' >> '{}'", log_file.display());
 
         let supervisor = SessionSupervisor::new(SessionConfig {
             backend: SessionBackend::Winit,
@@ -1077,8 +1077,10 @@ mod tests {
         let pos_e2 = lines.iter().position(|&l| l == "start:exec-2").unwrap();
 
         assert!(pos_comp < pos_ai);
-        assert!(pos_ai < pos_kicker);
+        assert!(pos_comp < pos_kicker);
+        assert!(pos_ai < pos_e1);
         assert!(pos_kicker < pos_e1);
+        assert!(pos_ai < pos_e2);
         assert!(pos_kicker < pos_e2);
     }
 }

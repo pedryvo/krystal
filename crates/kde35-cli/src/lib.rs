@@ -652,7 +652,6 @@ entrypoint = "./broken"
     }
 
     #[test]
-<<<<<<< HEAD
     fn dispatch_ipc_round_trip() {
         let env = TempEnv::new("dispatch-ipc");
         let comp_sock = env.ctx.runtime_dir.join("compositor.sock");
