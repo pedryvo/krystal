@@ -9,8 +9,9 @@ use std::path::PathBuf;
 use anyhow::Result;
 use serde::Deserialize;
 use theme_engine::aero_kit::{
-    IconGlyph, draw_aero_bevel_button, draw_aero_frame, draw_clipped_glass_sheen, draw_icon_glyph,
-    fill_vertical_gradient_rect, rounded_rect_path,
+    IconGlyph, draw_aero_bevel_button, draw_aero_frame, draw_clipped_glass_sheen,
+    draw_frosted_grain, draw_icon_glyph, draw_tinted_icon_glyph, fill_vertical_gradient_rect,
+    rounded_rect_path,
 };
 use theme_engine::{MenuAnimationStyle, MenuShellStyle, TextEngine, ThemeManifest};
 use tiny_skia::{
@@ -380,19 +381,35 @@ fn render_vista_aero(
     let frame_h = h - frame_y;
     let frame_r = 12.0 * scale;
 
-    // Outer translucent dark-sapphire Aero glass shell with clipped sheen & double rim.
-    draw_aero_frame(
-        dst,
-        0.0,
-        frame_y,
-        w,
-        frame_h,
-        frame_r,
-        Color::from_rgba8(32, 74, 114, 218),
-        Color::from_rgba8(14, 34, 58, 232),
-        scale,
-        74,
-    );
+    // Outer translucent dark-sapphire Aero glass shell with clipped sheen, grain & double rim.
+    let is_metro = manifest.preset.eq_ignore_ascii_case("metro");
+    if is_metro {
+        fill_vertical_gradient_rect(
+            dst,
+            0.0,
+            frame_y,
+            w,
+            frame_h,
+            0.0,
+            Color::from_rgba8(24, 24, 24, 252),
+            Color::from_rgba8(17, 17, 17, 252),
+            Some((Color::from_rgba8(64, 64, 64, 255), (1.0 * scale).max(1.0))),
+        );
+    } else {
+        draw_aero_frame(
+            dst,
+            0.0,
+            frame_y,
+            w,
+            frame_h,
+            frame_r,
+            Color::from_rgba8(32, 74, 114, 218),
+            Color::from_rgba8(14, 34, 58, 232),
+            scale,
+            74,
+        );
+        draw_frosted_grain(dst, 0.0, frame_y, w, frame_h, frame_r, 0.018);
+    }
 
     // Subtle square lower-left corner accent so it docks seamlessly into the taskbar K orb.
     let left_col_x = 9.0 * scale;
@@ -855,7 +872,14 @@ fn render_win_xp(
     let p_icon = (20.0 * scale).round() as u32;
     for (i, (label, glyph)) in PLACE_ROWS.iter().enumerate() {
         let ry = body_y + 18.0 * scale + (i as f32) * 44.0 * scale;
-        draw_icon_glyph(dst, *glyph, w * 0.56 + 14.0 * scale, ry, p_icon);
+        draw_tinted_icon_glyph(
+            dst,
+            *glyph,
+            w * 0.56 + 14.0 * scale,
+            ry,
+            p_icon,
+            [24, 72, 146],
+        );
         draw_text(
             dst,
             text_engine,
@@ -924,18 +948,34 @@ fn render_win8_start(
     text_engine: &mut TextEngine,
     light_text: [u8; 4],
 ) {
-    draw_aero_frame(
-        dst,
-        0.0,
-        0.0,
-        w,
-        h,
-        16.0 * scale,
-        Color::from_rgba8(18, 62, 108, 224),
-        Color::from_rgba8(10, 32, 64, 238),
-        scale,
-        64,
-    );
+    let is_metro = manifest.preset.eq_ignore_ascii_case("metro");
+    if is_metro {
+        fill_vertical_gradient_rect(
+            dst,
+            0.0,
+            0.0,
+            w,
+            h,
+            0.0,
+            Color::from_rgba8(16, 20, 38, 255),
+            Color::from_rgba8(12, 14, 26, 255),
+            None,
+        );
+    } else {
+        draw_aero_frame(
+            dst,
+            0.0,
+            0.0,
+            w,
+            h,
+            16.0 * scale,
+            Color::from_rgba8(18, 62, 108, 224),
+            Color::from_rgba8(10, 32, 64, 238),
+            scale,
+            64,
+        );
+        draw_frosted_grain(dst, 0.0, 0.0, w, h, 16.0 * scale, 0.016);
+    }
     draw_text_with_shadow(
         dst,
         text_engine,
@@ -1015,18 +1055,32 @@ fn render_win8_start(
         let y = ty * scale;
         let tile_w = tw * scale;
         let tile_h = th * scale;
-        draw_aero_frame(
-            dst,
-            x,
-            y,
-            tile_w,
-            tile_h,
-            8.0 * scale,
-            Color::from_rgba8(top_rgb.0, top_rgb.1, top_rgb.2, 232),
-            Color::from_rgba8(bot_rgb.0, bot_rgb.1, bot_rgb.2, 238),
-            scale,
-            68,
-        );
+        if is_metro {
+            fill_vertical_gradient_rect(
+                dst,
+                x,
+                y,
+                tile_w,
+                tile_h,
+                0.0,
+                Color::from_rgba8(top_rgb.0, top_rgb.1, top_rgb.2, 255),
+                Color::from_rgba8(top_rgb.0, top_rgb.1, top_rgb.2, 255),
+                Some((Color::from_rgba8(255, 255, 255, 42), (1.0 * scale).max(1.0))),
+            );
+        } else {
+            draw_aero_frame(
+                dst,
+                x,
+                y,
+                tile_w,
+                tile_h,
+                8.0 * scale,
+                Color::from_rgba8(top_rgb.0, top_rgb.1, top_rgb.2, 232),
+                Color::from_rgba8(bot_rgb.0, bot_rgb.1, bot_rgb.2, 238),
+                scale,
+                68,
+            );
+        }
         let icon_sz = (64.0 * scale).round() as u32;
         draw_icon_glyph(
             dst,

@@ -1148,6 +1148,39 @@ pub fn draw_window_buttons(
                 }
             }
         }
+        WindowButtonStyle::MetroFlat => {
+            // Sharp 0px rectangular Windows 8 Metro controls; close button uses solid #E81123.
+            let cell_h = (btn_size * 1.1).max(ctx.scale_px(12.0));
+            let cell_y = y_center - cell_h * 0.5;
+            let stroke_w = ctx.scale_px(1.25).max(1.0);
+            for (idx, kind) in kinds.iter().enumerate() {
+                let bx = start_x + idx as f32 * step_x;
+                if let Some(rect) = Rect::from_xywh(bx, cell_y, btn_size, cell_h) {
+                    let is_close = matches!(kind, WindowBtnKind::Close);
+                    let fill_col = if is_close && active {
+                        Color::from_rgba8(232, 17, 35, 255)
+                    } else if active {
+                        with_alpha(surface, 0.22)
+                    } else {
+                        with_alpha(panel, 0.25)
+                    };
+                    fill_rounded_rect_with_border(
+                        pixmap,
+                        rect,
+                        0.0,
+                        fill_col,
+                        with_alpha(highlight, 0.18),
+                        0.0,
+                    );
+                    let glyph_color = if active {
+                        text_on_titlebar
+                    } else {
+                        with_alpha(text_on_titlebar, 0.55)
+                    };
+                    draw_window_btn_glyph(pixmap, *kind, rect, glyph_color, stroke_w);
+                }
+            }
+        }
     }
 
     Ok(())

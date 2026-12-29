@@ -202,6 +202,8 @@ pub enum WindowButtonStyle {
     LonghornTabs,
     /// Minimal translucent capsule with crisp geometric strokes.
     MinimalPill,
+    /// Sharp 0px rectangular Windows 8 Metro controls with solid red close highlight.
+    MetroFlat,
 }
 
 impl WindowButtonStyle {
@@ -214,6 +216,7 @@ impl WindowButtonStyle {
             Self::LiquidOrb,
             Self::LonghornTabs,
             Self::MinimalPill,
+            Self::MetroFlat,
         ]
     }
 
@@ -226,6 +229,7 @@ impl WindowButtonStyle {
             Self::LiquidOrb => "liquid_orb",
             Self::LonghornTabs => "longhorn_tabs",
             Self::MinimalPill => "minimal_pill",
+            Self::MetroFlat => "metro_flat",
         }
     }
 
@@ -238,6 +242,7 @@ impl WindowButtonStyle {
             Self::LiquidOrb => "Liquid Orb",
             Self::LonghornTabs => "Longhorn Tabs",
             Self::MinimalPill => "Minimal Pill",
+            Self::MetroFlat => "Metro Flat",
         }
     }
 
@@ -249,7 +254,8 @@ impl WindowButtonStyle {
             Self::AeroGlass => Self::LiquidOrb,
             Self::LiquidOrb => Self::LonghornTabs,
             Self::LonghornTabs => Self::MinimalPill,
-            Self::MinimalPill => Self::PlastikBevel,
+            Self::MinimalPill => Self::MetroFlat,
+            Self::MetroFlat => Self::PlastikBevel,
         }
     }
 }

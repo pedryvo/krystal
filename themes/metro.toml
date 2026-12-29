@@ -1,0 +1,89 @@
+# Metro (Windows 8) preset for krystal
+# Sharp 0px geometric planes, zero gloss/bevel, solid saturated accent colors, high contrast
+
+id = "metro"
+name = "Metro (Windows 8)"
+author = "krystal"
+preset = "metro"
+window_button_layout = "right"
+window_button_style = "metro_flat"
+
+[colors]
+titlebar_active = "#006ec9ff"
+titlebar_inactive = "#2b2b2bff"
+surface = "#1d1d1dff"
+panel = "#000000f0"
+accent = "#006ec9"
+text = "#ffffff"
+border = "#3d3d3dff"
+highlight = "#2b88d8ff"
+shadow = "#00000000"
+text_on_panel = "#ffffff"
+text_on_titlebar = "#ffffff"
+text_on_accent = "#ffffff"
+text_muted = "#bfbfbf"
+status_success = "#008a00"
+status_warning = "#f09609"
+status_danger = "#e81123"
+ambient_shadow = "#00000000"
+
+[metrics]
+corner_radius = 0.0
+border_width = 1.0
+titlebar_height = 30.0
+panel_height = 40.0
+padding = 8.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "smooth"
+
+[text.type_scale]
+caption_pt = 8.5
+body_pt = 9.5
+subtitle_pt = 11.0
+title_pt = 13.0
+display_pt = 20.0
+line_height = 1.35
+body_weight = 400
+title_weight = 300
+
+[blur]
+enabled = false
+passes = 0
+offset = 0.0
+opacity = 1.0
+
+[elevation.panel]
+ambient_radius = 0.0
+key_radius = 0.0
+key_offset_y = 0.0
+
+[elevation.floating_window]
+ambient_radius = 0.0
+key_radius = 0.0
+key_offset_y = 0.0
+
+[elevation.popup_menu]
+ambient_radius = 0.0
+key_radius = 0.0
+key_offset_y = 0.0
+
+[elevation.modal_dialog]
+ambient_radius = 0.0
+key_radius = 0.0
+key_offset_y = 0.0
+
+[motion]
+hover_ms = 60
+popup_ms = 120
+window_ms = 180
+reduce_motion = false
+default_curve = "ease_out_cubic"

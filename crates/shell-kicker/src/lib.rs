@@ -7,6 +7,7 @@ pub mod menu;
 pub mod menu_styles;
 pub mod notifications;
 pub mod panel;
+pub mod quick_settings;
 pub mod tasks;
 pub mod tray;
 

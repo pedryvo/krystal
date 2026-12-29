@@ -658,38 +658,43 @@ impl WaylandKickerApp {
 
             let surface = self.compositor.create_surface(qh);
             let menu_cfg = shell_kicker::menu_styles::load_shell_menu_config();
-            let (namespace, anchor, interactivity, margin_bottom, margin_left) = match kind {
-                ActivePopupKind::CascadeMenu => match menu_cfg.menu_shell_style {
-                    theme_engine::MenuShellStyle::Win8Start => (
-                        "krystal-kicker-cascade-menu",
+            let (namespace, anchor, interactivity, margin_bottom, margin_left, excl_zone) =
+                match kind {
+                    ActivePopupKind::CascadeMenu => match menu_cfg.menu_shell_style {
+                        theme_engine::MenuShellStyle::Win8Start => (
+                            "krystal-kicker-cascade-menu",
+                            Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
+                            KeyboardInteractivity::Exclusive,
+                            0,
+                            0,
+                            -1,
+                        ),
+                        theme_engine::MenuShellStyle::MacOsDock => (
+                            "krystal-kicker-cascade-menu",
+                            Anchor::BOTTOM,
+                            KeyboardInteractivity::OnDemand,
+                            8,
+                            0,
+                            0,
+                        ),
+                        _ => (
+                            "krystal-kicker-cascade-menu",
+                            Anchor::BOTTOM | Anchor::LEFT,
+                            KeyboardInteractivity::OnDemand,
+                            0,
+                            2,
+                            0,
+                        ),
+                    },
+                    ActivePopupKind::PowerUserMenu => (
+                        "krystal-kicker-power-menu",
                         Anchor::empty(),
-                        KeyboardInteractivity::OnDemand,
+                        KeyboardInteractivity::Exclusive,
                         0,
                         0,
-                    ),
-                    theme_engine::MenuShellStyle::MacOsDock => (
-                        "krystal-kicker-cascade-menu",
-                        Anchor::BOTTOM,
-                        KeyboardInteractivity::OnDemand,
-                        8,
                         0,
                     ),
-                    _ => (
-                        "krystal-kicker-cascade-menu",
-                        Anchor::BOTTOM | Anchor::LEFT,
-                        KeyboardInteractivity::OnDemand,
-                        0,
-                        2,
-                    ),
-                },
-                ActivePopupKind::PowerUserMenu => (
-                    "krystal-kicker-power-menu",
-                    Anchor::empty(),
-                    KeyboardInteractivity::Exclusive,
-                    0,
-                    0,
-                ),
-            };
+                };
             let layer = self.layer_shell.create_layer_surface(
                 qh,
                 surface,
@@ -698,10 +703,20 @@ impl WaylandKickerApp {
                 None,
             );
             layer.set_anchor(anchor);
-            layer.set_exclusive_zone(0);
+            layer.set_exclusive_zone(excl_zone);
             layer.set_keyboard_interactivity(interactivity);
             layer.set_margin(0, 0, margin_bottom, margin_left);
-            layer.set_size(logical_w, logical_h);
+            if matches!(
+                (kind, menu_cfg.menu_shell_style),
+                (
+                    ActivePopupKind::CascadeMenu,
+                    theme_engine::MenuShellStyle::Win8Start
+                )
+            ) {
+                layer.set_size(0, 0);
+            } else {
+                layer.set_size(logical_w, logical_h);
+            }
             layer.commit();
 
             self.popup_overlay = Some((

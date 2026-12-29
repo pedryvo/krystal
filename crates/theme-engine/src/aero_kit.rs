@@ -359,3 +359,131 @@ pub fn draw_aero_bevel_button(
         None,
     );
 }
+
+/// Draws a multi-layer soft ambient shadow around a rounded rectangle.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_soft_shadow(
+    dst: &mut Pixmap,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    spread: f32,
+    alpha: u8,
+) {
+    let layers = 5u32;
+    for i in (1..=layers).rev() {
+        let frac = i as f32 / layers as f32;
+        let pad = spread * frac;
+        let layer_alpha = ((alpha as f32) * (1.0 - frac * 0.72) / (layers as f32 * 0.55))
+            .round()
+            .clamp(2.0, 90.0) as u8;
+        if let Some(path) = rounded_rect_path(
+            x - pad,
+            y - pad * 0.4 + pad * 0.55,
+            w + pad * 2.0,
+            h + pad * 1.4,
+            radius + pad * 0.65,
+        ) {
+            let mut p = Paint {
+                anti_alias: true,
+                ..Paint::default()
+            };
+            p.set_color(Color::from_rgba8(4, 14, 28, layer_alpha));
+            dst.fill_path(&path, &p, FillRule::Winding, Transform::identity(), None);
+        }
+    }
+}
+
+/// Applies subtle deterministic frosted-glass grain over a region to eliminate banding.
+pub fn draw_frosted_grain(
+    dst: &mut Pixmap,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    intensity: f32,
+) {
+    if intensity <= 0.001 {
+        return;
+    }
+    let Some(clip_path) = rounded_rect_path(x, y, w, h, radius) else {
+        return;
+    };
+    let Some(mask) = Mask::new(dst.width(), dst.height()) else {
+        return;
+    };
+    let mut mask = mask;
+    mask.fill_path(&clip_path, FillRule::Winding, true, Transform::identity());
+    let dw = dst.width() as i32;
+    let dh = dst.height() as i32;
+    let x0 = x.floor().max(0.0) as i32;
+    let y0 = y.floor().max(0.0) as i32;
+    let x1 = (x + w).ceil().min(dw as f32) as i32;
+    let y1 = (y + h).ceil().min(dh as f32) as i32;
+    let mask_data = mask.data();
+    let pixels = dst.pixels_mut();
+    let amp = (intensity.clamp(0.0, 0.08) * 255.0).round() as i32;
+
+    for py in y0..y1 {
+        let row = (py as usize) * (dw as usize);
+        for px in x0..x1 {
+            let idx = row + px as usize;
+            if mask_data[idx] == 0 {
+                continue;
+            }
+            let hval = ((px.wrapping_mul(374_761_393) ^ py.wrapping_mul(668_265_263))
+                .wrapping_mul(1_274_126_177)
+                >> 24)
+                & 0xFF;
+            let delta = ((hval - 128) * amp) / 128;
+            let p = pixels[idx];
+            if p.alpha() == 0 {
+                continue;
+            }
+            let r = (p.red() as i32 + delta).clamp(0, p.alpha() as i32) as u8;
+            let g = (p.green() as i32 + delta).clamp(0, p.alpha() as i32) as u8;
+            let b = (p.blue() as i32 + delta).clamp(0, p.alpha() as i32) as u8;
+            if let Some(pm) = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, p.alpha()) {
+                pixels[idx] = pm;
+            }
+        }
+    }
+}
+
+/// Draws an embedded [`IconGlyph`] tinted by `rgb` while preserving its alpha silhouette.
+pub fn draw_tinted_icon_glyph(
+    dst: &mut Pixmap,
+    glyph: IconGlyph,
+    x: f32,
+    y: f32,
+    size_px: u32,
+    rgb: [u8; 3],
+) {
+    let Some(mut icon) = render_icon_glyph(glyph, size_px) else {
+        return;
+    };
+    for p in icon.pixels_mut() {
+        let a = p.alpha();
+        if a == 0 {
+            continue;
+        }
+        let af = a as f32 / 255.0;
+        let nr = (rgb[0] as f32 * af).round().clamp(0.0, a as f32) as u8;
+        let ng = (rgb[1] as f32 * af).round().clamp(0.0, a as f32) as u8;
+        let nb = (rgb[2] as f32 * af).round().clamp(0.0, a as f32) as u8;
+        if let Some(pm) = tiny_skia::PremultipliedColorU8::from_rgba(nr, ng, nb, a) {
+            *p = pm;
+        }
+    }
+    dst.draw_pixmap(
+        x.round() as i32,
+        y.round() as i32,
+        icon.as_ref(),
+        &PixmapPaint::default(),
+        Transform::identity(),
+        None,
+    );
+}

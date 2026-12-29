@@ -155,6 +155,8 @@ pub enum ThemePreset {
     FrutigerAero,
     #[serde(rename = "dark-aero")]
     DarkAero,
+    #[serde(rename = "metro")]
+    Metro,
 }
 
 impl ThemePreset {
@@ -165,6 +167,7 @@ impl ThemePreset {
             Self::AquaFruit2000 => "aqua-fruit-2000",
             Self::FrutigerAero => "frutiger-aero",
             Self::DarkAero => "dark-aero",
+            Self::Metro => "metro",
         }
     }
 
@@ -174,7 +177,8 @@ impl ThemePreset {
             Self::LiquidGlass => Self::AquaFruit2000,
             Self::AquaFruit2000 => Self::FrutigerAero,
             Self::FrutigerAero => Self::DarkAero,
-            Self::DarkAero => Self::Plastik,
+            Self::DarkAero => Self::Metro,
+            Self::Metro => Self::Plastik,
         }
     }
 }
