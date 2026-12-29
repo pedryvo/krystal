@@ -228,18 +228,18 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         PluginRegistry::load_from_dir(&workspace_plugins_dir).expect("load repo plugins");
     assert_eq!(
         direct_registry.list().len(),
-        12,
-        "expected 12 built-in plugins in plugins/"
+        13,
+        "expected 13 built-in plugins in plugins/"
     );
 
-    // Install each of the 12 plugins via `kde35 plugin install`
+    // Install each of the 13 plugins via `kde35 plugin install`
     let mut plugin_dirs: Vec<PathBuf> = fs::read_dir(&workspace_plugins_dir)
         .expect("read plugins/")
         .filter_map(|e| e.ok().map(|entry| entry.path()))
         .filter(|p| p.is_dir() && p.join("plugin.toml").is_file())
         .collect();
     plugin_dirs.sort();
-    assert_eq!(plugin_dirs.len(), 12);
+    assert_eq!(plugin_dirs.len(), 13);
 
     for plugin_dir in &plugin_dirs {
         let src = plugin_dir.to_string_lossy().into_owned();
@@ -253,10 +253,10 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
     // Verify PluginRegistry loads all 12 installed plugins from ctx.plugins_dir
     let installed_registry =
         PluginRegistry::load_from_dir(&ws.ctx.plugins_dir).expect("load installed plugins");
-    assert_eq!(installed_registry.list().len(), 12);
+    assert_eq!(installed_registry.list().len(), 13);
     assert_eq!(
         installed_registry.list_by_slot(PluginSlot::KickerApplet).len(),
-        5
+        6
     );
     assert_eq!(
         installed_registry
