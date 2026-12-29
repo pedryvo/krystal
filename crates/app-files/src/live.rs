@@ -434,6 +434,12 @@ impl LiveFileManager {
                     kind: "trash",
                 })
             }
+            KeyCode::Enter => {
+                if let Some(first) = self.state.active_tab().selected_paths.first().cloned() {
+                    return self.activate_item(&first, first.is_dir());
+                }
+                Ok(InputOutcome::None)
+            }
             KeyCode::Escape => {
                 self.context_menu = None;
                 self.state.cancel_drag();
@@ -1010,9 +1016,16 @@ impl WindowApp for LiveFileManager {
 
     fn render(&mut self, ctx: &RenderContext) -> std::result::Result<Pixmap, ThemeError> {
         self.render_ctx = *ctx;
-        self.renderer
+        let mut pixmap = self
+            .renderer
             .render_offscreen(&self.state, ctx)
-            .map_err(|err| ThemeError::Render(err.to_string()))
+            .map_err(|err| ThemeError::Render(err.to_string()))?;
+        if self.active_modal_id.is_some() {
+            draw_diff_modal_overlay(&mut pixmap, self.renderer.manifest(), ctx);
+        } else if let Some(menu) = &self.context_menu {
+            draw_context_menu_overlay(&mut pixmap, self.renderer.manifest(), ctx, menu);
+        }
+        Ok(pixmap)
     }
 
     fn on_pointer_event(&mut self, event: WindowPointerEvent) -> bool {
@@ -1206,6 +1219,106 @@ pub struct HeadlessSummary {
     pub tabs: usize,
     pub active_path: PathBuf,
     pub entries: usize,
+}
+
+fn draw_diff_modal_overlay(
+    pixmap: &mut Pixmap,
+    manifest: &ThemeManifest,
+    ctx: &RenderContext,
+) {
+    let w = pixmap.width() as f32;
+    let h = pixmap.height() as f32;
+    let modal_w = (w * 0.62).clamp(280.0 * ctx.scale_factor, 720.0 * ctx.scale_factor);
+    let modal_h = (h * 0.48).clamp(180.0 * ctx.scale_factor, 420.0 * ctx.scale_factor);
+    let x = ((w - modal_w) * 0.5).max(0.0);
+    let y = ((h - modal_h) * 0.5).max(0.0);
+
+    // Scrim derived from theme shadow token.
+    if let Ok(shadow) = theme_engine::vector::parse_hex_color(&manifest.colors.shadow) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color_rgba8(
+            (shadow.red() * 255.0) as u8,
+            (shadow.green() * 255.0) as u8,
+            (shadow.blue() * 255.0) as u8,
+            128,
+        );
+        if let Some(rect) = tiny_skia::Rect::from_xywh(0.0, 0.0, w, h) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+
+    // Modal surface derived from theme surface token.
+    if let Ok(surface) = theme_engine::vector::parse_hex_color(&manifest.colors.surface) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(surface);
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, modal_w, modal_h) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+
+    // Titlebar band derived from theme accent/titlebar token.
+    let bar_h = manifest.metrics.titlebar_height * ctx.scale_factor;
+    if let Ok(bar) = theme_engine::vector::parse_hex_color(&manifest.colors.titlebar_active) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(bar);
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, modal_w, bar_h.min(modal_h)) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+
+    // Footer Apply / Cancel button indicators derived from theme tokens.
+    let btn_w = (96.0 * ctx.scale_factor).min(modal_w * 0.35);
+    let btn_h = 28.0 * ctx.scale_factor;
+    let pad = manifest.metrics.padding * ctx.scale_factor;
+    let btn_y = (y + modal_h - btn_h - pad).max(y + bar_h);
+    if let Ok(accent) = theme_engine::vector::parse_hex_color(&manifest.colors.accent) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(accent);
+        if let Some(rect) =
+            tiny_skia::Rect::from_xywh(x + modal_w - btn_w - pad, btn_y, btn_w, btn_h)
+        {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+    if let Ok(border) = theme_engine::vector::parse_hex_color(&manifest.colors.border) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(border);
+        if let Some(rect) =
+            tiny_skia::Rect::from_xywh(x + modal_w - btn_w * 2.0 - pad * 2.0, btn_y, btn_w, btn_h)
+        {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+}
+
+fn draw_context_menu_overlay(
+    pixmap: &mut Pixmap,
+    manifest: &ThemeManifest,
+    ctx: &RenderContext,
+    menu: &ContextMenuState,
+) {
+    let item_h = 26.0 * ctx.scale_factor;
+    let pad = manifest.metrics.padding * ctx.scale_factor;
+    let menu_w = 210.0 * ctx.scale_factor;
+    let count = menu.items.len().max(1) as f32;
+    let menu_h = count * item_h + pad * 2.0;
+    let x = (menu.x as f32).clamp(0.0, (pixmap.width() as f32 - menu_w).max(0.0));
+    let y = (menu.y as f32).clamp(0.0, (pixmap.height() as f32 - menu_h).max(0.0));
+
+    if let Ok(surface) = theme_engine::vector::parse_hex_color(&manifest.colors.surface) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(surface);
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, menu_w, menu_h) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
+    if let Ok(border) = theme_engine::vector::parse_hex_color(&manifest.colors.border) {
+        let mut paint = tiny_skia::Paint::default();
+        paint.set_color(border);
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, menu_w, 1.5 * ctx.scale_factor) {
+            pixmap.fill_rect(rect, &paint, tiny_skia::Transform::identity(), None);
+        }
+    }
 }
 
 #[cfg(test)]

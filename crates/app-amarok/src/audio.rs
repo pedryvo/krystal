@@ -704,6 +704,22 @@ impl AudioEngine {
         }
     }
 
+    /// Checks whether the active audio sink has drained (track finished) and
+    /// automatically advances to the next track in the queue.
+    pub fn poll_auto_advance(&mut self) -> Option<TrackInfo> {
+        if self.state != PlaybackState::Playing {
+            return None;
+        }
+        let finished = self
+            .output
+            .as_ref()
+            .is_some_and(|out| out.sink.empty());
+        if !finished {
+            return None;
+        }
+        self.next().ok().flatten()
+    }
+
     /// Moves to the previous track in the queue and starts playback if available.
     pub fn prev(&mut self) -> Result<Option<TrackInfo>, AudioError> {
         if self.queue.is_empty() {

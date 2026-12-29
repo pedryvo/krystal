@@ -1003,6 +1003,15 @@ impl WindowApp for LiveAmarokApp {
         self.ui.resize(width, height);
         self.ui.set_scale_factor(scale_factor);
     }
+
+    fn tick(&mut self, _dt: f32) -> bool {
+        if let Some(next_track) = self.audio.poll_auto_advance() {
+            self.sync_ui_from_audio();
+            let _ = next_track;
+            return true;
+        }
+        false
+    }
 }
 
 /// Resolves the canonical `app-amarok` Unix socket path (`$XDG_RUNTIME_DIR/kde35/app-amarok.sock`).
