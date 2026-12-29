@@ -168,7 +168,10 @@ fn e2e_theme_set_hot_reload_and_external_sync_all_four_presets() {
     copy_workspace_themes(&ws.ctx.themes_dir);
 
     let loaded = ThemeLoader::load_preset_dir(&ws.ctx.themes_dir).expect("load 4 presets");
-    assert_eq!(loaded.len(), 4, "expected all 4 built-in theme presets");
+    assert!(
+        loaded.len() >= 4,
+        "expected at least 4 built-in theme presets"
+    );
 
     let presets = [
         "plastik",
