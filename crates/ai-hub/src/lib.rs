@@ -4,6 +4,7 @@ pub mod daemon;
 pub mod krunner;
 pub mod mcp;
 pub mod providers;
+pub mod selection;
 pub mod theme_gen;
 
 pub use daemon::{AiHubDaemon, DaemonConfig, default_socket_path};
