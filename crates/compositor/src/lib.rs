@@ -3,6 +3,7 @@
 pub mod backend_drm;
 pub mod backend_winit;
 pub mod blur;
+pub mod compat;
 pub mod ipc;
 pub mod ssd;
 pub mod state;
