@@ -273,13 +273,13 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         2
     );
 
-    // Verify `kde35 plugin list` reports all 12 installed plugins
+    // Verify `kde35 plugin list` reports all 13 installed plugins
     let list_out = run(["--json", "plugin", "list"], &ws.ctx).expect("plugin list");
     let list_json: Value = serde_json::from_str(&list_out).expect("parse plugin list JSON");
     assert_eq!(list_json["kind"], "plugin_list");
     assert_eq!(
         list_json["plugins"].as_array().expect("plugins array").len(),
-        12
+        13
     );
 }
 
