@@ -18,7 +18,8 @@ pub use clipboard_daemon::{
 pub use daemon::{AiHubDaemon, DaemonConfig, default_socket_path};
 pub use live_krunner::{
     KRunnerResultItem, KRunnerResultKind, LiveKRunnerConfig, LiveKRunnerController,
-    LiveKRunnerError, LiveKRunnerExecution, default_plugins_dir, render_krunner_offscreen,
+    LiveKRunnerError, LiveKRunnerExecution, LiveKRunnerWindow, default_plugins_dir,
+    render_krunner_offscreen, render_selection_menu_offscreen,
 };
 pub use mcp::{InMemoryDesktopDispatcher, McpServer, ServiceDispatcher, UnixSocketDispatcher};
 pub use providers::{
