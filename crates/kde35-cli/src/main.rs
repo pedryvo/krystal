@@ -8,13 +8,7 @@ fn main() -> ExitCode {
         && matches!(first, "webapp" | "shot" | "record" | "init")
     {
         return match utils::run_cli_args(&args) {
-            Ok(Some(output)) => {
-                if !output.is_empty() {
-                    println!("{output}");
-                }
-                ExitCode::SUCCESS
-            }
-            Ok(None) => ExitCode::SUCCESS,
+            Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("error: {err}");
                 ExitCode::FAILURE
