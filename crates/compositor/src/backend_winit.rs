@@ -265,6 +265,21 @@ impl LiveCompositorRuntime {
             .map_err(|err| anyhow!("execute Dual Kawase blur: {err}"))
     }
 
+    /// Computes the centered physical-pixel vitral blur-behind region for Krystal Spotlight.
+    ///
+    /// Always enabled regardless of the active theme so Spotlight retains its signature
+    /// GPU-accelerated frosted stained-glass backdrop.
+    pub fn spotlight_vitral_blur_region(&self) -> Rect {
+        let scale = self.fractional_scale().as_f32();
+        let out_w = self.output_size.w.max(1);
+        let out_h = self.output_size.h.max(1);
+        let w = ((760.0 * scale).round() as i32).min(out_w.saturating_sub(32).max(1));
+        let h = ((460.0 * scale).round() as i32).min(out_h.saturating_sub(32).max(1));
+        let x = ((out_w - w) / 2).max(0);
+        let y = ((out_h as f32 * 0.16).round() as i32).min((out_h - h).max(0));
+        Rect::new(x, y, w.max(1) as u32, h.max(1) as u32)
+    }
+
     /// Updates the output dimensions and scale factor across render pipeline and tiling.
     pub fn resize_output(&mut self, size: Size<i32, Physical>, scale_factor: f64) -> Result<()> {
         self.output_size = size;
