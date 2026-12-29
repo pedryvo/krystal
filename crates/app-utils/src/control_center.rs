@@ -465,6 +465,7 @@ fn wobbly_preset_label(value: &str) -> &'static str {
 pub struct ControlCenterConfig {
     // Appearance
     pub theme_preset: ThemePreset,
+    pub icon_theme: String,
     pub external_sync_generator: bool,
     pub hinting: FontHintingMode,
     pub reduce_motion: bool,
@@ -503,6 +504,7 @@ impl Default for ControlCenterConfig {
     fn default() -> Self {
         Self {
             theme_preset: ThemePreset::Plastik,
+            icon_theme: "Krystal".to_string(),
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
             reduce_motion: false,
@@ -602,6 +604,128 @@ pub fn default_compositor_socket_path() -> PathBuf {
     }
 }
 
+/// Discovers Freedesktop Icon Theme Specification (`index.theme`) themes
+/// installed in standard XDG/system paths plus `assets/icons`.
+pub fn discover_icon_themes() -> Vec<String> {
+    let mut dirs = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+        dirs.push(data_home.join("icons"));
+    } else if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(home.join(".local/share/icons"));
+    }
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(home.join(".icons"));
+    }
+    dirs.push(PathBuf::from("/usr/share/icons"));
+    dirs.push(PathBuf::from("assets/icons"));
+
+    let mut found = vec!["Krystal".to_string()];
+    for base in dirs {
+        let Ok(entries) = fs::read_dir(&base) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let index_path = entry.path().join("index.theme");
+            if !index_path.is_file() {
+                continue;
+            }
+            let name = fs::read_to_string(&index_path)
+                .ok()
+                .and_then(|raw| {
+                    raw.lines()
+                        .find_map(|line| line.strip_prefix("Name=").map(|s| s.trim().to_string()))
+                })
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
+            if !found
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(&name))
+            {
+                found.push(name);
+            }
+        }
+    }
+    found.sort_by_key(|a| (a != "Krystal", a.to_ascii_lowercase()));
+    found
+}
+
+/// Discovers installed font families via `fc-list`, falling back to built-in open-source lists.
+pub fn discover_system_fonts(monospace: bool) -> Vec<String> {
+    let fallback: Vec<String> = if monospace {
+        MONO_FONTS.iter().map(|s| (*s).to_string()).collect()
+    } else {
+        UI_FONTS.iter().map(|s| (*s).to_string()).collect()
+    };
+
+    let mut cmd = std::process::Command::new("fc-list");
+    if monospace {
+        cmd.arg(":mono");
+    }
+    cmd.args(["--format", "%{family}\n"]);
+    let Ok(output) = cmd.output() else {
+        return fallback;
+    };
+    if !output.status.success() {
+        return fallback;
+    }
+
+    let mut names = fallback;
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let primary = line.split(',').next().unwrap_or("").trim();
+        if !primary.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case(primary)) {
+            names.push(primary.to_string());
+        }
+    }
+    names
+}
+
+fn next_owned_in_list(current: &str, choices: &[String]) -> String {
+    if choices.is_empty() {
+        return current.to_string();
+    }
+    let idx = choices
+        .iter()
+        .position(|c| c.eq_ignore_ascii_case(current))
+        .map(|i| (i + 1) % choices.len())
+        .unwrap_or(0);
+    choices[idx].clone()
+}
+
+/// Sends `theme.reloaded` over JSON-RPC 2.0 to trigger live hot-reload in the compositor/shell.
+pub fn send_theme_reloaded_ipc(
+    theme_id: &str,
+    manifest_path: Option<&Path>,
+    socket_path: &Path,
+) -> Result<(), String> {
+    let mut stream = UnixStream::connect(socket_path)
+        .map_err(|e| format!("failed to connect to {}: {e}", socket_path.display()))?;
+    let timeout = Some(Duration::from_millis(250));
+    let _ = stream.set_read_timeout(timeout);
+    let _ = stream.set_write_timeout(timeout);
+
+    let payload = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "theme.reloaded",
+        "params": {
+            "theme_id": theme_id,
+            "manifest_path": manifest_path.map(|p| p.display().to_string()),
+        }
+    });
+    let encoded = serde_json::to_string(&payload)
+        .map_err(|e| format!("failed to serialize theme.reloaded: {e}"))?;
+    stream
+        .write_all(encoded.as_bytes())
+        .and_then(|()| stream.write_all(b"\n"))
+        .and_then(|()| stream.flush())
+        .map_err(|e| format!("failed to write to {}: {e}", socket_path.display()))?;
+
+    let mut reader = BufReader::new(stream);
+    let mut response_line = String::new();
+    let _ = reader.read_line(&mut response_line);
+    Ok(())
+}
+
 /// Sends `compositor.effects.set` over JSON-RPC 2.0 to `socket_path`.
 pub fn send_effects_ipc(config: &ControlCenterConfig, socket_path: &Path) -> Result<(), String> {
     let mut stream = UnixStream::connect(socket_path)
@@ -641,6 +765,7 @@ pub enum ControlAction {
     FocusSearch,
     SelectCategory(ControlCategory),
     CycleThemePreset,
+    CycleIconTheme,
     ToggleExternalSync,
     CycleHinting,
     ToggleReduceMotion,
@@ -802,19 +927,39 @@ impl ControlCenterApp {
         &self.status_message
     }
 
-    /// Saves the current configuration to `config_path`, applies font settings to the manifest,
-    /// and notifies the compositor via `compositor.effects.set` when `compositor.sock` is present.
+    /// Saves the current configuration to `config_path`, syncs external app configs when enabled,
+    /// and notifies the compositor via `compositor.effects.set` + `theme.reloaded` when present.
     pub fn save_config(&mut self) -> Result<(), String> {
         self.apply_fonts_to_manifest();
         self.config.save_to_path(&self.config_path)?;
         self.dirty = false;
-        let sock_path = default_compositor_socket_path();
-        if sock_path.exists()
-            && let Err(err) = send_effects_ipc(&self.config, &sock_path)
+
+        if self.config.external_sync_generator
+            && let Some(config_dir) = self.config_path.parent().and_then(Path::parent)
         {
-            tracing::warn!(%err, "failed to push compositor.effects.set IPC");
+            let sync_gen = theme_engine::ExternalSyncGenerator::new(&self.manifest, config_dir);
+            if let Err(err) = sync_gen.sync_all() {
+                tracing::warn!(%err, "failed to sync external app configs");
+            }
         }
-        self.status_message = format!("Saved {}", self.config_path.display());
+
+        let sock_path = default_compositor_socket_path();
+        if sock_path.exists() {
+            if let Err(err) = send_effects_ipc(&self.config, &sock_path) {
+                tracing::warn!(%err, "failed to push compositor.effects.set IPC");
+            }
+            let manifest_candidate =
+                PathBuf::from(format!("themes/{}.toml", self.config.theme_preset.as_str()));
+            let manifest_opt = manifest_candidate
+                .is_file()
+                .then_some(manifest_candidate.as_path());
+            if let Err(err) =
+                send_theme_reloaded_ipc(self.config.theme_preset.as_str(), manifest_opt, &sock_path)
+            {
+                tracing::warn!(%err, "failed to push theme.reloaded IPC");
+            }
+        }
+        self.status_message = format!("Saved & applied {}", self.config_path.display());
         Ok(())
     }
 
@@ -848,6 +993,11 @@ impl ControlCenterApp {
                 self.config.theme_preset = self.config.theme_preset.next();
                 self.mark_modified();
             }
+            ControlAction::CycleIconTheme => {
+                let themes = discover_icon_themes();
+                self.config.icon_theme = next_owned_in_list(&self.config.icon_theme, &themes);
+                self.mark_modified();
+            }
             ControlAction::ToggleExternalSync => {
                 self.config.external_sync_generator = !self.config.external_sync_generator;
                 self.mark_modified();
@@ -861,12 +1011,14 @@ impl ControlCenterApp {
                 self.mark_modified();
             }
             ControlAction::CycleUiFont => {
-                self.config.ui_font = next_font_in_list(&self.config.ui_font, &UI_FONTS);
+                let fonts = discover_system_fonts(false);
+                self.config.ui_font = next_owned_in_list(&self.config.ui_font, &fonts);
                 self.apply_fonts_to_manifest();
                 self.mark_modified();
             }
             ControlAction::CycleMonoFont => {
-                self.config.mono_font = next_font_in_list(&self.config.mono_font, &MONO_FONTS);
+                let fonts = discover_system_fonts(true);
+                self.config.mono_font = next_owned_in_list(&self.config.mono_font, &fonts);
                 self.apply_fonts_to_manifest();
                 self.mark_modified();
             }
@@ -1267,6 +1419,11 @@ impl ControlCenterApp {
                     "Theme Preset",
                     cfg.theme_preset.as_str(),
                     ControlAction::CycleThemePreset,
+                ),
+                SettingRow::interactive(
+                    "Icon Theme (XDG)",
+                    &cfg.icon_theme,
+                    ControlAction::CycleIconTheme,
                 ),
                 SettingRow::interactive(
                     "ExternalSyncGenerator",
