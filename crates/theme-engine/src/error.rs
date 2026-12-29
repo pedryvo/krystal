@@ -30,8 +30,4 @@ pub enum ThemeError {
     /// Rendering failure in a backend implementation.
     #[error("render error: {0}")]
     Render(String),
-
-    /// Filesystem I/O error while reading or syncing theme files.
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
 }
