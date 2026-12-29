@@ -768,7 +768,7 @@ mod tests {
         assert_eq!(report.theme_id, manifest.id);
         assert_eq!(report.base_dir, temp.path);
         assert_eq!(report.files.len(), 10);
-        assert!(base.join("kitty/kde35-theme.conf").exists());
+        assert!(temp.path.join("kitty/kde35-theme.conf").exists());
 
         let expected_rel_paths = [
             "alacritty/kde35-theme.toml",
