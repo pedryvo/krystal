@@ -8,6 +8,7 @@ pub mod live_krunner;
 pub mod mcp;
 pub mod providers;
 pub mod selection;
+pub mod spotlight_index;
 pub mod theme_gen;
 
 pub use clipboard_daemon::{
@@ -23,13 +24,18 @@ pub use dictation::{
 };
 pub use live_krunner::{
     KRunnerResultItem, KRunnerResultKind, LiveKRunnerConfig, LiveKRunnerController,
-    LiveKRunnerError, LiveKRunnerExecution, LiveKRunnerWindow, default_plugins_dir,
-    render_krunner_offscreen, render_selection_menu_offscreen,
+    LiveKRunnerError, LiveKRunnerExecution, LiveKRunnerWindow, QuickLookPreview,
+    default_plugins_dir, render_krunner_offscreen, render_selection_menu_offscreen,
+    vitral_blur_region,
 };
 pub use mcp::{InMemoryDesktopDispatcher, McpServer, ServiceDispatcher, UnixSocketDispatcher};
 pub use providers::{
     ClaudeCodeProvider, CursorProvider, GeminiProvider, LlmProvider, LlmRequest, LlmResponse,
     MockProvider, OllamaProvider, ProviderError, ProviderKind, ProviderRouter, TokenUsage,
+};
+pub use spotlight_index::{
+    IndexStats, SpotlightEntry, SpotlightEntryKind, SpotlightIndex, SpotlightIndexError,
+    SpotlightMatch, default_settings_deeplinks, parse_desktop_file, should_ignore_name,
 };
 pub use theme_gen::{GeneratedTheme, ThemeGenError, ThemeTomlAssistant, validate_theme_toml};
 

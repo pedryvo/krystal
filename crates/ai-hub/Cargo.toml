@@ -9,6 +9,7 @@ krystal-protocol = { path = "../krystal-protocol" }
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
 tiny-skia = { workspace = true }
+rusqlite = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

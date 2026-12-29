@@ -17,7 +17,10 @@ use theme_engine::{
     WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use thiserror::Error;
-use tiny_skia::{Pixmap, PixmapPaint, Transform};
+use tiny_skia::{
+    Color, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, PixmapPaint, Point,
+    PremultipliedColorU8, Rect, SpreadMode, Stroke, Transform,
+};
 
 use crate::krunner::{KRunnerAi, KRunnerError, QueryRoute, RoutedQuery};
 use crate::mcp::{McpServer, ServiceDispatcher, UnixSocketDispatcher};
@@ -133,6 +136,92 @@ pub enum LiveKRunnerExecution {
     },
 }
 
+/// Lateral *Quick Look* preview state displayed beside Spotlight results.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickLookPreview {
+    pub title: String,
+    pub kind_label: String,
+    pub subtitle: String,
+    pub path: Option<String>,
+    pub size_bytes: Option<u64>,
+    pub snippet_lines: Vec<String>,
+}
+
+impl QuickLookPreview {
+    /// Builds a [`QuickLookPreview`] from a [`KRunnerResultItem`], reading the first lines
+    /// of text when the payload references a local readable file.
+    #[must_use]
+    pub fn from_result_item(item: &KRunnerResultItem) -> Self {
+        let kind_label = match item.kind {
+            KRunnerResultKind::AppLaunch => "Application",
+            KRunnerResultKind::PluginMatch => "Plugin",
+            KRunnerResultKind::McpToolCall => "AI Action",
+            KRunnerResultKind::SelectionAction => "Selection",
+        }
+        .to_string();
+
+        let path = item
+            .payload
+            .get("path")
+            .and_then(Value::as_str)
+            .map(ToString::to_string);
+
+        let mut size_bytes = item.payload.get("size_bytes").and_then(Value::as_u64);
+        let mut snippet_lines = Vec::new();
+
+        if let Some(p) = path.as_deref() {
+            let file_path = Path::new(p);
+            if let Ok(meta) = std::fs::metadata(file_path) {
+                if size_bytes.is_none() && meta.is_file() {
+                    size_bytes = Some(meta.len());
+                }
+                if meta.is_file()
+                    && meta.len() <= 256 * 1024
+                    && let Ok(text) = std::fs::read_to_string(file_path)
+                {
+                    snippet_lines = text
+                        .lines()
+                        .take(5)
+                        .map(|l| l.chars().take(48).collect())
+                        .collect();
+                }
+            }
+        }
+
+        if snippet_lines.is_empty() {
+            if let Some(copy_text) = item.payload.get("copy_text").and_then(Value::as_str) {
+                snippet_lines.push(format!("Result: {copy_text}"));
+            } else if let Some(cmd) = item.payload.get("command").and_then(Value::as_str) {
+                snippet_lines.push(format!("Exec: {cmd}"));
+            } else if !item.subtitle.is_empty() {
+                snippet_lines.push(item.subtitle.chars().take(48).collect());
+            }
+        }
+
+        Self {
+            title: item.title.clone(),
+            kind_label,
+            subtitle: item.subtitle.clone(),
+            path,
+            size_bytes,
+            snippet_lines,
+        }
+    }
+
+    /// Formats `size_bytes` as a compact human-readable label (e.g., `1.4 KB`).
+    #[must_use]
+    pub fn format_size_label(&self) -> Option<String> {
+        let bytes = self.size_bytes?;
+        if bytes < 1024 {
+            Some(format!("{bytes} B"))
+        } else if bytes < 1024 * 1024 {
+            Some(format!("{:.1} KB", bytes as f64 / 1024.0))
+        } else {
+            Some(format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0)))
+        }
+    }
+}
+
 /// Stateful controller unifying `KRunnerAi`, `McpServer`, `ProcessPluginHost`, and `SelectionActionMenu`.
 pub struct LiveKRunnerController {
     krunner: KRunnerAi,
@@ -145,6 +234,7 @@ pub struct LiveKRunnerController {
     last_route: Option<RoutedQuery>,
     results: Vec<KRunnerResultItem>,
     selected_index: usize,
+    quick_look: Option<QuickLookPreview>,
     confirmed_destructive_plan: bool,
 }
 
@@ -176,6 +266,7 @@ impl LiveKRunnerController {
             last_route: None,
             results: Vec::new(),
             selected_index: 0,
+            quick_look: None,
             confirmed_destructive_plan: false,
         }
     }
@@ -219,6 +310,32 @@ impl LiveKRunnerController {
         self.selected_index
     }
 
+    /// Returns the active lateral *Quick Look* preview, if any.
+    #[must_use]
+    pub fn quick_look(&self) -> Option<&QuickLookPreview> {
+        self.quick_look.as_ref()
+    }
+
+    /// Overrides the active lateral *Quick Look* preview state.
+    pub fn set_quick_look(&mut self, preview: Option<QuickLookPreview>) {
+        self.quick_look = preview;
+    }
+
+    /// Refreshes the *Quick Look* preview from the currently highlighted result item.
+    fn sync_quick_look(&mut self) {
+        self.quick_look = self
+            .results
+            .get(self.selected_index)
+            .map(QuickLookPreview::from_result_item);
+    }
+
+    /// Returns the physical-pixel region behind Spotlight where the compositor should apply
+    /// **Dual Kawase Blur GPU**.
+    #[must_use]
+    pub fn vitral_blur_region(&self, ctx: &RenderContext) -> RenderRect {
+        vitral_blur_region(&self.krunner, ctx, self.results.len())
+    }
+
     /// Returns the embedded [`SelectionActionMenu`].
     #[must_use]
     pub fn selection_menu(&self) -> &SelectionActionMenu {
@@ -244,6 +361,7 @@ impl LiveKRunnerController {
     pub fn select_next(&mut self) {
         if !self.results.is_empty() {
             self.selected_index = (self.selected_index + 1) % self.results.len();
+            self.sync_quick_look();
         }
     }
 
@@ -255,6 +373,7 @@ impl LiveKRunnerController {
             } else {
                 self.selected_index - 1
             };
+            self.sync_quick_look();
         }
     }
 
@@ -262,6 +381,7 @@ impl LiveKRunnerController {
     pub fn select_index(&mut self, index: usize) -> bool {
         if index < self.results.len() {
             self.selected_index = index;
+            self.sync_quick_look();
             true
         } else {
             false
@@ -286,6 +406,7 @@ impl LiveKRunnerController {
         if self.query.trim().is_empty() {
             self.last_route = None;
             self.results.clear();
+            self.quick_look = None;
             return Ok(&self.results);
         }
 
@@ -293,6 +414,7 @@ impl LiveKRunnerController {
         let items = self.build_results_for_route(&routed.route).await;
         self.last_route = Some(routed);
         self.results = items;
+        self.sync_quick_look();
         Ok(&self.results)
     }
 
@@ -365,14 +487,15 @@ impl LiveKRunnerController {
     }
 
     /// Renders the current `LiveKRunnerController` state offscreen at `ctx.scale_factor` using
-    /// [`VectorThemeRenderer`] and [`TextEngine`] (`cosmic-text`).
+    /// vitral frosted stained-glass styling, [`VectorThemeRenderer`], and [`TextEngine`] (`cosmic-text`).
     pub fn render_offscreen(&self, ctx: &RenderContext) -> Result<Pixmap, ThemeError> {
-        render_krunner_offscreen(
+        render_krunner_offscreen_with_preview(
             &self.krunner,
             ctx,
             &self.query,
             &self.results,
             self.selected_index,
+            self.quick_look.as_ref(),
         )
     }
 
@@ -755,6 +878,13 @@ impl LiveKRunnerWindow {
         self.dismissed
     }
 
+    /// Returns the physical-pixel region behind Spotlight where the compositor should apply
+    /// **Dual Kawase Blur GPU**.
+    #[must_use]
+    pub fn vitral_blur_region(&self, ctx: &RenderContext) -> RenderRect {
+        self.controller.vitral_blur_region(ctx)
+    }
+
     /// Updates the query on the underlying controller synchronously.
     pub fn set_query(&mut self, query: impl Into<String>) {
         let q = query.into();
@@ -950,8 +1080,20 @@ impl WindowApp for LiveKRunnerWindow {
     }
 }
 
-/// Renders `KRunnerAi` offscreen at `ctx.scale_factor` using [`VectorThemeRenderer`] and
-/// [`TextEngine`] (`cosmic-text`), with zero hardcoded colors, radii, or fonts.
+/// Computes the physical-pixel rectangle behind Spotlight where the compositor should apply
+/// **Dual Kawase Blur GPU**.
+#[must_use]
+pub fn vitral_blur_region(
+    krunner: &KRunnerAi,
+    ctx: &RenderContext,
+    result_count: usize,
+) -> RenderRect {
+    krunner.compute_layout(ctx, result_count).window_rect
+}
+
+/// Renders `KRunnerAi` offscreen at `ctx.scale_factor` using vitral frosted stained-glass
+/// styling, [`VectorThemeRenderer`], and [`TextEngine`] (`cosmic-text`), with zero hardcoded
+/// colors, radii, or fonts.
 pub fn render_krunner_offscreen(
     krunner: &KRunnerAi,
     ctx: &RenderContext,
@@ -959,28 +1101,65 @@ pub fn render_krunner_offscreen(
     results: &[KRunnerResultItem],
     selected_index: usize,
 ) -> Result<Pixmap, ThemeError> {
+    let quick_look = results
+        .get(selected_index)
+        .map(QuickLookPreview::from_result_item);
+    render_krunner_offscreen_with_preview(
+        krunner,
+        ctx,
+        query,
+        results,
+        selected_index,
+        quick_look.as_ref(),
+    )
+}
+
+/// Renders `KRunnerAi` offscreen with an explicit lateral *Quick Look* preview pane.
+pub fn render_krunner_offscreen_with_preview(
+    krunner: &KRunnerAi,
+    ctx: &RenderContext,
+    query: &str,
+    results: &[KRunnerResultItem],
+    selected_index: usize,
+    quick_look: Option<&QuickLookPreview>,
+) -> Result<Pixmap, ThemeError> {
     let manifest = krunner.manifest();
     let layout = krunner.compute_layout(ctx, results.len());
     let renderer = VectorThemeRenderer::new(manifest.clone());
     let mut text_engine = TextEngine::from_manifest(manifest);
+    let exact_scale = sanitized_scale(ctx.scale_factor);
 
     let win_w = layout.window_rect.width.max(1);
     let win_h = layout.window_rect.height.max(1);
-    let mut canvas = renderer.render_surface_to_pixmap(
-        ctx,
-        SemanticSurface::WindowFrame { active: true },
-        RenderRect {
-            x: 0,
-            y: 0,
-            width: win_w,
-            height: win_h,
-        },
-    )?;
+    let mut canvas = Pixmap::new(win_w, win_h).ok_or_else(|| {
+        ThemeError::Render("failed to allocate vitral spotlight pixmap".to_string())
+    })?;
+
+    // 0. Always-on vitral (frosted stained-glass) base derived purely from ThemeManifest tokens.
+    let surface_rgba = hex_to_rgba_bytes(&manifest.colors.surface)?;
+    let panel_rgba = hex_to_rgba_bytes(&manifest.colors.panel)?;
+    let accent_rgba = hex_to_rgba_bytes(&manifest.colors.accent)?;
+    let border_rgba = hex_to_rgba_bytes(&manifest.colors.border)?;
+    let highlight_rgba = hex_to_rgba_bytes(&manifest.colors.highlight)?;
+    let text_rgba = hex_to_rgba_bytes(&layout.colors.text)?;
+    let muted_rgba = blend_rgba_bytes(text_rgba, surface_rgba, 0.45);
+
+    paint_vitral_surface(
+        &mut canvas,
+        layout.corner_radius_px,
+        layout.border_width_px.max(1.0),
+        exact_scale,
+        surface_rgba,
+        panel_rgba,
+        accent_rgba,
+        border_rgba,
+        highlight_rgba,
+    );
 
     let offset_x = layout.window_rect.x;
     let offset_y = layout.window_rect.y;
 
-    // 1. Render input box surface (`SemanticSurface::Panel`).
+    // 1. Render input box surface (`SemanticSurface::Panel`) with subtle translucent vitral inset.
     let input_local = RenderRect {
         x: layout.input_rect.x - offset_x,
         y: layout.input_rect.y - offset_y,
@@ -993,14 +1172,13 @@ pub fn render_krunner_offscreen(
         input_local.x,
         input_local.y,
         input_pixmap.as_ref(),
-        &PixmapPaint::default(),
+        &PixmapPaint {
+            opacity: 0.72,
+            ..PixmapPaint::default()
+        },
         Transform::identity(),
         None,
     );
-
-    let text_rgba = hex_to_rgba_bytes(&layout.colors.text)?;
-    let muted_rgba = blend_rgba_bytes(text_rgba, hex_to_rgba_bytes(&layout.colors.surface)?, 0.45);
-    let highlight_rgba = hex_to_rgba_bytes(&layout.colors.highlight)?;
 
     let input_style = TextStyle::from_manifest(manifest).with_size_multiplier(1.15);
     let input_display = if query.is_empty() {
@@ -1016,7 +1194,7 @@ pub fn render_krunner_offscreen(
     let rasterized_input = text_engine.rasterize_text_with_style(
         input_display,
         &input_style,
-        ctx.scale_factor,
+        exact_scale,
         input_color,
     );
     let text_x = input_local.x + layout.padding_px as i32;
@@ -1031,20 +1209,41 @@ pub fn render_krunner_offscreen(
         text_y,
     );
 
-    // 2. Render result rows.
+    // 2. Render result rows (+ optional lateral Quick Look pane).
     if let Some(results_rect) = layout.results_rect {
+        let gap_px = layout.padding_px as i32;
+        let show_preview =
+            quick_look.is_some() && results_rect.width >= 360 * exact_scale.max(1.0) as u32;
+        let (list_width, preview_rect) = if show_preview {
+            let lw = (results_rect.width as f32 * 0.62).round().max(1.0) as u32;
+            let px = (results_rect.x - offset_x) + lw as i32 + gap_px;
+            let pw = results_rect.width.saturating_sub(lw + gap_px as u32).max(1);
+            let py = results_rect.y - offset_y;
+            let ph = results_rect.height.saturating_sub(layout.padding_px).max(1);
+            (
+                lw,
+                Some(RenderRect {
+                    x: px,
+                    y: py,
+                    width: pw,
+                    height: ph,
+                }),
+            )
+        } else {
+            (results_rect.width.max(1), None)
+        };
+
         let title_style = TextStyle::from_manifest(manifest);
         let subtitle_style = TextStyle::from_manifest(manifest).with_size_multiplier(0.85);
 
         for (idx, item) in results.iter().take(8).enumerate() {
             let row_x = results_rect.x - offset_x;
             let row_y = (results_rect.y - offset_y) + (idx as u32 * layout.row_height_px) as i32;
-            let row_w = results_rect.width.max(1);
             let row_h = layout.row_height_px.max(1);
             let row_rect = RenderRect {
                 x: row_x,
                 y: row_y,
-                width: row_w,
+                width: list_width,
                 height: row_h,
             };
 
@@ -1067,7 +1266,10 @@ pub fn render_krunner_offscreen(
                 row_x,
                 row_y,
                 row_pixmap.as_ref(),
-                &PixmapPaint::default(),
+                &PixmapPaint {
+                    opacity: if is_selected { 0.90 } else { 0.62 },
+                    ..PixmapPaint::default()
+                },
                 Transform::identity(),
                 None,
             );
@@ -1080,13 +1282,13 @@ pub fn render_krunner_offscreen(
             let title_raster = text_engine.rasterize_text_with_style(
                 &item.title,
                 &title_style,
-                ctx.scale_factor,
+                exact_scale,
                 title_color,
             );
             let sub_raster = text_engine.rasterize_text_with_style(
                 &item.subtitle,
                 &subtitle_style,
-                ctx.scale_factor,
+                exact_scale,
                 muted_rgba,
             );
 
@@ -1110,6 +1312,120 @@ pub fn render_krunner_offscreen(
                 content_x,
                 sub_y,
             );
+        }
+
+        // 3. Render lateral Quick Look card with vitral tint and crisp cosmic-text metadata.
+        if let (Some(preview), Some(prect)) = (quick_look, preview_rect) {
+            let mut card = Pixmap::new(prect.width, prect.height).ok_or_else(|| {
+                ThemeError::Render("failed to allocate quick look pixmap".to_string())
+            })?;
+            paint_vitral_surface(
+                &mut card,
+                (layout.corner_radius_px * 0.85).max(2.0),
+                layout.border_width_px.max(1.0),
+                exact_scale,
+                panel_rgba,
+                surface_rgba,
+                accent_rgba,
+                border_rgba,
+                highlight_rgba,
+            );
+            canvas.draw_pixmap(
+                prect.x,
+                prect.y,
+                card.as_ref(),
+                &PixmapPaint {
+                    opacity: 0.86,
+                    ..PixmapPaint::default()
+                },
+                Transform::identity(),
+                None,
+            );
+
+            let pad = layout.padding_px as i32;
+            let mut cursor_y = prect.y + pad;
+            let text_x = prect.x + pad;
+
+            let badge_style = TextStyle::from_manifest(manifest).with_size_multiplier(0.78);
+            let badge_raster = text_engine.rasterize_text_with_style(
+                &preview.kind_label,
+                &badge_style,
+                exact_scale,
+                accent_rgba,
+            );
+            blit_rgba_clipped(
+                &mut canvas,
+                &badge_raster.pixels,
+                badge_raster.width,
+                badge_raster.height,
+                text_x,
+                cursor_y,
+            );
+            cursor_y += badge_raster.height as i32 + (pad / 2).max(2);
+
+            let ql_title = text_engine.rasterize_text_with_style(
+                &preview.title,
+                &title_style,
+                exact_scale,
+                text_rgba,
+            );
+            blit_rgba_clipped(
+                &mut canvas,
+                &ql_title.pixels,
+                ql_title.width,
+                ql_title.height,
+                text_x,
+                cursor_y,
+            );
+            cursor_y += ql_title.height as i32 + (pad / 2).max(2);
+
+            let meta_line = match (&preview.path, preview.format_size_label()) {
+                (Some(p), Some(sz)) => format!("{sz} · {p}"),
+                (Some(p), None) => p.clone(),
+                (None, Some(sz)) => sz,
+                (None, None) => preview.subtitle.clone(),
+            };
+            if !meta_line.is_empty() && cursor_y < prect.y + prect.height as i32 - pad {
+                let meta_raster = text_engine.rasterize_text_with_style(
+                    &meta_line,
+                    &subtitle_style,
+                    exact_scale,
+                    muted_rgba,
+                );
+                blit_rgba_clipped(
+                    &mut canvas,
+                    &meta_raster.pixels,
+                    meta_raster.width,
+                    meta_raster.height,
+                    text_x,
+                    cursor_y,
+                );
+                cursor_y += meta_raster.height as i32 + (pad / 2).max(2);
+            }
+
+            let mono_style = TextStyle::from_manifest(manifest)
+                .with_monospace(true)
+                .with_size_multiplier(0.80);
+            for line in preview.snippet_lines.iter().take(4) {
+                if cursor_y >= prect.y + prect.height as i32 - pad {
+                    break;
+                }
+                let line_raster = text_engine.rasterize_text_with_style(
+                    line,
+                    &mono_style,
+                    exact_scale,
+                    text_rgba,
+                );
+                blit_rgba_clipped(
+                    &mut canvas,
+                    &line_raster.pixels,
+                    line_raster.width,
+                    line_raster.height,
+                    text_x,
+                    cursor_y,
+                );
+                cursor_y += line_raster.height as i32 + 2;
+            }
         }
     }
 
@@ -1296,14 +1612,227 @@ fn blend_rgba_bytes(a: [u8; 4], b: [u8; 4], t: f32) -> [u8; 4] {
     ]
 }
 
-/// Alpha-composites straight-alpha RGBA8 pixels onto `dst` (`tiny_skia::Pixmap` premultiplied RGBA8).
+fn sanitized_scale(scale: f32) -> f32 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+fn rgba_with_alpha(rgba: [u8; 4], alpha: u8) -> Color {
+    Color::from_rgba8(rgba[0], rgba[1], rgba[2], alpha)
+}
+
+fn rounded_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let rr = r.clamp(0.0, (w.min(h) * 0.5).max(0.0));
+    if rr <= 0.01 {
+        let rect = Rect::from_xywh(x, y, w, h)?;
+        let mut pb = PathBuilder::new();
+        pb.push_rect(rect);
+        return pb.finish();
+    }
+    let k = rr * 0.552_284_8;
+    let x1 = x + w;
+    let y1 = y + h;
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + rr, y);
+    pb.line_to(x1 - rr, y);
+    pb.cubic_to(x1 - rr + k, y, x1, y + rr - k, x1, y + rr);
+    pb.line_to(x1, y1 - rr);
+    pb.cubic_to(x1, y1 - rr + k, x1 - rr + k, y1, x1 - rr, y1);
+    pb.line_to(x + rr, y1);
+    pb.cubic_to(x + rr - k, y1, x, y1 - rr + k, x, y1 - rr);
+    pb.line_to(x, y + rr);
+    pb.cubic_to(x, y + rr - k, x + rr - k, y, x + rr, y);
+    pb.close();
+    pb.finish()
+}
+
+/// Paints an always-on **vitral (frosted stained-glass)** surface using strictly theme tokens:
+/// 1. Translucent chromatic base tint (`surface` + `panel` + `accent`).
+/// 2. Diagonal stained-glass sheen wash (`highlight` + `accent`).
+/// 3. Upper specular reflection band (`highlight`).
+/// 4. Fine double border (outer `border` + inner `highlight` hairline).
+#[allow(clippy::too_many_arguments)]
+fn paint_vitral_surface(
+    canvas: &mut Pixmap,
+    corner_radius_px: f32,
+    border_width_px: f32,
+    scale_factor: f32,
+    surface_rgba: [u8; 4],
+    panel_rgba: [u8; 4],
+    accent_rgba: [u8; 4],
+    border_rgba: [u8; 4],
+    highlight_rgba: [u8; 4],
+) {
+    let w = canvas.width() as f32;
+    let h = canvas.height() as f32;
+    let half_stroke = border_width_px * 0.5;
+    let Some(outer_path) = rounded_rect_path(
+        half_stroke,
+        half_stroke,
+        (w - border_width_px).max(1.0),
+        (h - border_width_px).max(1.0),
+        corner_radius_px,
+    ) else {
+        return;
+    };
+
+    // 1. Translucent tinted stained-glass fill.
+    let top_tint = blend_rgba_bytes(surface_rgba, accent_rgba, 0.14);
+    let bottom_tint = blend_rgba_bytes(panel_rgba, accent_rgba, 0.08);
+    if let Some(shader) = LinearGradient::new(
+        Point::from_xy(0.0, 0.0),
+        Point::from_xy(0.0, h),
+        vec![
+            GradientStop::new(0.0, rgba_with_alpha(top_tint, 212)),
+            GradientStop::new(1.0, rgba_with_alpha(bottom_tint, 198)),
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    ) {
+        let mut paint = Paint {
+            shader,
+            anti_alias: true,
+            ..Paint::default()
+        };
+        paint.set_color(Color::WHITE);
+        canvas.fill_path(
+            &outer_path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+    }
+
+    // 2. Diagonal stained-glass chromatic sheen.
+    if let Some(shader) = LinearGradient::new(
+        Point::from_xy(0.0, 0.0),
+        Point::from_xy(w, h),
+        vec![
+            GradientStop::new(0.0, rgba_with_alpha(highlight_rgba, 38)),
+            GradientStop::new(0.45, rgba_with_alpha(accent_rgba, 26)),
+            GradientStop::new(1.0, rgba_with_alpha(highlight_rgba, 0)),
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    ) {
+        let paint = Paint {
+            shader,
+            anti_alias: true,
+            ..Paint::default()
+        };
+        canvas.fill_path(
+            &outer_path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+    }
+
+    // 3. Upper specular reflection band (top 38%).
+    let spec_h = (h * 0.38).max(2.0);
+    if let Some(spec_path) = rounded_rect_path(
+        border_width_px,
+        border_width_px,
+        (w - border_width_px * 2.0).max(1.0),
+        spec_h,
+        (corner_radius_px - border_width_px * 0.5).max(1.0),
+    ) && let Some(shader) = LinearGradient::new(
+        Point::from_xy(0.0, border_width_px),
+        Point::from_xy(0.0, border_width_px + spec_h),
+        vec![
+            GradientStop::new(0.0, rgba_with_alpha(highlight_rgba, 78)),
+            GradientStop::new(1.0, rgba_with_alpha(highlight_rgba, 0)),
+        ],
+        SpreadMode::Pad,
+        Transform::identity(),
+    ) {
+        let paint = Paint {
+            shader,
+            anti_alias: true,
+            ..Paint::default()
+        };
+        canvas.fill_path(
+            &spec_path,
+            &paint,
+            tiny_skia::FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+    }
+
+    // 4a. Outer border token stroke.
+    let outer_paint = Paint {
+        shader: tiny_skia::Shader::SolidColor(rgba_with_alpha(border_rgba, 210)),
+        anti_alias: true,
+        ..Paint::default()
+    };
+    let outer_stroke = Stroke {
+        width: border_width_px,
+        ..Stroke::default()
+    };
+    canvas.stroke_path(
+        &outer_path,
+        &outer_paint,
+        &outer_stroke,
+        Transform::identity(),
+        None,
+    );
+
+    // 4b. Inner fine highlight hairline (double border).
+    let inner_inset = border_width_px + (1.0 * scale_factor).max(1.0);
+    if let Some(inner_path) = rounded_rect_path(
+        inner_inset,
+        inner_inset,
+        (w - inner_inset * 2.0).max(1.0),
+        (h - inner_inset * 2.0).max(1.0),
+        (corner_radius_px - inner_inset * 0.5).max(0.5),
+    ) {
+        let inner_paint = Paint {
+            shader: tiny_skia::Shader::SolidColor(rgba_with_alpha(highlight_rgba, 138)),
+            anti_alias: true,
+            ..Paint::default()
+        };
+        let inner_stroke = Stroke {
+            width: (0.85 * scale_factor).max(0.75),
+            ..Stroke::default()
+        };
+        canvas.stroke_path(
+            &inner_path,
+            &inner_paint,
+            &inner_stroke,
+            Transform::identity(),
+            None,
+        );
+    }
+}
+
+/// Premultiplies straight-alpha RGBA8 channels (`RGB * A`) into [`PremultipliedColorU8`].
+fn premultiply_rgba(r: u8, g: u8, b: u8, a: u8) -> Option<PremultipliedColorU8> {
+    let af = a as u16;
+    let pr = ((r as u16 * af + 127) / 255) as u8;
+    let pg = ((g as u16 * af + 127) / 255) as u8;
+    let pb = ((b as u16 * af + 127) / 255) as u8;
+    PremultipliedColorU8::from_rgba(pr, pg, pb, a)
+}
+
+/// Alpha-composites straight-alpha RGBA8 pixels onto `dst` (`tiny_skia::Pixmap` premultiplied RGBA8),
+/// explicitly premultiplying `RGB * A` via [`PremultipliedColorU8::from_rgba`] for crisp text on
+/// translucent vitral backgrounds.
 fn blit_rgba_clipped(dst: &mut Pixmap, src: &[u8], src_w: u32, src_h: u32, dst_x: i32, dst_y: i32) {
     if src_w == 0 || src_h == 0 || src.is_empty() {
         return;
     }
     let dst_w = dst.width() as i32;
     let dst_h = dst.height() as i32;
-    let data = dst.data_mut();
+    let pixels = dst.pixels_mut();
 
     for sy in 0..src_h as i32 {
         let dy = dst_y + sy;
@@ -1316,20 +1845,26 @@ fn blit_rgba_clipped(dst: &mut Pixmap, src: &[u8], src_w: u32, src_h: u32, dst_x
                 continue;
             }
             let s_idx = ((sy * src_w as i32 + sx) * 4) as usize;
-            let sa = src[s_idx + 3] as f32 / 255.0;
-            if sa <= 0.0 {
+            let sa = src[s_idx + 3];
+            if sa == 0 {
                 continue;
             }
-            let d_idx = ((dy * dst_w + dx) * 4) as usize;
-            let inv = 1.0 - sa;
-            data[d_idx] = (src[s_idx] as f32 * sa + data[d_idx] as f32 * inv).round() as u8;
-            data[d_idx + 1] =
-                (src[s_idx + 1] as f32 * sa + data[d_idx + 1] as f32 * inv).round() as u8;
-            data[d_idx + 2] =
-                (src[s_idx + 2] as f32 * sa + data[d_idx + 2] as f32 * inv).round() as u8;
-            data[d_idx + 3] = ((sa * 255.0) + data[d_idx + 3] as f32 * inv)
-                .round()
-                .clamp(0.0, 255.0) as u8;
+            let Some(sp) = premultiply_rgba(src[s_idx], src[s_idx + 1], src[s_idx + 2], sa) else {
+                continue;
+            };
+            let d_idx = (dy * dst_w + dx) as usize;
+            let dp = pixels[d_idx];
+            let inv = 255u16 - sp.alpha() as u16;
+            let out_a = (sp.alpha() as u16 + (dp.alpha() as u16 * inv + 127) / 255).min(255) as u8;
+            let out_r =
+                (sp.red() as u16 + (dp.red() as u16 * inv + 127) / 255).min(out_a as u16) as u8;
+            let out_g =
+                (sp.green() as u16 + (dp.green() as u16 * inv + 127) / 255).min(out_a as u16) as u8;
+            let out_b =
+                (sp.blue() as u16 + (dp.blue() as u16 * inv + 127) / 255).min(out_a as u16) as u8;
+            if let Some(out) = PremultipliedColorU8::from_rgba(out_r, out_g, out_b, out_a) {
+                pixels[d_idx] = out;
+            }
         }
     }
 }
@@ -1683,5 +2218,114 @@ mod tests {
             modifiers: WindowModifiers::default(),
         }));
         assert!(window.is_dismissed());
+    }
+
+    #[tokio::test]
+    async fn vitral_spotlight_renders_all_four_themes_at_1x_125x_15x_and_2x() {
+        let presets = ThemeLoader::load_preset_dir(workspace_root().join("themes"))
+            .expect("load 4 theme presets");
+        assert_eq!(presets.len(), 4, "expected 4 theme presets in themes/");
+
+        let scales = [1.0_f32, 1.25_f32, 1.5_f32, 2.0_f32];
+        let mut signatures = Vec::new();
+
+        for manifest in presets {
+            let mut controller = LiveKRunnerController::new(
+                manifest.clone(),
+                test_mcp_server(),
+                LiveKRunnerConfig {
+                    plugins_dir: workspace_root().join("plugins"),
+                    notes_file: None,
+                    dry_run_apps: true,
+                    dry_run_toggles: true,
+                },
+            );
+            controller
+                .update_query("250 usd em brl")
+                .await
+                .expect("query");
+            assert!(
+                controller.quick_look().is_some(),
+                "quick look preview must be populated for selected item"
+            );
+
+            for scale in scales {
+                let ctx = RenderContext::new(
+                    scale,
+                    (960.0 * scale).round() as u32,
+                    (600.0 * scale).round() as u32,
+                );
+                let blur_rect = controller.vitral_blur_region(&ctx);
+                assert!(blur_rect.width > 0 && blur_rect.height > 0);
+                assert!(blur_rect.width <= ctx.physical_width);
+                assert!(blur_rect.height <= ctx.physical_height);
+
+                let pixmap = controller.render_offscreen(&ctx).unwrap_or_else(|e| {
+                    panic!("vitral render failed for '{}' @ {scale}x: {e}", manifest.id)
+                });
+                assert_eq!(pixmap.width(), blur_rect.width);
+                assert_eq!(pixmap.height(), blur_rect.height);
+
+                // Every pixel must satisfy the premultiplied alpha invariant (R,G,B <= A).
+                for px in pixmap.pixels() {
+                    assert!(
+                        px.red() <= px.alpha()
+                            && px.green() <= px.alpha()
+                            && px.blue() <= px.alpha(),
+                        "non-premultiplied pixel detected in '{}' @ {scale}x: {:?}",
+                        manifest.id,
+                        px
+                    );
+                }
+
+                if (scale - 1.0).abs() < f32::EPSILON {
+                    let sample: u64 = pixmap.data().iter().step_by(37).map(|&b| b as u64).sum();
+                    signatures.push((manifest.id.clone(), sample));
+                }
+            }
+        }
+
+        // Different themes must produce distinct vitral color output (no hardcoded colors).
+        signatures.sort_by_key(|(_, sig)| *sig);
+        signatures.dedup_by_key(|(_, sig)| *sig);
+        assert!(
+            signatures.len() >= 2,
+            "expected distinct vitral renders across themes, got {signatures:?}"
+        );
+    }
+
+    #[test]
+    fn quick_look_reads_file_metadata_and_snippet_lines() {
+        let temp = std::env::temp_dir().join(format!("krystal-ql-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        let file_path = temp.join("notes.md");
+        std::fs::write(&file_path, "# Krystal Notes\nLine two\nLine three\n").unwrap();
+
+        let item = KRunnerResultItem {
+            id: "file:notes.md".to_string(),
+            title: "notes.md".to_string(),
+            subtitle: temp.to_string_lossy().to_string(),
+            icon: "text-x-generic".to_string(),
+            kind: KRunnerResultKind::AppLaunch,
+            payload: json!({ "path": file_path.to_string_lossy() }),
+        };
+        let preview = QuickLookPreview::from_result_item(&item);
+        assert_eq!(preview.title, "notes.md");
+        assert!(preview.size_bytes.unwrap_or(0) > 0);
+        assert_eq!(preview.snippet_lines[0], "# Krystal Notes");
+        assert!(preview.format_size_label().is_some());
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn premultiply_rgba_computes_exact_rgb_times_a() {
+        let p = premultiply_rgba(200, 100, 50, 128).expect("valid premultiplied");
+        assert_eq!(p.alpha(), 128);
+        assert_eq!(p.red(), 100);
+        assert_eq!(p.green(), 50);
+        assert_eq!(p.blue(), 25);
+        assert!(p.red() <= p.alpha() && p.green() <= p.alpha() && p.blue() <= p.alpha());
     }
 }
