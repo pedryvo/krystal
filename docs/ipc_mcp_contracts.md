@@ -618,3 +618,43 @@ Loads declarative `plugin.toml` manifests and runs crash-isolated plugins over J
      }
    }
    ```
+
+---
+
+### 2.7 `ai-hub`
+
+Central MCP server (`ai-hub.sock` + stdio NDJSON), pluggable LLM provider router (`claude_code`, `gemini`, `cursor`, `ollama`), and `ThemeTomlAssistant`.
+
+#### MCP Tool Schemas
+1. **`ai_hub.theme.generate`** (`readOnlyHint: true`)
+   ```json
+   {
+     "name": "ai_hub.theme.generate",
+     "description": "Generate a validated theme-engine ThemeManifest .toml from a natural-language mood/color description.",
+     "inputSchema": {
+       "type": "object",
+       "required": ["description"],
+       "properties": {
+         "description": { "type": "string" }
+       }
+     },
+     "annotations": { "readOnlyHint": true, "idempotentHint": true }
+   }
+   ```
+2. **`ai_hub.provider.complete`**
+   ```json
+   {
+     "name": "ai_hub.provider.complete",
+     "description": "Route a prompt to a configured LLM provider (claude_code, gemini, cursor, ollama).",
+     "inputSchema": {
+       "type": "object",
+       "required": ["prompt"],
+       "properties": {
+         "prompt": { "type": "string" },
+         "provider": { "type": "string", "enum": ["claude_code", "gemini", "cursor", "ollama", "mock"] },
+         "system": { "type": "string" },
+         "model": { "type": "string" }
+       }
+     }
+   }
+   ```
