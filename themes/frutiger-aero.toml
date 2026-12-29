@@ -1,0 +1,43 @@
+# Frutiger Aero (2006-2009) preset for kde35-rs
+# High translucency, Dual Kawase Blur enabled, diagonal glass reflections
+
+id = "frutiger-aero"
+name = "Frutiger Aero"
+author = "kde35-rs"
+preset = "frutiger-aero"
+window_button_layout = "right"
+
+[colors]
+titlebar_active = "#2ca0e8cc"
+titlebar_inactive = "#8db5d1b3"
+surface = "#eef7fce6"
+panel = "#1b3b5acc"
+accent = "#38bdf8"
+text = "#0f1e2e"
+border = "#ffffff99"
+highlight = "#ffffffcc"
+shadow = "#06182c59"
+
+[metrics]
+corner_radius = 7.0
+border_width = 1.0
+titlebar_height = 30.0
+panel_height = 40.0
+padding = 8.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "smooth"
+
+[blur]
+enabled = true
+passes = 3
+offset = 4.0
+opacity = 0.72

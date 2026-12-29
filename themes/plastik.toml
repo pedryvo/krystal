@@ -1,0 +1,43 @@
+# Official KDE 3.5 (2005) Plastik preset for kde35-rs
+# Palette sourced from assets/manifest.json (Plastik.kcsrc)
+
+id = "plastik"
+name = "Plastik (KDE 3.5)"
+author = "kde35-rs"
+preset = "plastik"
+window_button_layout = "right"
+
+[colors]
+titlebar_active = "#418edc"
+titlebar_inactive = "#9daaba"
+surface = "#efefef"
+panel = "#dddfe4"
+accent = "#678db2"
+text = "#000000"
+border = "#9daaba"
+highlight = "#ffffff"
+shadow = "#00000040"
+
+[metrics]
+corner_radius = 2.5
+border_width = 1.0
+titlebar_height = 26.0
+panel_height = 36.0
+padding = 6.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "rigid_grid"
+
+[blur]
+enabled = false
+passes = 0
+offset = 0.0
+opacity = 1.0

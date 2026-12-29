@@ -1,0 +1,43 @@
+# Apple iMac G3 / OS X Jaguar-Panther inspired preset for kde35-rs
+# Bondi Blue, Tangerine, Strawberry, Graphite accents, pinstripe, specular pills
+
+id = "aqua-fruit-2000"
+name = "Aqua Fruit 2000"
+author = "kde35-rs"
+preset = "aqua-fruit-2000"
+window_button_layout = "left"
+
+[colors]
+titlebar_active = "#0095b6"
+titlebar_inactive = "#b8c0c8"
+surface = "#f2f4f7"
+panel = "#e8edf2d9"
+accent = "#ff7a2f"
+text = "#1a1d21"
+border = "#9aa5b1"
+highlight = "#ffffffe6"
+shadow = "#00000048"
+
+[metrics]
+corner_radius = 8.0
+border_width = 1.0
+titlebar_height = 26.0
+panel_height = 40.0
+padding = 8.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 10.0
+hinting_mode = "smooth"
+
+[blur]
+enabled = true
+passes = 2
+offset = 2.5
+opacity = 0.84

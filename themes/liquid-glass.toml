@@ -1,0 +1,43 @@
+# Mosfet Liquid KDE 3 glossy gel style preset for kde35-rs
+# Translucent kicker/menus with light blur
+
+id = "liquid-glass"
+name = "Liquid Glass"
+author = "kde35-rs"
+preset = "liquid-glass"
+window_button_layout = "right"
+
+[colors]
+titlebar_active = "#3e91eb"
+titlebar_inactive = "#afd6ff"
+surface = "#eae9e8"
+panel = "#e6f0f9d9"
+accent = "#3e91eb"
+text = "#000000"
+border = "#8fb8e6"
+highlight = "#ffffffcc"
+shadow = "#00000038"
+
+[metrics]
+corner_radius = 6.0
+border_width = 1.0
+titlebar_height = 28.0
+panel_height = 38.0
+padding = 8.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "smooth"
+
+[blur]
+enabled = true
+passes = 1
+offset = 2.0
+opacity = 0.86

@@ -1,8 +1,12 @@
 use thiserror::Error;
 
-/// Errors returned by `theme-engine` manifest parsing and rendering operations.
+/// Errors returned by `theme-engine` manifest parsing, loading, validation, and rendering operations.
 #[derive(Debug, Error)]
 pub enum ThemeError {
+    /// Failed to read or inspect a theme file or directory.
+    #[error("theme I/O error: {0}")]
+    Io(#[from] std::io::Error),
+
     /// Failed to deserialize a `ThemeManifest` from TOML.
     #[error("failed to parse theme manifest TOML: {0}")]
     TomlParse(#[from] toml::de::Error),
@@ -10,6 +14,14 @@ pub enum ThemeError {
     /// Failed to serialize a `ThemeManifest` to TOML.
     #[error("failed to serialize theme manifest TOML: {0}")]
     TomlSerialize(#[from] toml::ser::Error),
+
+    /// Theme manifest failed schema or semantic validation.
+    #[error("invalid theme manifest: {0}")]
+    Validation(String),
+
+    /// Filesystem watcher error for theme hot-reload.
+    #[error("theme watcher error: {0}")]
+    Watcher(#[from] notify::Error),
 
     /// Invalid render context or metric value.
     #[error("invalid render context: {0}")]
