@@ -5,3 +5,4 @@ pub mod blur;
 pub mod ipc;
 pub mod ssd;
 pub mod state;
+pub mod tiling;

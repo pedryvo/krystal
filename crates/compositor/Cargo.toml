@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
 kde35-protocol = { path = "../kde35-protocol" }
 
