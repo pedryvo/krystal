@@ -222,6 +222,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download repo artifacts
         uses: actions/download-artifact@v4
         with:
@@ -233,35 +236,8 @@ jobs:
           cp -r public-src/arch-repo/. public/arch/
           cp -r public-src/apt-repo/. public/apt/
           cp -r public-src/rpm-repo/. public/rpm/
-          cat > public/index.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8" />
-            <title>Krystal Package Repositories</title>
-            <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:3rem auto;padding:0 1rem;line-height:1.5}pre{background:#111827;color:#e5e7eb;padding:1rem;border-radius:8px;overflow:auto}</style>
-          </head>
-          <body>
-            <h1>Krystal Linux Package Repositories</h1>
-            <p>Install <strong>krystal</strong> on Arch Linux, Debian/Ubuntu, or Fedora:</p>
-            <h2>Arch Linux (pacman)</h2>
-            <pre>echo -e "\n[krystal]\nSigLevel = Optional TrustAll\nServer = https://pedryvo.github.io/krystal/arch" | sudo tee -a /etc/pacman.conf
-          sudo pacman -Syu krystal</pre>
-            <h2>Debian / Ubuntu (APT)</h2>
-            <pre>echo "deb [trusted=yes] https://pedryvo.github.io/krystal/apt ./" | sudo tee /etc/apt/sources.list.d/krystal.list
-          sudo apt update && sudo apt install krystal</pre>
-            <h2>Fedora / RHEL (DNF)</h2>
-            <pre>sudo tee /etc/yum.repos.d/krystal.repo &lt;&lt;'REPO'
-          [krystal]
-          name=Krystal
-          baseurl=https://pedryvo.github.io/krystal/rpm
-          enabled=1
-          gpgcheck=0
-          REPO
-          sudo dnf install krystal</pre>
-          </body>
-          </html>
-          EOF
+          cp docs/pages/index.html public/index.html
+          cp assets/krystal-logo.svg public/krystal-logo.svg
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
