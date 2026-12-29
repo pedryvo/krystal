@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Krystal Logo — Ramiel-inspired Frutiger Aero Octahedron">
+  <defs>
+    <!-- Ambient Aero Aura -->
+    <radialGradient id="aeroAura" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#4DD0E1" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#29B6F6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#01579B" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Facet Gradients (Top-Left Light Source) -->
+    <linearGradient id="facetTopLeftOuter" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#E0F7FA"/>
+      <stop offset="45%" stop-color="#4FC3F7"/>
+      <stop offset="100%" stop-color="#0288D1"/>
+    </linearGradient>
+
+    <linearGradient id="facetTopLeftInner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="40%" stop-color="#81D4FA"/>
+      <stop offset="100%" stop-color="#039BE5"/>
+    </linearGradient>
+
+    <linearGradient id="facetTopRightInner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#29B6F6"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+
+    <linearGradient id="facetTopRightOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0288D1"/>
+      <stop offset="100%" stop-color="#014F86"/>
+    </linearGradient>
+
+    <linearGradient id="facetBotLeftOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#80DEEA"/>
+      <stop offset="55%" stop-color="#26C6DA"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+
+    <linearGradient id="facetBotLeftInner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#29B6F6"/>
+      <stop offset="65%" stop-color="#0277BD"/>
+      <stop offset="100%" stop-color="#01579B"/>
+    </linearGradient>
+
+    <linearGradient id="facetBotRightInner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0277BD"/>
+      <stop offset="100%" stop-color="#013A63"/>
+    </linearGradient>
+
+    <linearGradient id="facetBotRightOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#01579B"/>
+      <stop offset="100%" stop-color="#00294D"/>
+    </linearGradient>
+
+    <!-- Inner Crystal Core Glow -->
+    <radialGradient id="coreGlow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="35%" stop-color="#80DEEA" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#0288D1" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Top Glossy Glass Streak -->
+    <linearGradient id="glassStreak" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Filters -->
+    <filter id="crystalShadow" x="-20%" y="-15%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#013A63" flood-opacity="0.42"/>
+    </filter>
+
+    <filter id="sparkleGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="diamondClip">
+      <polygon points="120,24 202,120 120,216 38,120"/>
+    </clipPath>
+  </defs>
+
+  <!-- Ambient Aero Aura -->
+  <circle cx="120" cy="120" r="108" fill="url(#aeroAura)"/>
+
+  <!-- Subtle Geometric AT-Field / Refraction Rings -->
+  <g fill="none" stroke-linecap="round">
+    <polygon points="120,14 210,120 120,226 30,120" stroke="#4FC3F7" stroke-opacity="0.28" stroke-width="1.2"/>
+    <circle cx="120" cy="120" r="88" stroke="#80DEEA" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="10 8"/>
+    <circle cx="120" cy="120" r="72" stroke="#FFFFFF" stroke-opacity="0.30" stroke-width="0.9"/>
+  </g>
+
+  <!-- Floating Aero Water Bubbles -->
+  <g>
+    <circle cx="48" cy="72" r="6.5" fill="#B2EBF2" fill-opacity="0.28" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1"/>
+    <circle cx="46" cy="70" r="1.8" fill="#FFFFFF" fill-opacity="0.8"/>
+    <circle cx="192" cy="164" r="8" fill="#80DEEA" fill-opacity="0.24" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="189" cy="161" r="2.2" fill="#FFFFFF" fill-opacity="0.75"/>
+    <circle cx="186" cy="64" r="4" fill="#E0F7FA" fill-opacity="0.35"/>
+    <circle cx="56" cy="176" r="4.5" fill="#4DD0E1" fill-opacity="0.30"/>
+  </g>
+
+  <!-- Main Ramiel-Inspired Octahedron Crystal -->
+  <g filter="url(#crystalShadow)">
+    <g clip-path="url(#diamondClip)">
+      <!-- Upper 4 Facets -->
+      <polygon points="120,24 38,120 92,120" fill="url(#facetTopLeftOuter)"/>
+      <polygon points="120,24 92,120 120,120" fill="url(#facetTopLeftInner)"/>
+      <polygon points="120,24 120,120 148,120" fill="url(#facetTopRightInner)"/>
+      <polygon points="120,24 148,120 202,120" fill="url(#facetTopRightOuter)"/>
+
+      <!-- Lower 4 Facets -->
+      <polygon points="38,120 120,216 92,120" fill="url(#facetBotLeftOuter)"/>
+      <polygon points="92,120 120,216 120,120" fill="url(#facetBotLeftInner)"/>
+      <polygon points="120,120 120,216 148,120" fill="url(#facetBotRightInner)"/>
+      <polygon points="148,120 120,216 202,120" fill="url(#facetBotRightOuter)"/>
+
+      <!-- Luminous Inner Crystal Core -->
+      <polygon points="120,76 154,120 120,164 86,120" fill="url(#coreGlow)"/>
+
+      <!-- Glossy Diagonal Aero Glass Reflection -->
+      <polygon points="120,24 38,120 104,120 156,66" fill="url(#glassStreak)"/>
+
+      <!-- Crisp Internal Facet Ridge Lines -->
+      <g stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="1.1" fill="none">
+        <line x1="120" y1="24" x2="92" y2="120"/>
+        <line x1="120" y1="24" x2="120" y2="216"/>
+        <line x1="120" y1="24" x2="148" y2="120"/>
+        <line x1="92" y1="120" x2="120" y2="216"/>
+        <line x1="148" y1="120" x2="120" y2="216"/>
+        <line x1="38" y1="120" x2="202" y2="120"/>
+      </g>
+    </g>
+
+    <!-- Specular Outer Crystal Rim -->
+    <polygon points="120,24 202,120 120,216 38,120" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2"/>
+    <polygon points="120,25.5 200.5,120 120,214.5 39.5,120" fill="none" stroke="#0288D1" stroke-opacity="0.45" stroke-width="1"/>
+  </g>
+
+  <!-- Aero Lens-Flare Sparkles -->
+  <g fill="#FFFFFF" filter="url(#sparkleGlow)">
+    <path d="M 120 14 Q 122 23 131 25 Q 122 27 120 36 Q 118 27 109 25 Q 118 23 120 14 Z" opacity="0.95"/>
+    <path d="M 74 74 Q 75.5 80 81.5 81.5 Q 75.5 83 74 89 Q 72.5 83 66.5 81.5 Q 72.5 80 74 74 Z" opacity="0.85"/>
+    <path d="M 164 148 Q 165 153 170 154 Q 165 155 164 160 Q 163 155 158 154 Q 163 153 164 148 Z" opacity="0.78"/>
+  </g>
+</svg>

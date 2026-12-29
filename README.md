@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="Krystal Desktop Logo" width="168" height="168">
+<img src="assets/krystal-logo.svg" alt="Krystal Desktop Logo" width="168" height="168">
 
 # Krystal
 
