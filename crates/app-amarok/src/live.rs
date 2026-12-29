@@ -9,7 +9,11 @@ use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse, error_codes};
 use plugin_host::{PluginRegistry, ProcessPluginHost, SemanticSpacing, WidgetNode};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use theme_engine::{RenderRect, ThemeManifest};
+use theme_engine::{
+    RenderContext, RenderRect, ThemeError, ThemeManifest, WindowApp, WindowKeyEvent,
+    WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+};
+use tiny_skia::Pixmap;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{Mutex, broadcast, watch};
@@ -54,6 +58,7 @@ pub struct LiveAmarokApp {
     signal_log: Vec<PlaybackStateChangedSignal>,
     signal_tx: broadcast::Sender<PlaybackStateChangedSignal>,
     current_mood: String,
+    search_focused: bool,
 }
 
 impl LiveAmarokApp {
@@ -105,6 +110,7 @@ impl LiveAmarokApp {
             signal_log: Vec::new(),
             signal_tx,
             current_mood: "chill".to_string(),
+            search_focused: false,
         };
 
         if let Err(err) = app.reload_library_into_ui() {
@@ -876,6 +882,127 @@ impl LiveAmarokApp {
     }
 }
 
+fn block_on_local<F: std::future::Future>(fut: F) -> Result<F::Output> {
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        return Ok(tokio::task::block_in_place(|| handle.block_on(fut)));
+    }
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    Ok(rt.block_on(fut))
+}
+
+impl WindowApp for LiveAmarokApp {
+    fn title(&self) -> &str {
+        "Amarok"
+    }
+
+    fn initial_size(&self) -> (u32, u32) {
+        let ctx = self.ui.render_context();
+        let scale = self.ui.scale_factor();
+        let w = ((ctx.physical_width as f32) / scale).round().max(1.0) as u32;
+        let h = ((ctx.physical_height as f32) / scale).round().max(1.0) as u32;
+        (w, h)
+    }
+
+    fn render(&mut self, ctx: &RenderContext) -> std::result::Result<Pixmap, ThemeError> {
+        let scale = if ctx.scale_factor.is_finite() && ctx.scale_factor > 0.0 {
+            ctx.scale_factor
+        } else {
+            1.0
+        };
+        let logical_w = ((ctx.physical_width as f32) / scale).round().max(1.0) as u32;
+        let logical_h = ((ctx.physical_height as f32) / scale).round().max(1.0) as u32;
+        self.ui.set_scale_factor(scale);
+        self.ui.resize(logical_w, logical_h);
+        self.ui
+            .render_offscreen()
+            .map_err(|err| ThemeError::Render(err.to_string()))
+    }
+
+    fn on_pointer_event(&mut self, event: WindowPointerEvent) -> bool {
+        let WindowPointerKind::Press {
+            button: WindowPointerButton::Left,
+        } = event.kind
+        else {
+            return false;
+        };
+
+        let scale = f64::from(self.ui.scale_factor());
+        let phys_x = (event.x * scale) as f32;
+        let phys_y = (event.y * scale) as f32;
+        match block_on_local(self.on_pointer_click(phys_x, phys_y)) {
+            Ok(Ok(ClickAction::QuickSearchFocused)) => {
+                self.search_focused = true;
+                true
+            }
+            Ok(Ok(ClickAction::PlaylistRowPlayed { .. } | ClickAction::TransportTriggered { .. })) => {
+                self.search_focused = false;
+                true
+            }
+            Ok(Ok(ClickAction::None)) | Ok(Err(_)) | Err(_) => {
+                self.search_focused = false;
+                false
+            }
+        }
+    }
+
+    fn on_key_event(&mut self, event: WindowKeyEvent) -> bool {
+        if event.state != WindowKeyState::Pressed {
+            return false;
+        }
+
+        if self.search_focused {
+            match event.keysym {
+                0xff1b | 0xff0d => {
+                    self.search_focused = false;
+                    return true;
+                }
+                0xff08 => {
+                    let mut next = self.ui.transport.search_query.clone();
+                    next.pop();
+                    return self.on_quick_search(&next).is_ok();
+                }
+                _ => {
+                    if !event.modifiers.ctrl
+                        && !event.modifiers.alt
+                        && let Some(text) = event.utf8.as_deref()
+                        && !text.is_empty()
+                    {
+                        let mut next = self.ui.transport.search_query.clone();
+                        next.push_str(text);
+                        return self.on_quick_search(&next).is_ok();
+                    }
+                    return false;
+                }
+            }
+        }
+
+        match event.keysym {
+            0x002f => {
+                self.search_focused = true;
+                true
+            }
+            0x0066 | 0x0046 if event.modifiers.ctrl => {
+                self.search_focused = true;
+                true
+            }
+            0x0020 if !event.modifiers.ctrl && !event.modifiers.alt => {
+                matches!(block_on_local(self.on_transport_toggle()), Ok(Ok(_)))
+            }
+            0xff1b if !self.ui.transport.search_query.is_empty() => {
+                self.on_quick_search("").is_ok()
+            }
+            _ => false,
+        }
+    }
+
+    fn on_resize(&mut self, width: u32, height: u32, scale_factor: f32) {
+        self.ui.resize(width, height);
+        self.ui.set_scale_factor(scale_factor);
+    }
+}
+
 /// Resolves the canonical `app-amarok` Unix socket path (`$XDG_RUNTIME_DIR/kde35/app-amarok.sock`).
 #[must_use]
 pub fn default_socket_path() -> PathBuf {
@@ -1337,5 +1464,23 @@ mod tests {
                 let _ = server_task.await;
             })
             .await;
+    }
+
+    #[test]
+    fn window_host_render_once_headless_at_1x_and_1_5x() {
+        let lib = MusicLibrary::open_in_memory().expect("in-memory db");
+        let mut app = LiveAmarokApp::new_headless(lib, ThemeManifest::plastik_2026(), 1.0);
+
+        let px_1x = theme_engine::WindowHost::render_once_headless(&mut app, 1280, 800, 1.0)
+            .expect("render 1.0x");
+        assert_eq!(px_1x.width(), 1280);
+        assert_eq!(px_1x.height(), 800);
+        assert!(px_1x.data().chunks_exact(4).any(|rgba| rgba[3] > 0));
+
+        let px_15x = theme_engine::WindowHost::render_once_headless(&mut app, 1280, 800, 1.5)
+            .expect("render 1.5x");
+        assert_eq!(px_15x.width(), 1920);
+        assert_eq!(px_15x.height(), 1200);
+        assert!(px_15x.data().chunks_exact(4).any(|rgba| rgba[3] > 0));
     }
 }

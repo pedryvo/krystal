@@ -1109,6 +1109,14 @@ impl PowerUserMenu {
         }
     }
 
+    /// Sets selection directly to `index` if within bounds of [`Self::visible_items`].
+    pub fn select_index(&mut self, index: usize) {
+        let len = self.visible_items().len();
+        if index < len {
+            self.selected_index = index;
+        }
+    }
+
     /// Activates the currently selected item: descends into a submenu or returns a [`PowerMenuAction`].
     pub fn activate_selected(&mut self) -> Option<PowerMenuAction> {
         let visible = self.visible_items();

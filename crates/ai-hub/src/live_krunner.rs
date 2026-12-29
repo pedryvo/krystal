@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
     RenderContext, RenderRect, SemanticSurface, SemanticWidget, TextEngine, TextStyle, ThemeError,
-    ThemeManifest, VectorThemeRenderer,
+    ThemeManifest, VectorThemeRenderer, WindowApp, WindowKeyEvent, WindowKeyState,
+    WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use thiserror::Error;
 use tiny_skia::{Pixmap, PixmapPaint, Transform};
@@ -49,6 +50,9 @@ pub enum LiveKRunnerError {
 
     #[error("failed to launch application '{command}': {reason}")]
     AppLaunchFailed { command: String, reason: String },
+
+    #[error("tokio runtime error: {0}")]
+    Runtime(#[from] std::io::Error),
 }
 
 impl From<IpcError> for LiveKRunnerError {
@@ -249,6 +253,16 @@ impl LiveKRunnerController {
             } else {
                 self.selected_index - 1
             };
+        }
+    }
+
+    /// Sets the highlighted result row index if within bounds.
+    pub fn select_index(&mut self, index: usize) -> bool {
+        if index < self.results.len() {
+            self.selected_index = index;
+            true
+        } else {
+            false
         }
     }
 
@@ -655,6 +669,280 @@ impl LiveKRunnerController {
     }
 }
 
+const KEYSYM_BACKSPACE: u32 = 0xff08;
+const KEYSYM_RETURN: u32 = 0xff0d;
+const KEYSYM_KP_ENTER: u32 = 0xff8d;
+const KEYSYM_ESCAPE: u32 = 0xff1b;
+const KEYSYM_UP: u32 = 0xff52;
+const KEYSYM_DOWN: u32 = 0xff54;
+
+/// Interactive Wayland/headless [`WindowApp`] wrapper around [`LiveKRunnerController`].
+pub struct LiveKRunnerWindow {
+    controller: LiveKRunnerController,
+    runtime: tokio::runtime::Runtime,
+    logical_width: u32,
+    logical_height: u32,
+    scale_factor: f32,
+    last_execution: Option<LiveKRunnerExecution>,
+    last_error: Option<String>,
+    dismissed: bool,
+    exit_on_dismiss: bool,
+}
+
+impl LiveKRunnerWindow {
+    /// Creates a new [`LiveKRunnerWindow`] wrapping `controller`.
+    pub fn new(controller: LiveKRunnerController) -> Result<Self, LiveKRunnerError> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        Ok(Self {
+            controller,
+            runtime,
+            logical_width: 680,
+            logical_height: 420,
+            scale_factor: 1.0,
+            last_execution: None,
+            last_error: None,
+            dismissed: false,
+            exit_on_dismiss: false,
+        })
+    }
+
+    /// Configures whether pressing `Escape` exits the process (for live Wayland launcher mode).
+    #[must_use]
+    pub fn with_exit_on_dismiss(mut self, exit_on_dismiss: bool) -> Self {
+        self.exit_on_dismiss = exit_on_dismiss;
+        self
+    }
+
+    /// Populates an initial query on the controller before the first frame.
+    #[must_use]
+    pub fn with_initial_query(mut self, query: impl Into<String>) -> Self {
+        let q = query.into();
+        if !q.is_empty() {
+            self.set_query(q);
+        }
+        self
+    }
+
+    /// Returns a shared reference to the underlying [`LiveKRunnerController`].
+    #[must_use]
+    pub fn controller(&self) -> &LiveKRunnerController {
+        &self.controller
+    }
+
+    /// Returns a mutable reference to the underlying [`LiveKRunnerController`].
+    pub fn controller_mut(&mut self) -> &mut LiveKRunnerController {
+        &mut self.controller
+    }
+
+    /// Returns the most recent execution outcome, if any.
+    #[must_use]
+    pub fn last_execution(&self) -> Option<&LiveKRunnerExecution> {
+        self.last_execution.as_ref()
+    }
+
+    /// Returns the most recent execution/query error message, if any.
+    #[must_use]
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
+    /// Returns `true` if the user pressed `Escape` to dismiss the window.
+    #[must_use]
+    pub fn is_dismissed(&self) -> bool {
+        self.dismissed
+    }
+
+    /// Updates the query on the underlying controller synchronously.
+    pub fn set_query(&mut self, query: impl Into<String>) {
+        let q = query.into();
+        match self.runtime.block_on(self.controller.update_query(q)) {
+            Ok(_) => {
+                self.last_error = None;
+            }
+            Err(err) => {
+                self.last_error = Some(err.to_string());
+            }
+        }
+    }
+
+    /// Executes the currently selected KRunner result synchronously.
+    pub fn execute_selected(&mut self) {
+        match self.runtime.block_on(self.controller.execute_selected()) {
+            Ok(exec) => {
+                self.last_execution = Some(exec);
+                self.last_error = None;
+            }
+            Err(err) => {
+                self.last_error = Some(err.to_string());
+            }
+        }
+    }
+
+    fn current_render_context(&self) -> RenderContext {
+        let scale = if self.scale_factor.is_finite() && self.scale_factor > 0.0 {
+            self.scale_factor
+        } else {
+            1.0
+        };
+        let phys_w = ((self.logical_width.max(1) as f32) * scale).round().max(1.0) as u32;
+        let phys_h = ((self.logical_height.max(1) as f32) * scale).round().max(1.0) as u32;
+        RenderContext::new(scale, phys_w, phys_h)
+    }
+
+    fn row_index_at_logical_pos(&self, logical_x: f64, logical_y: f64) -> Option<usize> {
+        let ctx = self.current_render_context();
+        let layout = self
+            .controller
+            .krunner()
+            .compute_layout(&ctx, self.controller.results().len());
+        let results_rect = layout.results_rect?;
+        let offset_x = layout.window_rect.x;
+        let offset_y = layout.window_rect.y;
+        let frame_x = ((ctx.physical_width as i32 - layout.window_rect.width as i32) / 2).max(0);
+        let frame_y = ((ctx.physical_height as i32 - layout.window_rect.height as i32) / 5).max(0);
+
+        let px = (logical_x * f64::from(ctx.scale_factor)).round() as i32;
+        let py = (logical_y * f64::from(ctx.scale_factor)).round() as i32;
+
+        let local_x = frame_x + (results_rect.x - offset_x);
+        let local_y = frame_y + (results_rect.y - offset_y);
+        let row_w = results_rect.width as i32;
+        let row_h = layout.row_height_px.max(1) as i32;
+
+        if px < local_x || px >= local_x + row_w {
+            return None;
+        }
+        let visible_rows = self.controller.results().len().min(8);
+        for idx in 0..visible_rows {
+            let y0 = local_y + (idx as i32) * row_h;
+            if py >= y0 && py < y0 + row_h {
+                return Some(idx);
+            }
+        }
+        None
+    }
+}
+
+impl WindowApp for LiveKRunnerWindow {
+    fn title(&self) -> &str {
+        "KRunner AI"
+    }
+
+    fn initial_size(&self) -> (u32, u32) {
+        (self.logical_width, self.logical_height)
+    }
+
+    fn render(&mut self, ctx: &RenderContext) -> Result<Pixmap, ThemeError> {
+        let krunner_pixmap = self.controller.render_offscreen(ctx)?;
+        if krunner_pixmap.width() == ctx.physical_width
+            && krunner_pixmap.height() == ctx.physical_height
+        {
+            return Ok(krunner_pixmap);
+        }
+
+        let mut frame = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
+            .ok_or_else(|| ThemeError::Render("failed to allocate krunner frame pixmap".to_string()))?;
+        let x = ((ctx.physical_width as i32 - krunner_pixmap.width() as i32) / 2).max(0);
+        let y = ((ctx.physical_height as i32 - krunner_pixmap.height() as i32) / 5).max(0);
+        frame.draw_pixmap(
+            x,
+            y,
+            krunner_pixmap.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+        Ok(frame)
+    }
+
+    fn on_pointer_event(&mut self, event: WindowPointerEvent) -> bool {
+        match event.kind {
+            WindowPointerKind::Motion => {
+                if let Some(idx) = self.row_index_at_logical_pos(event.x, event.y)
+                    && idx != self.controller.selected_index()
+                {
+                    return self.controller.select_index(idx);
+                }
+                false
+            }
+            WindowPointerKind::Press {
+                button: WindowPointerButton::Left,
+            } => {
+                if let Some(idx) = self.row_index_at_logical_pos(event.x, event.y) {
+                    self.controller.select_index(idx);
+                    self.execute_selected();
+                    return true;
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn on_key_event(&mut self, event: WindowKeyEvent) -> bool {
+        if event.state != WindowKeyState::Pressed {
+            return false;
+        }
+        match event.keysym {
+            KEYSYM_UP => {
+                self.controller.select_prev();
+                true
+            }
+            KEYSYM_DOWN => {
+                self.controller.select_next();
+                true
+            }
+            KEYSYM_RETURN | KEYSYM_KP_ENTER => {
+                self.execute_selected();
+                true
+            }
+            KEYSYM_ESCAPE => {
+                self.dismissed = true;
+                if self.exit_on_dismiss {
+                    std::process::exit(0);
+                }
+                true
+            }
+            KEYSYM_BACKSPACE => {
+                let mut next = self.controller.query().to_string();
+                if next.pop().is_some() {
+                    self.set_query(next);
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => {
+                if !event.modifiers.ctrl
+                    && !event.modifiers.alt
+                    && !event.modifiers.logo
+                    && let Some(utf8) = event.utf8.as_deref()
+                    && !utf8.is_empty()
+                    && utf8.chars().all(|c| !c.is_control())
+                {
+                    let mut next = self.controller.query().to_string();
+                    next.push_str(utf8);
+                    self.set_query(next);
+                    return true;
+                }
+                false
+            }
+        }
+    }
+
+    fn on_resize(&mut self, width: u32, height: u32, scale_factor: f32) {
+        self.logical_width = width.max(1);
+        self.logical_height = height.max(1);
+        self.scale_factor = if scale_factor.is_finite() && scale_factor > 0.0 {
+            scale_factor
+        } else {
+            1.0
+        };
+    }
+}
+
 /// Renders `KRunnerAi` offscreen at `ctx.scale_factor` using [`VectorThemeRenderer`] and
 /// [`TextEngine`] (`cosmic-text`), with zero hardcoded colors, radii, or fonts.
 pub fn render_krunner_offscreen(
@@ -811,6 +1099,164 @@ pub fn render_krunner_offscreen(
     }
 
     Ok(canvas)
+}
+
+/// Renders [`SelectionActionMenu`] offscreen at `ctx.scale_factor` using [`VectorThemeRenderer`]
+/// and [`TextEngine`] (`cosmic-text`), with zero hardcoded colors, radii, or fonts.
+pub fn render_selection_menu_offscreen(
+    menu: &SelectionActionMenu,
+    manifest: &ThemeManifest,
+    ctx: &RenderContext,
+    anchor_x: i32,
+    anchor_y: i32,
+) -> Result<Pixmap, ThemeError> {
+    let layout = menu
+        .compute_layout(manifest, ctx, anchor_x, anchor_y)
+        .map_err(|err| ThemeError::Render(err.to_string()))?;
+    let renderer = VectorThemeRenderer::new(manifest.clone());
+    let mut text_engine = TextEngine::from_manifest(manifest);
+
+    let mut frame = Pixmap::new(ctx.physical_width.max(1), ctx.physical_height.max(1))
+        .ok_or_else(|| ThemeError::Render("failed to allocate selection menu pixmap".to_string()))?;
+
+    let win_pixmap = renderer.render_surface_to_pixmap(
+        ctx,
+        SemanticSurface::WindowFrame { active: true },
+        RenderRect {
+            x: 0,
+            y: 0,
+            width: layout.bounds.width.max(1),
+            height: layout.bounds.height.max(1),
+        },
+    )?;
+    frame.draw_pixmap(
+        layout.bounds.x,
+        layout.bounds.y,
+        win_pixmap.as_ref(),
+        &PixmapPaint::default(),
+        Transform::identity(),
+        None,
+    );
+
+    let header_pixmap = renderer.render_surface_to_pixmap(
+        ctx,
+        SemanticSurface::Titlebar { active: true },
+        RenderRect {
+            x: 0,
+            y: 0,
+            width: layout.header_bounds.width.max(1),
+            height: layout.header_bounds.height.max(1),
+        },
+    )?;
+    frame.draw_pixmap(
+        layout.header_bounds.x,
+        layout.header_bounds.y,
+        header_pixmap.as_ref(),
+        &PixmapPaint::default(),
+        Transform::identity(),
+        None,
+    );
+
+    let text_rgba = hex_to_rgba_bytes(&layout.colors.text)?;
+    let muted_rgba = blend_rgba_bytes(text_rgba, hex_to_rgba_bytes(&layout.colors.surface)?, 0.45);
+    let highlight_rgba = hex_to_rgba_bytes(&layout.colors.highlight)?;
+
+    let header_style = TextStyle::from_manifest(manifest).with_size_multiplier(0.95);
+    let header_raster = text_engine.rasterize_text_with_style(
+        &layout.preview_text,
+        &header_style,
+        ctx.scale_factor,
+        text_rgba,
+    );
+    let pad_px = layout.padding.round().max(1.0) as i32;
+    let header_text_x = layout.header_bounds.x + pad_px;
+    let header_text_y = layout.header_bounds.y
+        + ((layout.header_bounds.height as i32 - header_raster.height as i32) / 2).max(0);
+    blit_rgba_clipped(
+        &mut frame,
+        &header_raster.pixels,
+        header_raster.width,
+        header_raster.height,
+        header_text_x,
+        header_text_y,
+    );
+
+    let label_style = TextStyle::from_manifest(manifest);
+    let hint_style = TextStyle::from_manifest(manifest).with_size_multiplier(0.85);
+
+    for item in &layout.items {
+        let local_rect = RenderRect {
+            x: 0,
+            y: 0,
+            width: item.bounds.width.max(1),
+            height: item.bounds.height.max(1),
+        };
+        let row_pixmap = if item.selected {
+            renderer.render_widget_to_pixmap(
+                ctx,
+                SemanticWidget::Button {
+                    label: item.label.clone(),
+                    pressed: false,
+                    hovered: true,
+                    focused: true,
+                },
+                local_rect,
+            )?
+        } else {
+            renderer.render_surface_to_pixmap(ctx, SemanticSurface::Card, local_rect)?
+        };
+        frame.draw_pixmap(
+            item.bounds.x,
+            item.bounds.y,
+            row_pixmap.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+
+        let label_color = if item.selected {
+            highlight_rgba
+        } else {
+            text_rgba
+        };
+        let label_raster = text_engine.rasterize_text_with_style(
+            &item.label,
+            &label_style,
+            ctx.scale_factor,
+            label_color,
+        );
+        let label_y = item.bounds.y
+            + ((item.bounds.height as i32 - label_raster.height as i32) / 2).max(0);
+        blit_rgba_clipped(
+            &mut frame,
+            &label_raster.pixels,
+            label_raster.width,
+            label_raster.height,
+            item.text_x,
+            label_y,
+        );
+
+        let hint_raster = text_engine.rasterize_text_with_style(
+            &item.shortcut_hint,
+            &hint_style,
+            ctx.scale_factor,
+            muted_rgba,
+        );
+        let hint_x = (item.bounds.x + item.bounds.width as i32 - pad_px - hint_raster.width as i32)
+            .max(item.text_x + label_raster.width as i32 + pad_px);
+        let hint_y = item.bounds.y
+            + ((item.bounds.height as i32 - hint_raster.height as i32) / 2).max(0);
+        blit_rgba_clipped(
+            &mut frame,
+            &hint_raster.pixels,
+            hint_raster.width,
+            hint_raster.height,
+            hint_x,
+            hint_y,
+        );
+    }
+
+    Ok(frame)
 }
 
 fn hex_to_rgba_bytes(hex: &str) -> Result<[u8; 4], ThemeError> {
@@ -1149,5 +1595,80 @@ mod tests {
                 manifest.id
             );
         }
+    }
+
+    #[test]
+    fn live_krunner_window_renders_headless_at_1x_and_15x_and_handles_keys() {
+        use theme_engine::{WindowHost, WindowModifiers};
+
+        let config = LiveKRunnerConfig {
+            plugins_dir: workspace_root().join("plugins"),
+            notes_file: None,
+            dry_run_apps: true,
+            dry_run_toggles: true,
+        };
+        let controller =
+            LiveKRunnerController::new(ThemeManifest::plastik_2026(), test_mcp_server(), config);
+        let mut window = LiveKRunnerWindow::new(controller).expect("LiveKRunnerWindow::new");
+
+        // Type "250 usd em brl" via key events
+        for ch in "250 usd em brl".chars() {
+            let redraw = window.on_key_event(WindowKeyEvent {
+                state: WindowKeyState::Pressed,
+                raw_code: 0,
+                keysym: ch as u32,
+                utf8: Some(ch.to_string()),
+                modifiers: WindowModifiers::default(),
+            });
+            assert!(redraw);
+        }
+        assert_eq!(window.controller().query(), "250 usd em brl");
+        assert!(!window.controller().results().is_empty());
+
+        // Navigate Down/Up and press Enter
+        assert!(window.on_key_event(WindowKeyEvent {
+            state: WindowKeyState::Pressed,
+            raw_code: 0,
+            keysym: KEYSYM_DOWN,
+            utf8: None,
+            modifiers: WindowModifiers::default(),
+        }));
+        assert!(window.on_key_event(WindowKeyEvent {
+            state: WindowKeyState::Pressed,
+            raw_code: 0,
+            keysym: KEYSYM_UP,
+            utf8: None,
+            modifiers: WindowModifiers::default(),
+        }));
+        assert!(window.on_key_event(WindowKeyEvent {
+            state: WindowKeyState::Pressed,
+            raw_code: 0,
+            keysym: KEYSYM_RETURN,
+            utf8: None,
+            modifiers: WindowModifiers::default(),
+        }));
+        assert!(window.last_execution().is_some());
+
+        let pixmap_1x = WindowHost::render_once_headless(&mut window, 680, 420, 1.0)
+            .expect("1.0x headless render");
+        assert_eq!(pixmap_1x.width(), 680);
+        assert_eq!(pixmap_1x.height(), 420);
+        assert!(pixmap_1x.data().iter().any(|&b| b != 0));
+
+        let pixmap_15x = WindowHost::render_once_headless(&mut window, 680, 420, 1.5)
+            .expect("1.5x headless render");
+        assert_eq!(pixmap_15x.width(), 1020);
+        assert_eq!(pixmap_15x.height(), 630);
+        assert!(pixmap_15x.data().iter().any(|&b| b != 0));
+
+        // Escape marks window dismissed without exiting process in test mode
+        assert!(window.on_key_event(WindowKeyEvent {
+            state: WindowKeyState::Pressed,
+            raw_code: 0,
+            keysym: KEYSYM_ESCAPE,
+            utf8: None,
+            modifiers: WindowModifiers::default(),
+        }));
+        assert!(window.is_dismissed());
     }
 }

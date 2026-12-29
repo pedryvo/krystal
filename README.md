@@ -152,6 +152,21 @@ mise install
 cargo check --workspace
 ```
 
+### 3. Launch a Session (`kde35-session`)
+
+`kde35-session` supervises the full Wayland session (`compositor`, `ai-hub`, and `shell-kicker`) with universal toolkit Wayland environment variables (`QT_QPA_PLATFORM`, `GDK_BACKEND`, `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, `SDL_VIDEODRIVER`):
+
+```bash
+# Nested window mode (inside an existing X11/Wayland session)
+cargo run -p kde35-cli --bin kde35-session -- --backend winit
+
+# Native TTY / KMS mode (or via SDDM using packaging/kde35-rs.desktop)
+kde35-session --backend drm
+
+# Inspect the exact startup plan & environment without launching
+kde35-session --backend drm --theme plastik --dry-run
+```
+
 ---
 
 ## 🗺 Roadmap
@@ -168,6 +183,7 @@ cargo check --workspace
 | **Phase 7 — Live Shell & Daemons (V2)** | Live `shell-kicker` popups & applets, SNI tray + taskbar bridge, `org.freedesktop.Notifications` toast daemon, Wayland clipboard watcher | ✅ Completed |
 | **Phase 8 — Live Apps & WindowKit (V2)** | `theme-engine` Wayland `WindowKit`, live `app-files`, live `app-amarok` + IPC, live `KRunner AI` controller | ✅ Completed |
 | **Phase 9 — Hardening & Packaging (V2)** | Wayland session lock, plugin/IPC sandboxing, i18n & accessibility, GitHub Actions CI & Arch/Omarchy `PKGBUILD` | 🚧 In Progress |
+| **Phase 11 — Session Runner (`kde35-session`)** | `kde35-session` supervisor (`--backend winit\|drm`, `--theme`, `--dry-run`, `--wayland-display`), universal toolkit env, SDDM `.desktop` & `PKGBUILD` integration | ✅ Completed |
 
 ---
 

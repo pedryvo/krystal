@@ -4,6 +4,14 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "kde35-cli"
+path = "src/main.rs"
+
+[[bin]]
+name = "kde35-session"
+path = "src/bin/kde35-session.rs"
+
 [dependencies]
 kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
@@ -12,6 +20,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
+libc = "0.2"
 
 [dev-dependencies]
 ai-hub = { path = "../ai-hub" }

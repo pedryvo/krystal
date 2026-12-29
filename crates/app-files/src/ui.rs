@@ -392,6 +392,8 @@ pub struct FileTab {
     pub view_mode: ViewMode,
     pub selected_paths: Vec<PathBuf>,
     pub entries: Vec<FileItem>,
+    #[serde(default)]
+    pub scroll_offset: i32,
 }
 
 impl FileTab {
@@ -408,6 +410,7 @@ impl FileTab {
             view_mode: ViewMode::IconGrid,
             selected_paths: Vec::new(),
             entries: Vec::new(),
+            scroll_offset: 0,
         }
     }
 
@@ -1073,7 +1076,11 @@ pub fn compute_layout(
                 let col = (idx as u32) % cols;
                 let row = (idx as u32) / cols;
                 let cx = right_pane_bounds.x + pad + (col * (cell_w + pad_u)) as i32;
-                let cy = right_pane_bounds.y + pad + (row * (cell_h + pad_u)) as i32;
+                let cy = right_pane_bounds.y + pad + (row * (cell_h + pad_u)) as i32
+                    - active_tab.scroll_offset;
+                if cy + cell_h as i32 <= right_pane_bounds.y {
+                    continue;
+                }
                 if cy >= right_pane_bounds.y + right_pane_bounds.height as i32 {
                     break;
                 }
@@ -1116,8 +1123,12 @@ pub fn compute_layout(
                 .round()
                 .max(1.0) as u32;
             let row_w = right_pane_bounds.width.saturating_sub(pad_u * 2).max(1);
-            let mut ly = right_pane_bounds.y + pad;
+            let mut ly = right_pane_bounds.y + pad - active_tab.scroll_offset;
             for item in &active_tab.entries {
+                if ly + list_row_h as i32 <= right_pane_bounds.y {
+                    ly += list_row_h as i32;
+                    continue;
+                }
                 if ly + list_row_h as i32 > right_pane_bounds.y + right_pane_bounds.height as i32 {
                     break;
                 }

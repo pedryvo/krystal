@@ -2,6 +2,7 @@
 
 pub mod cli;
 pub mod commands;
+pub mod session;
 pub mod utils;
 
 use anyhow::Result;
