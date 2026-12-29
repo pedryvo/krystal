@@ -18,6 +18,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+use serde::Deserialize;
 
 use crate::cli::CliParseError;
 
@@ -140,6 +141,7 @@ pub struct SessionConfig {
     pub compositor_cmd: Option<CommandSpec>,
     pub ai_hub_cmd: Option<CommandSpec>,
     pub shell_kicker_cmd: Option<CommandSpec>,
+    pub exec_once: Vec<String>,
 }
 
 impl Default for SessionConfig {
@@ -155,6 +157,7 @@ impl Default for SessionConfig {
             compositor_cmd: None,
             ai_hub_cmd: None,
             shell_kicker_cmd: None,
+            exec_once: Vec::new(),
         }
     }
 }
@@ -230,6 +233,95 @@ impl SessionConfig {
 
         Ok(SessionParseOutcome::Run(Box::new(cfg)))
     }
+
+    /// Loads `exec-once = ...` entries from a Hyprland-style `.conf` string.
+    pub fn load_exec_once_conf_str(&mut self, input: &str) -> Result<()> {
+        let mut cmds = parse_exec_once_conf(input)?;
+        self.exec_once.append(&mut cmds);
+        Ok(())
+    }
+
+    /// Loads `[[exec_once]]` entries from a TOML string.
+    pub fn load_exec_once_toml_str(&mut self, input: &str) -> Result<()> {
+        let mut cmds = parse_exec_once_toml(input)?;
+        self.exec_once.append(&mut cmds);
+        Ok(())
+    }
+
+    /// Loads `exec-once` / `[[exec_once]]` entries from a `.conf` or `.toml` file.
+    pub fn load_exec_once_file(&mut self, path: &Path) -> Result<()> {
+        let content = std::fs::read_to_string(path)
+            .with_context(|| format!("failed to read session config {}", path.display()))?;
+        let is_toml = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("toml"));
+        if is_toml {
+            self.load_exec_once_toml_str(&content)
+        } else {
+            self.load_exec_once_conf_str(&content)
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct TomlExecOnceFile {
+    #[serde(default)]
+    exec_once: Vec<TomlExecOnceEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TomlExecOnceEntry {
+    command: Option<String>,
+    cmd: Option<String>,
+}
+
+/// Parses `[[exec_once]]` entries from a TOML configuration string.
+pub fn parse_exec_once_toml(input: &str) -> Result<Vec<String>> {
+    let parsed: TomlExecOnceFile =
+        toml::from_str(input).context("failed to parse TOML [[exec_once]] config")?;
+    let mut commands = Vec::with_capacity(parsed.exec_once.len());
+    for (idx, entry) in parsed.exec_once.into_iter().enumerate() {
+        let raw = entry.command.or(entry.cmd).with_context(|| {
+            format!(
+                "[[exec_once]] #{} must specify `command` (or `cmd`)",
+                idx + 1
+            )
+        })?;
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            bail!("[[exec_once]] #{} command cannot be empty", idx + 1);
+        }
+        commands.push(trimmed.to_string());
+    }
+    Ok(commands)
+}
+
+/// Parses `exec-once = <command>` entries from a Hyprland-style `.conf` string.
+pub fn parse_exec_once_conf(input: &str) -> Result<Vec<String>> {
+    let mut commands = Vec::new();
+    for (idx, raw_line) in input.lines().enumerate() {
+        let line_no = idx + 1;
+        let line = match raw_line.find('#') {
+            Some(pos) => raw_line[..pos].trim(),
+            None => raw_line.trim(),
+        };
+        if line.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() == "exec-once" {
+            let cmd = value.trim();
+            if cmd.is_empty() {
+                bail!("line {line_no}: `exec-once` command cannot be empty");
+            }
+            commands.push(cmd.to_string());
+        }
+    }
+    Ok(commands)
 }
 
 /// Returns the CLI help text for `kde35-session`.
@@ -260,6 +352,7 @@ pub struct SessionPlan {
     pub theme: Option<String>,
     pub env: BTreeMap<String, String>,
     pub steps: Vec<CommandSpec>,
+    pub exec_once: Vec<String>,
 }
 
 /// Reason the supervised session terminated.
@@ -360,6 +453,15 @@ impl SessionSupervisor {
             CommandSpec::new(bin, args)
         });
 
+        let exec_once: Vec<String> = self
+            .config
+            .exec_once
+            .iter()
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .collect();
+
         Ok(SessionPlan {
             backend: self.config.backend,
             wayland_display: self.config.wayland_display.clone(),
@@ -368,6 +470,7 @@ impl SessionSupervisor {
             theme: self.config.theme.clone(),
             env,
             steps: vec![compositor, ai_hub, shell_kicker],
+            exec_once,
         })
     }
 
@@ -403,6 +506,9 @@ impl SessionSupervisor {
         }
         if let Some(kicker) = plan.steps.get(2) {
             out.push_str(&format!("  4. {}\n", kicker.format_command()));
+        }
+        for (idx, cmd) in plan.exec_once.iter().enumerate() {
+            out.push_str(&format!("  {}. exec-once: {cmd}\n", idx + 5));
         }
         out.push_str(&format!(
             "\nshutdown: SIGTERM -> wait {:?} -> SIGKILL\n",
@@ -442,6 +548,18 @@ impl SessionSupervisor {
                 Err(err) => {
                     terminate_children(&mut children, self.config.shutdown_grace);
                     return Err(err).with_context(|| format!("failed to launch {name}"));
+                }
+            }
+        }
+
+        // Launch user `exec-once` commands in configured order after core session services.
+        for cmd in &plan.exec_once {
+            let spec = CommandSpec::new("sh", ["-c", cmd]);
+            match spawn_service(&spec, &plan.env) {
+                Ok(child) => children.push(("exec-once", child)),
+                Err(err) => {
+                    terminate_children(&mut children, self.config.shutdown_grace);
+                    return Err(err).with_context(|| format!("failed to launch exec-once `{cmd}`"));
                 }
             }
         }
@@ -839,5 +957,128 @@ mod tests {
             !marker.exists(),
             "dependent services must not start before Wayland socket is ready"
         );
+    }
+
+    #[test]
+    fn parses_exec_once_from_conf_and_toml_and_preserves_order() {
+        let temp = TempDirGuard::new("exec-once-parse");
+        let conf_path = temp.path.join("session.conf");
+        let toml_path = temp.path.join("session.toml");
+
+        fs::write(
+            &conf_path,
+            "# startup apps\nexec-once = waybar\nexec-once = nm-applet --indicator\n",
+        )
+        .expect("write conf");
+        fs::write(
+            &toml_path,
+            "[[exec_once]]\ncommand = \"kde35-audio --daemon\"\n\n[[exec_once]]\ncmd = \"wl-paste --watch cliphist store\"\n",
+        )
+        .expect("write toml");
+
+        let mut cfg = SessionConfig {
+            runtime_dir: Some(temp.path.clone()),
+            ..SessionConfig::default()
+        };
+        cfg.load_exec_once_file(&conf_path).expect("load conf");
+        cfg.load_exec_once_file(&toml_path).expect("load toml");
+
+        assert_eq!(
+            cfg.exec_once,
+            vec![
+                "waybar",
+                "nm-applet --indicator",
+                "kde35-audio --daemon",
+                "wl-paste --watch cliphist store",
+            ]
+        );
+
+        let supervisor = SessionSupervisor::new(cfg);
+        let plan = supervisor.startup_plan().expect("startup plan");
+        assert_eq!(
+            plan.exec_once,
+            vec![
+                "waybar",
+                "nm-applet --indicator",
+                "kde35-audio --daemon",
+                "wl-paste --watch cliphist store",
+            ]
+        );
+
+        let dry_run = supervisor.format_dry_run().expect("dry run");
+        let idx_kicker = dry_run.find("4. shell-kicker").expect("step 4");
+        let idx_e1 = dry_run.find("5. exec-once: waybar").expect("step 5");
+        let idx_e2 = dry_run
+            .find("6. exec-once: nm-applet --indicator")
+            .expect("step 6");
+        let idx_e3 = dry_run
+            .find("7. exec-once: kde35-audio --daemon")
+            .expect("step 7");
+        let idx_e4 = dry_run
+            .find("8. exec-once: wl-paste --watch cliphist store")
+            .expect("step 8");
+        assert!(idx_kicker < idx_e1 && idx_e1 < idx_e2 && idx_e2 < idx_e3 && idx_e3 < idx_e4);
+    }
+
+    #[test]
+    fn exec_once_rejects_empty_commands() {
+        let err = parse_exec_once_conf("exec-once =   \n").expect_err("empty conf exec-once");
+        assert!(err.to_string().contains("cannot be empty"));
+
+        let err_toml = parse_exec_once_toml("[[exec_once]]\ncommand = \"  \"\n")
+            .expect_err("empty toml exec-once");
+        assert!(err_toml.to_string().contains("cannot be empty"));
+    }
+
+    #[test]
+    fn supervisor_launches_exec_once_after_core_services_in_order() {
+        let temp = TempDirGuard::new("exec-once-run");
+        let log_file = temp.path.join("events.log");
+        let socket_path = temp.path.join("wayland-10");
+
+        let comp_script = format!(
+            "echo 'start:compositor' >> '{log}'; sleep 0.03; : > '{sock}'; sleep 0.25",
+            log = log_file.display(),
+            sock = socket_path.display()
+        );
+        let ai_script = format!(
+            "echo 'start:ai-hub' >> '{log}'; trap 'exit 0' TERM; while true; do sleep 0.05; done",
+            log = log_file.display()
+        );
+        let kicker_script = format!(
+            "echo 'start:shell-kicker' >> '{log}'; trap 'exit 0' TERM; while true; do sleep 0.05; done",
+            log = log_file.display()
+        );
+        let exec1 = format!("echo 'start:exec-1' >> '{}'", log_file.display());
+        let exec2 = format!("echo 'start:exec-2' >> '{}'", log_file.display());
+
+        let supervisor = SessionSupervisor::new(SessionConfig {
+            backend: SessionBackend::Winit,
+            wayland_display: "wayland-10".to_string(),
+            runtime_dir: Some(temp.path.clone()),
+            socket_timeout: Duration::from_secs(2),
+            shutdown_grace: Duration::from_millis(120),
+            compositor_cmd: Some(CommandSpec::new("sh", ["-c", &comp_script])),
+            ai_hub_cmd: Some(CommandSpec::new("sh", ["-c", &ai_script])),
+            shell_kicker_cmd: Some(CommandSpec::new("sh", ["-c", &kicker_script])),
+            exec_once: vec![exec1, exec2],
+            ..SessionConfig::default()
+        });
+
+        let outcome = supervisor.run().expect("run session with exec_once");
+        assert_eq!(outcome.reason, SessionExitReason::CompositorExited(Some(0)));
+
+        let log = fs::read_to_string(&log_file).expect("read log");
+        let lines: Vec<&str> = log.lines().collect();
+        let pos_comp = lines.iter().position(|&l| l == "start:compositor").unwrap();
+        let pos_ai = lines.iter().position(|&l| l == "start:ai-hub").unwrap();
+        let pos_kicker = lines.iter().position(|&l| l == "start:shell-kicker").unwrap();
+        let pos_e1 = lines.iter().position(|&l| l == "start:exec-1").unwrap();
+        let pos_e2 = lines.iter().position(|&l| l == "start:exec-2").unwrap();
+
+        assert!(pos_comp < pos_ai);
+        assert!(pos_ai < pos_kicker);
+        assert!(pos_kicker < pos_e1);
+        assert!(pos_kicker < pos_e2);
     }
 }

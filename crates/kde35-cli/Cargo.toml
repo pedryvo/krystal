@@ -19,6 +19,7 @@ plugin-host = { path = "../plugin-host" }
 ai-hub = { path = "../ai-hub" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+toml = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
 libc = "0.2"
