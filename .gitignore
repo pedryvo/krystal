@@ -1,0 +1,17 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Reference repositories (cloned locally in read-only mode)
+/reference/
+
+# Local assets cache / generated outputs
+/assets/cache/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store

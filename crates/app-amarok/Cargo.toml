@@ -1,0 +1,9 @@
+[package]
+name = "app-amarok"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+theme-engine = { path = "../theme-engine" }
+plugin-host = { path = "../plugin-host" }
