@@ -1,11 +1,18 @@
 //! `ai-hub`: LLM provider routing, MCP JSON-RPC 2.0 server, and TOML theme assistant for `kde35-rs`.
 
+pub mod clipboard_daemon;
 pub mod daemon;
 pub mod krunner;
 pub mod mcp;
 pub mod providers;
 pub mod selection;
 pub mod theme_gen;
+
+pub use clipboard_daemon::{
+    CaptureOutcome, ClipboardDaemonError, ClipboardObservation, ClipboardWatcherConfig,
+    ClipboardWatcherDaemon, SelectionExecutionResult, SelectionTriggerResult, WaylandWatchAdapter,
+    default_clipboard_history_path,
+};
 
 pub use daemon::{AiHubDaemon, DaemonConfig, default_socket_path};
 pub use mcp::{InMemoryDesktopDispatcher, McpServer, ServiceDispatcher, UnixSocketDispatcher};
