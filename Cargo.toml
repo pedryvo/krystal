@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/kde35-protocol",
     "crates/theme-engine",
     "crates/plugin-host",
     "crates/compositor",
