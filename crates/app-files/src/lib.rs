@@ -2,7 +2,13 @@
 
 pub mod ai_diff;
 pub mod fs;
+pub mod live;
 pub mod ui;
+
+pub use live::{
+    ContextMenuState, HeadlessSummary, InputOutcome, KeyCode, KeyModifiers, LiveFileManager,
+    PointerButton,
+};
 
 pub use ui::{
     AddressBarState, DirectoryTree, DragAction, DragDropState, DragPayload, DropTarget,
