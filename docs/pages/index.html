@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Krystal — Tactile Glass &amp; 3D Bevels in Rust + Wayland</title>
-  <meta name="description" content="Krystal is a clean-room desktop environment built in Rust + Wayland (Smithay) with Frutiger Aero, Liquid Glass, Aqua Fruit 2000, and Plastik hot-reload themes." />
+  <meta name="description" content="Krystal is a clean-room desktop environment built in Rust + Wayland (Smithay) with Frutiger Aero, Dark Aero, Liquid Glass, Aqua Fruit 2000, and Plastik hot-reload themes." />
   <meta property="og:title" content="Krystal Desktop Environment" />
-  <meta property="og:description" content="Tactile glass, 3D bevels, and fractional HiDPI — rebuilt in Rust + Wayland." />
+  <meta property="og:description" content="Tactile glass, 3D bevels, Krystal Spotlight Vitral, and fractional HiDPI — rebuilt in Rust + Wayland." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://pedryvo.github.io/krystal/" />
   <meta property="og:image" content="https://pedryvo.github.io/krystal/social-preview.png" />
@@ -14,7 +14,7 @@
   <meta property="og:image:height" content="640" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Krystal Desktop Environment" />
-  <meta name="twitter:description" content="Frutiger Aero &amp; Plastik desktop in Rust + Wayland with 4 hot-reload themes." />
+  <meta name="twitter:description" content="Frutiger Aero, Dark Aero &amp; Plastik desktop in Rust + Wayland with 5 hot-reload themes." />
   <meta name="twitter:image" content="https://pedryvo.github.io/krystal/social-preview.png" />
   <link rel="icon" type="image/svg+xml" href="krystal-logo.svg" />
   <style>
@@ -26,19 +26,49 @@
         linear-gradient(180deg, #073f78 0%, #147bc2 34%, #52c0f2 68%, #d2f7ff 100%);
       --swoosh-bg: radial-gradient(ellipse 68% 85% at 50% 100%, rgba(126,232,96,0.58), rgba(48,196,174,0.3) 56%, transparent 82%);
       --win-outer: rgba(8, 46, 90, 0.38);
-      --win-bg: linear-gradient(180deg, rgba(255,255,255,0.82) 0%, rgba(235,248,255,0.66) 46%, rgba(214,240,255,0.78) 100%);
-      --title-bg: linear-gradient(180deg, rgba(255,255,255,0.76) 0%, rgba(168,218,255,0.48) 49%, rgba(72,154,226,0.54) 50%, rgba(132,202,255,0.56) 100%);
+      --win-bg: linear-gradient(180deg, rgba(255,255,255,0.84) 0%, rgba(235,248,255,0.68) 46%, rgba(214,240,255,0.80) 100%);
+      --title-bg: linear-gradient(180deg, rgba(255,255,255,0.78) 0%, rgba(168,218,255,0.50) 49%, rgba(72,154,226,0.56) 50%, rgba(132,202,255,0.58) 100%);
       --title-ink: #082849;
       --ink: #0c233b;
       --muted: #264869;
+      --card-bg: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(226,244,255,0.78) 100%);
+      --card-border: rgba(255,255,255,0.96);
       --accent: #1877d2;
       --accent-dark: #0e4e92;
       --btn-primary: linear-gradient(180deg, #74e372 0%, #34b943 49%, #1b8f2d 50%, #3ed155 100%);
       --btn-primary-border: #146a20;
-      --taskbar-bg: linear-gradient(180deg, rgba(255,255,255,0.46) 0%, rgba(20,90,158,0.80) 18%, rgba(8,46,88,0.92) 50%, rgba(15,68,122,0.94) 100%);
+      --taskbar-bg: linear-gradient(180deg, rgba(255,255,255,0.46) 0%, rgba(20,90,158,0.82) 18%, rgba(8,46,88,0.92) 50%, rgba(15,68,122,0.94) 100%);
       --orb-bg: linear-gradient(180deg, #86e8ff 0%, #1ea4f2 48%, #0a63b3 50%, #2496e4 100%);
       --code-bg: linear-gradient(180deg, #0a233d 0%, #07192d 100%);
+      --spotlight-bg: linear-gradient(180deg, rgba(242,251,255,0.78) 0%, rgba(210,238,255,0.68) 100%);
       --win-radius: 14px;
+      --topbar-bg: linear-gradient(180deg, rgba(255,255,255,0.62) 0%, rgba(190,228,255,0.44) 50%, rgba(110,178,236,0.48) 51%, rgba(155,212,255,0.50) 100%);
+      --topbar-ink: #072d54;
+    }
+
+    html[data-theme="dark-aero"] {
+      --bg-grad:
+        radial-gradient(ellipse 80% 52% at 18% 12%, rgba(56,189,248,0.30) 0%, transparent 65%),
+        radial-gradient(ellipse 68% 48% at 84% 78%, rgba(14,165,233,0.22) 0%, transparent 68%),
+        linear-gradient(180deg, #030b14 0%, #071626 42%, #0a1f36 78%, #0e2c49 100%);
+      --swoosh-bg: radial-gradient(ellipse 70% 80% at 50% 100%, rgba(56,189,248,0.28), rgba(14,116,144,0.18) 58%, transparent 82%);
+      --win-outer: rgba(99, 179, 237, 0.42);
+      --win-bg: linear-gradient(180deg, rgba(16,32,52,0.88) 0%, rgba(10,22,38,0.84) 100%);
+      --title-bg: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(28,58,92,0.78) 49%, rgba(10,26,46,0.92) 50%, rgba(18,42,70,0.86) 100%);
+      --title-ink: #f0fbff;
+      --ink: #e4f4f8;
+      --muted: #9cc4d6;
+      --card-bg: linear-gradient(180deg, rgba(18,38,62,0.90) 0%, rgba(10,24,40,0.86) 100%);
+      --card-border: rgba(125,211,252,0.28);
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --btn-primary: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 49%, #0369a1 50%, #38bdf8 100%);
+      --btn-primary-border: #075985;
+      --taskbar-bg: linear-gradient(180deg, rgba(125,211,252,0.24) 0%, rgba(10,26,46,0.92) 22%, rgba(5,14,26,0.96) 100%);
+      --orb-bg: linear-gradient(180deg, #7dd3fc 0%, #0284c7 48%, #0c4a6e 50%, #38bdf8 100%);
+      --spotlight-bg: linear-gradient(180deg, rgba(16,36,60,0.82) 0%, rgba(8,20,36,0.78) 100%);
+      --topbar-bg: linear-gradient(180deg, rgba(18,40,66,0.84) 0%, rgba(8,22,38,0.88) 100%);
+      --topbar-ink: #e4f4f8;
     }
 
     html[data-theme="liquid"] {
@@ -104,18 +134,12 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding: 68px 0 44px;
-      transition: background 0.35s ease;
+      padding: 66px 0 48px;
+      transition: background 0.35s ease, color 0.25s ease;
     }
 
-    /* Animated subtle bokeh & aurora */
-    .bubbles {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      z-index: 0;
-    }
+    /* Animated bokeh bubbles */
+    .bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
     .bubble {
       position: absolute;
       border-radius: 50%;
@@ -124,16 +148,15 @@
       border: 1px solid rgba(255,255,255,0.55);
       animation: drift 14s ease-in-out infinite;
     }
-    .b1 { width: 190px; height: 190px; top: 8%; left: 4%; opacity: 0.6; }
-    .b2 { width: 104px; height: 104px; top: 18%; right: 10%; opacity: 0.72; animation-delay: -3s; }
-    .b3 { width: 240px; height: 240px; bottom: 8%; right: 3%; opacity: 0.44; animation-delay: -6s; }
-    .b4 { width: 68px; height: 68px; top: 54%; left: 7%; opacity: 0.62; animation-delay: -9s; }
-    .b5 { width: 120px; height: 120px; bottom: 18%; left: 16%; opacity: 0.42; animation-delay: -4s; }
+    .b1 { width: 190px; height: 190px; top: 8%; left: 4%; opacity: 0.56; }
+    .b2 { width: 104px; height: 104px; top: 18%; right: 10%; opacity: 0.68; animation-delay: -3s; }
+    .b3 { width: 240px; height: 240px; bottom: 8%; right: 3%; opacity: 0.40; animation-delay: -6s; }
+    .b4 { width: 68px; height: 68px; top: 54%; left: 7%; opacity: 0.58; animation-delay: -9s; }
+    .b5 { width: 120px; height: 120px; bottom: 18%; left: 16%; opacity: 0.38; animation-delay: -4s; }
     @keyframes drift {
       0%, 100% { transform: translateY(0px) translateX(0px); }
       50% { transform: translateY(-14px) translateX(6px); }
     }
-
     .swoosh {
       position: fixed;
       left: -12%;
@@ -141,7 +164,7 @@
       bottom: -150px;
       height: 310px;
       background: var(--swoosh-bg);
-      border-top: 2px solid rgba(255,255,255,0.48);
+      border-top: 2px solid rgba(255,255,255,0.42);
       border-radius: 50% 50% 0 0;
       pointer-events: none;
       z-index: 0;
@@ -150,60 +173,59 @@
     /* Top glossy navigation bar */
     .topbar {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      top: 0; left: 0; right: 0;
       height: 50px;
-      z-index: 20;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       padding: 0 18px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.58) 0%, rgba(190,228,255,0.42) 50%, rgba(110,178,236,0.46) 51%, rgba(155,212,255,0.48) 100%);
+      background: var(--topbar-bg);
       backdrop-filter: blur(16px) saturate(160%);
       -webkit-backdrop-filter: blur(16px) saturate(160%);
-      border-bottom: 1px solid rgba(255,255,255,0.72);
-      box-shadow: 0 4px 18px rgba(4, 34, 68, 0.2), inset 0 1px 0 rgba(255,255,255,0.92);
+      border-bottom: 1px solid rgba(255,255,255,0.62);
+      box-shadow: 0 4px 18px rgba(4, 34, 68, 0.2), inset 0 1px 0 rgba(255,255,255,0.72);
     }
     .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      text-decoration: none;
-      font-weight: 800;
-      font-size: 16px;
-      color: #072d54;
-      text-shadow: 0 1px 0 rgba(255,255,255,0.9);
+      display: inline-flex; align-items: center; gap: 9px;
+      text-decoration: none; font-weight: 800; font-size: 16px;
+      color: var(--topbar-ink);
     }
     .brand img { width: 24px; height: 24px; }
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .nav-links { display: flex; align-items: center; gap: 4px; }
     .nav-links a {
-      text-decoration: none;
-      color: #0a3159;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 5px 12px;
-      border-radius: 999px;
+      text-decoration: none; color: var(--topbar-ink);
+      font-size: 13px; font-weight: 600;
+      padding: 5px 11px; border-radius: 999px;
       border: 1px solid transparent;
     }
     .nav-links a:hover {
-      background: rgba(255,255,255,0.55);
-      border-color: rgba(255,255,255,0.85);
-      box-shadow: inset 0 1px 0 #fff;
+      background: rgba(255,255,255,0.38);
+      border-color: rgba(255,255,255,0.65);
+    }
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .lang-switch {
+      display: inline-flex; gap: 2px; padding: 2px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.34);
+      border: 1px solid rgba(255,255,255,0.58);
+    }
+    .lang-btn {
+      border: none; background: transparent;
+      color: var(--topbar-ink); font-size: 11px; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px; cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--btn-primary); color: #fff;
+      text-shadow: 0 -1px 0 rgba(0,0,0,0.3);
     }
     .ver-pill {
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700;
       color: #0b4a18;
       background: linear-gradient(180deg, #dcffe0 0%, #8de898 100%);
       border: 1px solid #359944;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
     }
 
     .container {
@@ -211,9 +233,9 @@
       z-index: 1;
       flex: 1 0 auto;
       width: 100%;
-      max-width: 1020px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 18px 20px 28px;
+      padding: 18px 20px 30px;
     }
 
     /* Authentic layered Aero glass window */
@@ -225,350 +247,330 @@
       border-radius: var(--win-radius);
       box-shadow:
         0 20px 46px rgba(4, 30, 62, 0.30),
-        inset 0 1px 0 rgba(255,255,255,0.96),
-        inset 0 0 0 1px rgba(255,255,255,0.52);
+        inset 0 1px 0 rgba(255,255,255,0.86),
+        inset 0 0 0 1px rgba(255,255,255,0.32);
       overflow: hidden;
       margin-bottom: 22px;
-      transition: border-radius 0.25s ease;
+      transition: border-radius 0.25s ease, background 0.3s ease;
     }
 
     .titlebar {
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between;
       padding: 8px 13px;
       background: var(--title-bg);
       border-bottom: 1px solid rgba(12, 54, 98, 0.22);
-      text-shadow: 0 1px 0 rgba(255,255,255,0.85);
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 13px; font-weight: 700;
       color: var(--title-ink);
       overflow: hidden;
     }
+    .titlebar.buttons-left { flex-direction: row-reverse; }
     .titlebar::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(120deg, transparent 22%, rgba(255,255,255,0.38) 38%, transparent 56%);
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(120deg, transparent 22%, rgba(255,255,255,0.28) 38%, transparent 56%);
       pointer-events: none;
     }
     .titlebar-left { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; }
     .titlebar-left img { width: 17px; height: 17px; }
-    .window-dots { display: flex; gap: 5px; position: relative; z-index: 1; }
+    .window-dots { display: flex; gap: 5px; position: relative; z-index: 1; align-items: center; }
+
+    /* Dynamic window_button_style preview */
     .dot {
-      width: 24px;
-      height: 18px;
-      border-radius: 4px;
+      width: 24px; height: 18px; border-radius: 4px;
       border: 1px solid rgba(20, 60, 100, 0.38);
       background: linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(210,234,252,0.74) 50%, rgba(164,207,242,0.82) 100%);
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.95);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      color: #1a416b;
-      font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; color: #1a416b; font-weight: 700;
     }
     .dot.close {
       background: linear-gradient(180deg, #ffb2ab 0%, #e45b4f 50%, #c42f22 100%);
-      color: #fff;
-      border-color: rgba(112, 18, 10, 0.6);
+      color: #fff; border-color: rgba(112, 18, 10, 0.6);
+    }
+    [data-btn-style="aqua_dots"] .dot {
+      width: 14px; height: 14px; border-radius: 50%; font-size: 0;
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.82), 0 1px 2px rgba(0,0,0,0.3);
+    }
+    [data-btn-style="aqua_dots"] .dot.min { background: linear-gradient(180deg, #f6be50, #d99b26); border-color: #a67f36; }
+    [data-btn-style="aqua_dots"] .dot.max { background: linear-gradient(180deg, #61c555, #359b2e); border-color: #428234; }
+    [data-btn-style="aqua_dots"] .dot.close { background: linear-gradient(180deg, #ed6a5f, #d33f31); border-color: #a14239; }
+    [data-btn-style="plastik_bevel"] .dot {
+      width: 19px; height: 19px; border-radius: 2px;
+      background: linear-gradient(180deg, #f9fafb, #cfd6df); color: #111827; border-color: #6b7280;
+    }
+    [data-btn-style="plastik_bevel"] .dot.close { background: linear-gradient(180deg, #f9fafb, #cfd6df); color: #991b1b; }
+    [data-btn-style="liquid_orb"] .dot {
+      width: 15px; height: 15px; border-radius: 50%; font-size: 0;
+      background: radial-gradient(circle at 35% 30%, #e0f2fe, #38bdf8 55%, #0284c7); border-color: rgba(255,255,255,0.7);
+    }
+    [data-btn-style="longhorn_tabs"] .dot {
+      width: 22px; height: 17px; border-radius: 0 0 5px 5px; margin-top: -8px;
+      background: rgba(255,255,255,0.58);
+    }
+    [data-btn-style="minimal_pill"] .window-dots {
+      background: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.6);
+      border-radius: 999px; padding: 2px 6px; gap: 4px;
+    }
+    [data-btn-style="minimal_pill"] .dot,
+    [data-btn-style="minimal_pill"] .dot.close {
+      background: transparent; border: none; box-shadow: none; width: 16px; height: 14px; color: inherit;
     }
 
     /* Hero */
-    .hero {
-      padding: 40px 28px 34px;
-      text-align: center;
+    .hero { padding: 36px 28px 30px; text-align: center; }
+    .hero-visual {
+      display: inline-flex; align-items: center; justify-content: center;
+      position: relative; width: 132px; height: 132px; margin: 0 auto 8px;
     }
+    .hero-orbit {
+      position: absolute; inset: 0;
+      animation: spinSlow 18s linear infinite;
+    }
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .hero-logo {
-      width: 118px;
-      height: 118px;
-      margin: 0 auto 12px;
-      display: block;
+      width: 98px; height: 98px; position: relative; z-index: 1;
       filter: drop-shadow(0 12px 24px rgba(10, 80, 150, 0.38));
       animation: float 5s ease-in-out infinite;
     }
-    @keyframes float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
-    }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
     h1 {
-      font-size: clamp(2.4rem, 5.2vw, 3.4rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: #07315c;
-      text-shadow: 0 2px 0 rgba(255,255,255,0.92), 0 8px 22px rgba(10,110,200,0.22);
+      font-size: clamp(2.3rem, 5vw, 3.35rem);
+      font-weight: 800; letter-spacing: -0.025em;
+      color: var(--title-ink);
       margin-bottom: 10px;
     }
     .tagline {
-      max-width: 650px;
-      margin: 0 auto 22px;
-      font-size: 1.06rem;
-      line-height: 1.56;
-      color: var(--muted);
+      max-width: 680px; margin: 0 auto 20px;
+      font-size: 1.04rem; line-height: 1.56; color: var(--muted);
     }
-
-    .badges {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 24px;
-    }
+    .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-bottom: 22px; }
     .badge {
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
+      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
       color: #0a3159;
-      background: linear-gradient(180deg, rgba(255,255,255,0.94) 0%, rgba(196,232,255,0.84) 55%, rgba(162,216,252,0.90) 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(162,216,252,0.90));
       border: 1px solid rgba(35, 102, 168, 0.25);
-      box-shadow: 0 2px 6px rgba(10,60,110,0.12), inset 0 1px 0 #fff;
     }
-
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 26px;
-    }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
     .aqua-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 11px 24px;
-      border-radius: 999px;
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 14px;
-      position: relative;
-      overflow: hidden;
-      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 22px; border-radius: 999px; text-decoration: none;
+      font-weight: 700; font-size: 14px; position: relative; overflow: hidden;
+      transition: transform 0.14s ease;
     }
     .aqua-btn::before {
-      content: "";
-      position: absolute;
-      left: 7px;
-      right: 7px;
-      top: 2px;
-      height: 45%;
+      content: ""; position: absolute; left: 7px; right: 7px; top: 2px; height: 45%;
       border-radius: 999px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.16) 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(255,255,255,0.14));
       pointer-events: none;
     }
     .aqua-btn:hover { transform: translateY(-2px); }
-    .aqua-btn:focus-visible, .tab-btn:focus-visible, .theme-pill:focus-visible, .copy-btn:focus-visible {
-      outline: 3px solid #ffe066;
-      outline-offset: 2px;
-    }
     .aqua-btn.primary {
-      color: #fff;
-      background: var(--btn-primary);
+      color: #fff; background: var(--btn-primary);
       border: 1px solid var(--btn-primary-border);
-      box-shadow: 0 7px 20px rgba(20, 120, 48, 0.34), inset 0 1px 0 rgba(255,255,255,0.7);
-      text-shadow: 0 -1px 0 rgba(0, 45, 18, 0.45);
+      box-shadow: 0 7px 20px rgba(20, 120, 48, 0.30), inset 0 1px 0 rgba(255,255,255,0.68);
     }
     .aqua-btn.secondary {
       color: #0b3a69;
-      background: linear-gradient(180deg, #ffffff 0%, #d9f0ff 49%, #a8d9fb 50%, #cfeaff 100%);
+      background: linear-gradient(180deg, #fff 0%, #d9f0ff 49%, #a8d9fb 50%, #cfeaff 100%);
       border: 1px solid #4d8cc4;
-      box-shadow: 0 6px 16px rgba(10,70,130,0.2), inset 0 1px 0 rgba(255,255,255,0.95);
     }
 
-    /* Live theme preview bar */
+    /* Theme & Button Style switcher strips */
+    .strip-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .theme-strip {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.52);
-      border: 1px solid rgba(255,255,255,0.86);
-      box-shadow: inset 0 1px 3px rgba(8,44,86,0.14);
+      display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 6px; padding: 6px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.42);
+      border: 1px solid rgba(255,255,255,0.72);
     }
-    .theme-label {
-      font-size: 12px;
-      font-weight: 700;
-      color: #163d66;
-      padding: 0 6px;
+    html[data-theme="dark-aero"] .theme-strip {
+      background: rgba(10, 26, 46, 0.62); border-color: rgba(125,211,252,0.34);
     }
+    .theme-label { font-size: 12px; font-weight: 700; color: var(--ink); padding: 0 6px; }
     .theme-pill {
-      padding: 5px 12px;
-      border-radius: 999px;
+      padding: 5px 11px; border-radius: 999px;
       border: 1px solid rgba(25,85,145,0.3);
-      background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(220,238,255,0.82));
-      color: #11385e;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      background: rgba(255,255,255,0.88);
+      color: #11385e; font-size: 11.8px; font-weight: 600; cursor: pointer;
     }
     .theme-pill.active {
-      color: #fff;
-      border-color: var(--accent-dark);
-      background: var(--btn-primary);
-      text-shadow: 0 -1px 0 rgba(0,0,0,0.35);
+      color: #fff; border-color: var(--accent-dark); background: var(--btn-primary);
     }
 
-    /* Sections */
-    .section-body { padding: 22px 26px 26px; }
-    .steps {
+    /* Interactive Showcase Section */
+    .section-body { padding: 22px 24px 26px; }
+    .showcase-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-      margin-bottom: 18px;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 16px;
+      align-items: stretch;
     }
+    .spotlight-stage {
+      position: relative;
+      border-radius: 12px;
+      padding: 20px;
+      min-height: 290px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background:
+        radial-gradient(circle at 22% 24%, rgba(56,189,248,0.55), transparent 46%),
+        radial-gradient(circle at 78% 76%, rgba(110,231,183,0.48), transparent 48%),
+        linear-gradient(135deg, #0b3a69, #1574b8 52%, #0e4a5d);
+      border: 1px solid rgba(255,255,255,0.5);
+      overflow: hidden;
+    }
+    .spotlight-modal {
+      width: 100%; max-width: 440px;
+      border-radius: 14px;
+      background: var(--spotlight-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.68);
+      box-shadow: 0 22px 50px rgba(0,12,28,0.42), inset 0 1px 0 rgba(255,255,255,0.88);
+      overflow: hidden;
+    }
+    .spot-input-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.34);
+    }
+    .spot-input {
+      flex: 1; background: transparent; border: none; outline: none;
+      font-size: 15px; font-weight: 600; color: var(--ink);
+    }
+    .spot-kbd {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(255,255,255,0.38); color: var(--ink);
+    }
+    .spot-list { list-style: none; padding: 6px; }
+    .spot-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--ink);
+    }
+    .spot-item:first-child, .spot-item:hover {
+      background: rgba(56,189,248,0.28);
+    }
+    .spot-tag { font-size: 10.5px; opacity: 0.78; font-weight: 600; }
+
+    /* Animated Desktop & EQ Mini-Mockup */
+    .mini-stack { display: flex; flex-direction: column; gap: 14px; }
+    .mini-card {
+      padding: 14px 16px; border-radius: 12px;
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      box-shadow: 0 6px 18px rgba(4,30,62,0.14);
+    }
+    .mini-card h3 { font-size: 13.5px; color: var(--title-ink); margin-bottom: 8px; }
+    .eq-bars {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
+      height: 62px; align-items: end; padding: 4px 2px 0;
+    }
+    .eq-bar {
+      border-radius: 4px 4px 1px 1px;
+      background: linear-gradient(180deg, #38bdf8, #0284c7 60%, #10b981);
+      animation: eqPulse 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes eqPulse { from { opacity: 0.75; transform: scaleY(0.72); transform-origin: bottom; } to { opacity: 1; transform: scaleY(1); transform-origin: bottom; } }
+
+    .wobbly-demo {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .wobbly-box {
+      padding: 10px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 700;
+      background: var(--title-bg); color: var(--title-ink);
+      border: 1px solid var(--win-outer);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      cursor: pointer; user-select: none;
+    }
+    .wobbly-box.wobble { animation: jelly 0.65s ease; }
+    @keyframes jelly {
+      0%, 100% { transform: scale(1, 1) skewX(0deg); }
+      25% { transform: scale(1.06, 0.94) skewX(-6deg); }
+      50% { transform: scale(0.95, 1.05) skewX(5deg); }
+      75% { transform: scale(1.03, 0.97) skewX(-2deg); }
+    }
+
+    /* Install & features */
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
     .step {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(255,255,255,0.68);
-      border: 1px solid rgba(255,255,255,0.92);
-      font-size: 13px;
-      color: #13395e;
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 10px; background: var(--card-bg); border: 1px solid var(--card-border);
+      font-size: 13px; color: var(--ink);
     }
     .step-num {
-      width: 24px;
-      height: 24px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 12px;
-      color: #fff;
-      background: var(--orb-bg);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
+      width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 12px; color: #fff; background: var(--orb-bg);
     }
-
-    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     .tab-btn {
-      padding: 8px 18px;
-      border-radius: 999px;
+      padding: 7px 16px; border-radius: 999px;
       border: 1px solid rgba(30,90,150,0.35);
-      background: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(215,237,255,0.78) 100%);
-      color: #12375c;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(10,50,90,0.12);
+      background: rgba(255,255,255,0.88); color: #12375c;
+      font-weight: 700; font-size: 13px; cursor: pointer;
     }
-    .tab-btn.active {
-      color: #fff;
-      border-color: var(--accent-dark);
-      background: linear-gradient(180deg, #6bbaff 0%, #2780db 49%, #1463b8 50%, #3a96ec 100%);
-      text-shadow: 0 -1px 0 rgba(0,30,70,0.45);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.58), 0 4px 12px rgba(18,90,170,0.32);
-    }
-
+    .tab-btn.active { color: #fff; border-color: var(--accent-dark); background: var(--btn-primary); }
     .repo-panel { display: none; }
     .repo-panel.active { display: block; }
-
     .code-wrap {
-      position: relative;
-      background: var(--code-bg);
-      border: 1px solid #2e6799;
-      border-radius: 10px;
-      box-shadow: inset 0 2px 10px rgba(0,0,0,0.48), 0 1px 0 rgba(255,255,255,0.72);
-      padding: 16px 76px 16px 18px;
-      overflow-x: auto;
+      position: relative; background: var(--code-bg);
+      border: 1px solid #2e6799; border-radius: 10px;
+      padding: 16px 78px 16px 18px; overflow-x: auto;
     }
     .code-wrap pre {
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 13px;
-      line-height: 1.58;
-      color: #e4f7ff;
-      white-space: pre;
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+      font-size: 12.8px; line-height: 1.56; color: #e4f7ff; white-space: pre;
     }
     .copy-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      padding: 5px 12px;
-      border-radius: 999px;
+      position: absolute; top: 10px; right: 10px;
+      padding: 5px 12px; border-radius: 999px;
       border: 1px solid rgba(255,255,255,0.55);
-      background: linear-gradient(180deg, rgba(130,214,255,0.9) 0%, rgba(36,126,208,0.92) 100%);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+      background: linear-gradient(180deg, rgba(130,214,255,0.9), rgba(36,126,208,0.92));
+      color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
     }
-    .copy-btn.copied {
-      background: linear-gradient(180deg, #74e372 0%, #249e35 100%);
-    }
+    .copy-btn.copied { background: linear-gradient(180deg, #74e372, #249e35); }
     .repo-note { margin-top: 10px; font-size: 12.8px; color: var(--muted); }
-    .repo-note a { color: #0b569e; font-weight: 700; }
+    .repo-note a { color: var(--accent); font-weight: 700; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 13px; }
     .feature-card {
-      padding: 16px;
-      border-radius: 10px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(226,244,255,0.78) 100%);
-      border: 1px solid rgba(255,255,255,0.96);
-      box-shadow: inset 0 1px 0 #fff, 0 5px 14px rgba(8,52,98,0.12);
+      padding: 15px; border-radius: 10px;
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      box-shadow: 0 5px 14px rgba(8,52,98,0.12);
     }
-    .feature-card h3 { font-size: 14.5px; color: #08325c; margin-bottom: 6px; }
-    .feature-card p { font-size: 13px; line-height: 1.5; color: #26486b; }
+    .feature-card h3 { font-size: 14px; color: var(--title-ink); margin-bottom: 5px; }
+    .feature-card p { font-size: 12.8px; line-height: 1.5; color: var(--muted); }
 
-    /* Classic glossy bottom taskbar */
+    /* Bottom taskbar */
     .taskbar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: 44px;
+      position: fixed; left: 0; right: 0; bottom: 0; height: 44px;
       background: var(--taskbar-bg);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-top: 1px solid rgba(255,255,255,0.65);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255,255,255,0.55);
       box-shadow: 0 -4px 20px rgba(0,24,52,0.28);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      z-index: 20;
-      color: #eaf7ff;
-      font-size: 12.5px;
-      font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; z-index: 25; color: #eaf7ff;
+      font-size: 12.5px; font-weight: 600;
     }
     .k-orb {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 14px 5px 7px;
-      border-radius: 999px;
-      text-decoration: none;
-      color: #fff;
-      font-weight: 700;
-      background: var(--orb-bg);
-      border: 1px solid rgba(255,255,255,0.68);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.85);
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px 5px 7px; border-radius: 999px;
+      text-decoration: none; color: #fff; font-weight: 700;
+      background: var(--orb-bg); border: 1px solid rgba(255,255,255,0.68);
     }
     .k-orb img { width: 20px; height: 20px; }
-    .tray { display: flex; align-items: center; gap: 14px; opacity: 0.94; }
+    .tray { display: flex; align-items: center; gap: 12px; opacity: 0.94; }
 
     @media (prefers-reduced-motion: reduce) {
-      .hero-logo, .bubble { animation: none; }
+      .hero-logo, .hero-orbit, .bubble, .eq-bar { animation: none; }
       html { scroll-behavior: auto; }
     }
+    @media (max-width: 820px) {
+      .showcase-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 640px) {
-      body {
-        background-attachment: scroll;
-        padding: 58px 0 0;
-      }
-      .nav-links { display: none; }
-      .hero { padding: 30px 18px 26px; }
-      .section-body { padding: 18px; }
+      body { background-attachment: scroll; padding: 58px 0 0; }
+      .nav-links, .ver-pill { display: none; }
+      .hero { padding: 26px 16px 22px; }
+      .section-body { padding: 16px; }
       .taskbar {
         position: relative;
         height: auto;
@@ -578,34 +580,36 @@
         flex-wrap: wrap;
         gap: 8px;
       }
-      .tray {
-        gap: 8px;
-        font-size: 11.5px;
-      }
+      .tray { gap: 8px; font-size: 11.5px; }
     }
   </style>
 </head>
-<body>
+<body data-btn-style="aero_glass">
   <header class="topbar">
     <a class="brand" href="#">
       <img src="krystal-logo.svg" alt="" />
       <span>Krystal</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
-      <a href="#install">Install</a>
-      <a href="#features">Highlights</a>
+      <a href="#showcase" data-i18n="nav_showcase">Showcase</a>
+      <a href="#install" data-i18n="nav_install">Install</a>
+      <a href="#features" data-i18n="nav_features">Highlights</a>
       <a href="https://github.com/pedryvo/krystal/releases">Releases</a>
       <a href="https://github.com/pedryvo/krystal">GitHub</a>
     </nav>
-    <span class="ver-pill">v0.1.0-alpha.4</span>
+    <div class="top-right">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button class="lang-btn active" type="button" data-lang="en">EN</button>
+        <button class="lang-btn" type="button" data-lang="pt">PT</button>
+        <button class="lang-btn" type="button" data-lang="es">ES</button>
+      </div>
+      <span class="ver-pill">v0.1.0-alpha.4</span>
+    </div>
   </header>
 
   <div class="bubbles" aria-hidden="true">
-    <div class="bubble b1"></div>
-    <div class="bubble b2"></div>
-    <div class="bubble b3"></div>
-    <div class="bubble b4"></div>
-    <div class="bubble b5"></div>
+    <div class="bubble b1"></div><div class="bubble b2"></div><div class="bubble b3"></div>
+    <div class="bubble b4"></div><div class="bubble b5"></div>
   </div>
   <div class="swoosh" aria-hidden="true"></div>
 
@@ -614,19 +618,30 @@
       <div class="titlebar">
         <div class="titlebar-left">
           <img src="krystal-logo.svg" alt="" />
-          <span>Krystal Desktop Environment — Welcome</span>
+          <span data-i18n="win_welcome">Krystal Desktop Environment — Welcome</span>
         </div>
         <div class="window-dots" aria-hidden="true">
-          <span class="dot">–</span>
-          <span class="dot">□</span>
-          <span class="dot close">×</span>
+          <span class="dot min">–</span><span class="dot max">□</span><span class="dot close">×</span>
         </div>
       </div>
 
       <div class="hero">
-        <img class="hero-logo" src="krystal-logo.svg" alt="Krystal Logo" />
+        <div class="hero-visual" aria-hidden="true">
+          <svg class="hero-orbit" viewBox="0 0 140 140">
+            <defs>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9" />
+                <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#34d399" stop-opacity="0.2" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="70" cy="70" rx="62" ry="26" fill="none" stroke="url(#ringGrad)" stroke-width="2" transform="rotate(-24 70 70)" />
+            <circle cx="122" cy="48" r="4.5" fill="#e0f7ff" />
+          </svg>
+          <img class="hero-logo" src="krystal-logo.svg" alt="Krystal Logo" />
+        </div>
         <h1>Krystal</h1>
-        <p class="tagline">
+        <p class="tagline" data-i18n="hero_tagline">
           The tactile glass, 3D bevels, and joyful craft of the 2005–2008 desktop era — rebuilt from scratch in
           <strong>Rust + Wayland (Smithay)</strong> at razor-sharp fractional HiDPI.
         </p>
@@ -634,23 +649,97 @@
         <div class="badges">
           <span class="badge">Rust 2024</span>
           <span class="badge">Wayland · Smithay</span>
-          <span class="badge">318 Vendored SVG Icons</span>
+          <span class="badge">318 SVG Icons (XDG)</span>
           <span class="badge">Dual Kawase Blur</span>
+          <span class="badge">5 Themes</span>
           <span class="badge">GPL-3.0</span>
         </div>
 
         <div class="cta-row">
-          <a class="aqua-btn primary" href="#install">Install Krystal</a>
-          <a class="aqua-btn secondary" href="https://github.com/pedryvo/krystal/releases">Releases</a>
-          <a class="aqua-btn secondary" href="https://github.com/pedryvo/krystal">GitHub Source</a>
+          <a class="aqua-btn primary" href="#install" data-i18n="cta_install">Install Krystal</a>
+          <a class="aqua-btn secondary" href="#showcase" data-i18n="cta_try">Try Live Preview</a>
+          <a class="aqua-btn secondary" href="https://github.com/pedryvo/krystal">GitHub</a>
         </div>
 
-        <div class="theme-strip" role="group" aria-label="Live theme preview">
-          <span class="theme-label">Preview theme:</span>
-          <button class="theme-pill active" type="button" data-theme-set="aero">Frutiger Aero</button>
-          <button class="theme-pill" type="button" data-theme-set="liquid">Liquid Glass</button>
-          <button class="theme-pill" type="button" data-theme-set="aqua">Aqua Fruit 2000</button>
-          <button class="theme-pill" type="button" data-theme-set="plastik">Plastik</button>
+        <div class="strip-wrap">
+          <div class="theme-strip" role="group" aria-label="Theme preview">
+            <span class="theme-label" data-i18n="preview_theme">Theme:</span>
+            <button class="theme-pill active" type="button" data-theme-set="aero">Frutiger Aero</button>
+            <button class="theme-pill" type="button" data-theme-set="dark-aero">Dark Aero</button>
+            <button class="theme-pill" type="button" data-theme-set="liquid">Liquid Glass</button>
+            <button class="theme-pill" type="button" data-theme-set="aqua">Aqua Fruit 2000</button>
+            <button class="theme-pill" type="button" data-theme-set="plastik">Plastik</button>
+          </div>
+          <div class="theme-strip" role="group" aria-label="Window button style">
+            <span class="theme-label" data-i18n="preview_btns">Buttons:</span>
+            <button class="theme-pill active" type="button" data-btn-set="aero_glass">Aero Glass</button>
+            <button class="theme-pill" type="button" data-btn-set="aqua_dots">Aqua Dots</button>
+            <button class="theme-pill" type="button" data-btn-set="plastik_bevel">Plastik</button>
+            <button class="theme-pill" type="button" data-btn-set="liquid_orb">Liquid Orb</button>
+            <button class="theme-pill" type="button" data-btn-set="longhorn_tabs">Longhorn</button>
+            <button class="theme-pill" type="button" data-btn-set="minimal_pill">Minimal</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="showcase" class="glass-window">
+      <div class="titlebar">
+        <div class="titlebar-left">
+          <img src="krystal-logo.svg" alt="" />
+          <span data-i18n="win_showcase">Interactive Visual Showcase — Spotlight Vitral &amp; Effects</span>
+        </div>
+        <div class="window-dots" aria-hidden="true">
+          <span class="dot min">–</span><span class="dot max">□</span><span class="dot close">×</span>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div class="showcase-grid">
+          <div class="spotlight-stage">
+            <div class="spotlight-modal">
+              <div class="spot-input-row">
+                <span aria-hidden="true">🔎</span>
+                <input id="spot-input" class="spot-input" type="text" placeholder="Search apps, files, settings..." aria-label="Spotlight demo search" />
+                <span class="spot-kbd">Super+Space</span>
+              </div>
+              <ul id="spot-list" class="spot-list"></ul>
+            </div>
+          </div>
+
+          <div class="mini-stack">
+            <div class="mini-card">
+              <h3 data-i18n="mini_eq">krystal-audio — PipeWire 10-Band EQ</h3>
+              <div class="eq-bars" aria-hidden="true">
+                <div class="eq-bar" style="height:45%;animation-delay:0s"></div>
+                <div class="eq-bar" style="height:72%;animation-delay:-0.2s"></div>
+                <div class="eq-bar" style="height:88%;animation-delay:-0.4s"></div>
+                <div class="eq-bar" style="height:60%;animation-delay:-0.6s"></div>
+                <div class="eq-bar" style="height:78%;animation-delay:-0.8s"></div>
+                <div class="eq-bar" style="height:92%;animation-delay:-1.0s"></div>
+                <div class="eq-bar" style="height:54%;animation-delay:-0.3s"></div>
+                <div class="eq-bar" style="height:84%;animation-delay:-0.7s"></div>
+                <div class="eq-bar" style="height:66%;animation-delay:-0.5s"></div>
+                <div class="eq-bar" style="height:48%;animation-delay:-0.9s"></div>
+              </div>
+            </div>
+
+            <div class="mini-card">
+              <h3 data-i18n="mini_wobbly">Compiz-Style Wobbly Windows</h3>
+              <div class="wobbly-demo">
+                <button id="wobbly-btn" class="wobbly-box" type="button" data-i18n="wobbly_click">Click to wobble!</button>
+                <span style="font-size:12px;color:var(--muted)" data-i18n="wobbly_hint">GPU spring physics</span>
+              </div>
+            </div>
+
+            <div class="mini-card">
+              <h3 data-i18n="mini_layout">Titlebar Button Position</h3>
+              <div class="tabs" style="margin:0">
+                <button id="layout-right" class="tab-btn active" type="button" data-i18n="layout_right">Right</button>
+                <button id="layout-left" class="tab-btn" type="button" data-i18n="layout_left">Left (Aqua)</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -659,20 +748,18 @@
       <div class="titlebar">
         <div class="titlebar-left">
           <img src="krystal-logo.svg" alt="" />
-          <span>Package Repositories — Arch · Debian/Ubuntu · Fedora</span>
+          <span data-i18n="win_install">Package Repositories — Arch · Debian/Ubuntu · Fedora</span>
         </div>
         <div class="window-dots" aria-hidden="true">
-          <span class="dot">–</span>
-          <span class="dot">□</span>
-          <span class="dot close">×</span>
+          <span class="dot min">–</span><span class="dot max">□</span><span class="dot close">×</span>
         </div>
       </div>
 
       <div class="section-body">
         <div class="steps">
-          <div class="step"><span class="step-num">1</span><span>Add the Krystal repo below</span></div>
-          <div class="step"><span class="step-num">2</span><span>Install the <strong>krystal</strong> package</span></div>
-          <div class="step"><span class="step-num">3</span><span>Run <code>krystal-session --backend winit</code></span></div>
+          <div class="step"><span class="step-num">1</span><span data-i18n="step_1">Add the Krystal repo below</span></div>
+          <div class="step"><span class="step-num">2</span><span data-i18n="step_2">Install the <strong>krystal</strong> package</span></div>
+          <div class="step"><span class="step-num">3</span><span data-i18n="step_3">Run <code>krystal-session --backend winit</code></span></div>
         </div>
 
         <div class="tabs" role="tablist">
@@ -683,18 +770,18 @@
 
         <div class="repo-panel active" id="panel-arch" role="tabpanel">
           <div class="code-wrap">
-            <button class="copy-btn" type="button" data-copy="cmd-arch">Copy</button>
+            <button class="copy-btn" type="button" data-copy="cmd-arch" data-i18n="copy">Copy</button>
             <pre id="cmd-arch">echo -e "\n[krystal]\nSigLevel = Optional TrustAll\nServer = https://pedryvo.github.io/krystal/arch" | sudo tee -a /etc/pacman.conf
 sudo pacman -Sy krystal</pre>
           </div>
-          <p class="repo-note">
+          <p class="repo-note" data-i18n="arch_note">
             Direct index: <a href="arch/">/arch/</a> · On Omarchy, use <code>sudo pacman -Sy krystal</code> (or <code>omarchy update</code> to upgrade later).
           </p>
         </div>
 
         <div class="repo-panel" id="panel-apt" role="tabpanel">
           <div class="code-wrap">
-            <button class="copy-btn" type="button" data-copy="cmd-apt">Copy</button>
+            <button class="copy-btn" type="button" data-copy="cmd-apt" data-i18n="copy">Copy</button>
             <pre id="cmd-apt">echo "deb [trusted=yes] https://pedryvo.github.io/krystal/apt ./" | sudo tee /etc/apt/sources.list.d/krystal.list
 sudo apt update &amp;&amp; sudo apt install krystal</pre>
           </div>
@@ -703,7 +790,7 @@ sudo apt update &amp;&amp; sudo apt install krystal</pre>
 
         <div class="repo-panel" id="panel-rpm" role="tabpanel">
           <div class="code-wrap">
-            <button class="copy-btn" type="button" data-copy="cmd-rpm">Copy</button>
+            <button class="copy-btn" type="button" data-copy="cmd-rpm" data-i18n="copy">Copy</button>
             <pre id="cmd-rpm">sudo tee /etc/yum.repos.d/krystal.repo &lt;&lt;'EOF'
 [krystal]
 name=Krystal
@@ -722,32 +809,30 @@ sudo dnf install krystal</pre>
       <div class="titlebar">
         <div class="titlebar-left">
           <img src="krystal-logo.svg" alt="" />
-          <span>Desktop Highlights</span>
+          <span data-i18n="win_features">Desktop Highlights</span>
         </div>
         <div class="window-dots" aria-hidden="true">
-          <span class="dot">–</span>
-          <span class="dot">□</span>
-          <span class="dot close">×</span>
+          <span class="dot min">–</span><span class="dot max">□</span><span class="dot close">×</span>
         </div>
       </div>
 
       <div class="section-body">
         <div class="grid">
           <div class="feature-card">
-            <h3>4 Hot-Reload Themes</h3>
-            <p>Switch live between <strong>Plastik</strong>, <strong>Liquid Glass</strong>, <strong>Aqua Fruit 2000</strong>, and <strong>Frutiger Aero</strong> with GTK/Qt/terminal sync.</p>
+            <h3 data-i18n="f1_t">5 Hot-Reload Themes</h3>
+            <p data-i18n="f1_p">Switch live between <strong>Frutiger Aero</strong>, <strong>Dark Aero</strong>, <strong>Liquid Glass</strong>, <strong>Aqua Fruit 2000</strong>, and <strong>Plastik</strong> with GTK/Qt/terminal sync.</p>
           </div>
           <div class="feature-card">
-            <h3>Krate &amp; Kadenza</h3>
-            <p><strong>Krate</strong> 2-pane file manager with AI diff preview modal and <strong>Kadenza</strong> 3-pane music player with SQLite FTS5 &amp; auto-advance.</p>
+            <h3 data-i18n="f2_t">Krate &amp; Kadenza</h3>
+            <p data-i18n="f2_p"><strong>Krate</strong> 2-pane file manager with AI diff preview modal and <strong>Kadenza</strong> 3-pane music player with SQLite FTS5.</p>
           </div>
           <div class="feature-card">
-            <h3>Audio EQ &amp; Displays</h3>
-            <p><strong>krystal-audio</strong> PipeWire mixer with 10-band graphic EQ and <strong>krystal-displays</strong> 2D multi-monitor arrangement.</p>
+            <h3 data-i18n="f3_t">Spotlight Vitral &amp; GPU Shaders</h3>
+            <p data-i18n="f3_p">SQLite-indexed frosted-glass launcher (&lt;5ms fuzzy search), GLES Dual Kawase blur, SDF window chrome &amp; 6 button styles.</p>
           </div>
           <div class="feature-card">
-            <h3>Wobbly Windows &amp; Control</h3>
-            <p>Spring-physics wobbly dragging, animated virtual desktops, and unified <strong>krystal-control</strong> settings center.</p>
+            <h3 data-i18n="f4_t">Audio EQ, Displays &amp; Control</h3>
+            <p data-i18n="f4_p"><strong>krystal-audio</strong> PipeWire 10-band EQ, <strong>krystal-displays</strong> 2D monitor layout &amp; <strong>krystal-control</strong> with Font Manager.</p>
           </div>
         </div>
       </div>
@@ -768,18 +853,184 @@ sudo dnf install krystal</pre>
   </footer>
 
   <script>
+    const I18N = {
+      en: {
+        nav_showcase: 'Showcase', nav_install: 'Install', nav_features: 'Highlights',
+        win_welcome: 'Krystal Desktop Environment — Welcome',
+        hero_tagline: 'The tactile glass, 3D bevels, and joyful craft of the 2005–2008 desktop era — rebuilt from scratch in <strong>Rust + Wayland (Smithay)</strong> at razor-sharp fractional HiDPI.',
+        cta_install: 'Install Krystal', cta_try: 'Try Live Preview',
+        preview_theme: 'Theme:', preview_btns: 'Buttons:',
+        win_showcase: 'Interactive Visual Showcase — Spotlight Vitral & Effects',
+        spot_placeholder: 'Search apps, files, settings...',
+        mini_eq: 'krystal-audio — PipeWire 10-Band EQ',
+        mini_wobbly: 'Compiz-Style Wobbly Windows',
+        wobbly_click: 'Click to wobble!', wobbly_hint: 'GPU spring physics',
+        mini_layout: 'Titlebar Button Position',
+        layout_right: 'Right', layout_left: 'Left (Aqua)',
+        win_install: 'Package Repositories — Arch · Debian/Ubuntu · Fedora',
+        step_1: 'Add the Krystal repo below',
+        step_2: 'Install the <strong>krystal</strong> package',
+        step_3: 'Run <code>krystal-session --backend winit</code>',
+        copy: 'Copy', copied: 'Copied! ✓',
+        arch_note: 'Direct index: <a href="arch/">/arch/</a> · On Omarchy, use <code>sudo pacman -Sy krystal</code> (or <code>omarchy update</code> to upgrade later).',
+        win_features: 'Desktop Highlights',
+        f1_t: '5 Hot-Reload Themes',
+        f1_p: 'Switch live between <strong>Frutiger Aero</strong>, <strong>Dark Aero</strong>, <strong>Liquid Glass</strong>, <strong>Aqua Fruit 2000</strong>, and <strong>Plastik</strong> with GTK/Qt/terminal sync.',
+        f2_t: 'Krate & Kadenza',
+        f2_p: '<strong>Krate</strong> 2-pane file manager with AI diff preview modal and <strong>Kadenza</strong> 3-pane music player with SQLite FTS5.',
+        f3_t: 'Spotlight Vitral & GPU Shaders',
+        f3_p: 'SQLite-indexed frosted-glass launcher (&lt;5ms fuzzy search), GLES Dual Kawase blur, SDF window chrome &amp; 6 button styles.',
+        f4_t: 'Audio EQ, Displays & Control',
+        f4_p: '<strong>krystal-audio</strong> PipeWire 10-band EQ, <strong>krystal-displays</strong> 2D monitor layout &amp; <strong>krystal-control</strong> with Font Manager.'
+      },
+      pt: {
+        nav_showcase: 'Demonstração', nav_install: 'Instalar', nav_features: 'Destaques',
+        win_welcome: 'Krystal Desktop Environment — Bem-vindo',
+        hero_tagline: 'O vidro tátil, chanfros 3D e o capricho visual da era 2005–2008 — reconstruídos do zero em <strong>Rust + Wayland (Smithay)</strong> com HiDPI fracionário nítido.',
+        cta_install: 'Instalar Krystal', cta_try: 'Ver prévia ao vivo',
+        preview_theme: 'Tema:', preview_btns: 'Botões:',
+        win_showcase: 'Demonstração Interativa — Spotlight Vitral & Efeitos',
+        spot_placeholder: 'Buscar apps, arquivos, ajustes...',
+        mini_eq: 'krystal-audio — Equalizador PipeWire 10 Bandas',
+        mini_wobbly: 'Janelas Gelatinosas (Compiz)',
+        wobbly_click: 'Clique para balançar!', wobbly_hint: 'Física de molas na GPU',
+        mini_layout: 'Posição dos Botões na Janela',
+        layout_right: 'Direita', layout_left: 'Esquerda (Aqua)',
+        win_install: 'Repositórios de Pacotes — Arch · Debian/Ubuntu · Fedora',
+        step_1: 'Adicione o repositório do Krystal abaixo',
+        step_2: 'Instale o pacote <strong>krystal</strong>',
+        step_3: 'Execute <code>krystal-session --backend winit</code>',
+        copy: 'Copiar', copied: 'Copiado! ✓',
+        arch_note: 'Índice direto: <a href="arch/">/arch/</a> · No Omarchy, use <code>sudo pacman -Sy krystal</code> (ou <code>omarchy update</code> depois).',
+        win_features: 'Destaques do Desktop',
+        f1_t: '5 Temas com Hot-Reload',
+        f1_p: 'Alterne ao vivo entre <strong>Frutiger Aero</strong>, <strong>Dark Aero</strong>, <strong>Liquid Glass</strong>, <strong>Aqua Fruit 2000</strong> e <strong>Plastik</strong> com sync GTK/Qt/terminal.',
+        f2_t: 'Krate & Kadenza',
+        f2_p: 'Gerenciador <strong>Krate</strong> (2 painéis + diff obrigatório da IA) e player <strong>Kadenza</strong> (3 painéis + SQLite FTS5).',
+        f3_t: 'Spotlight Vitral & Shaders GPU',
+        f3_p: 'Launcher em vidro fosco indexado em SQLite (&lt;5ms), Dual Kawase blur em GLES, chrome SDF e 6 estilos de botão.',
+        f4_t: 'EQ de Áudio, Telas & Controle',
+        f4_p: '<strong>krystal-audio</strong> (EQ 10 bandas PipeWire), <strong>krystal-displays</strong> 2D e <strong>krystal-control</strong> com gerenciador de fontes.'
+      },
+      es: {
+        nav_showcase: 'Vista previa', nav_install: 'Instalar', nav_features: 'Destacados',
+        win_welcome: 'Krystal Desktop Environment — Bienvenido',
+        hero_tagline: 'El cristal táctil, biseles 3D y el detalle visual de la era 2005–2008 — reconstruidos desde cero en <strong>Rust + Wayland (Smithay)</strong> con HiDPI fraccional.',
+        cta_install: 'Instalar Krystal', cta_try: 'Probar vista previa',
+        preview_theme: 'Tema:', preview_btns: 'Botones:',
+        win_showcase: 'Vista Previa Interactiva — Spotlight Vitral y Efectos',
+        spot_placeholder: 'Buscar apps, archivos, ajustes...',
+        mini_eq: 'krystal-audio — Ecualizador PipeWire 10 Bandas',
+        mini_wobbly: 'Ventanas Wobbly (Compiz)',
+        wobbly_click: '¡Haz clic para mover!', wobbly_hint: 'Física de resortes en GPU',
+        mini_layout: 'Posición de Botones de Ventana',
+        layout_right: 'Derecha', layout_left: 'Izquierda (Aqua)',
+        win_install: 'Repositorios de Paquetes — Arch · Debian/Ubuntu · Fedora',
+        step_1: 'Añade el repositorio de Krystal abajo',
+        step_2: 'Instala el paquete <strong>krystal</strong>',
+        step_3: 'Ejecuta <code>krystal-session --backend winit</code>',
+        copy: 'Copiar', copied: '¡Copiado! ✓',
+        arch_note: 'Índice directo: <a href="arch/">/arch/</a> · En Omarchy, usa <code>sudo pacman -Sy krystal</code>.',
+        win_features: 'Aspectos Destacados',
+        f1_t: '5 Temas con Hot-Reload',
+        f1_p: 'Cambia en vivo entre <strong>Frutiger Aero</strong>, <strong>Dark Aero</strong>, <strong>Liquid Glass</strong>, <strong>Aqua Fruit 2000</strong> y <strong>Plastik</strong>.',
+        f2_t: 'Krate & Kadenza',
+        f2_p: 'Gestor <strong>Krate</strong> con vista previa de diff IA y reproductor <strong>Kadenza</strong> con SQLite FTS5.',
+        f3_t: 'Spotlight Vitral y Shaders GPU',
+        f3_p: 'Lanzador en cristal esmerilado (&lt;5ms), blur Dual Kawase GLES, bordes SDF y 6 estilos de botones.',
+        f4_t: 'EQ de Audio, Pantallas y Control',
+        f4_p: '<strong>krystal-audio</strong> (EQ 10 bandas), <strong>krystal-displays</strong> 2D y <strong>krystal-control</strong> con gestor de fuentes.'
+      }
+    };
+
+    function detectLang() {
+      const saved = localStorage.getItem('krystal_lang');
+      if (saved && I18N[saved]) return saved;
+      const langs = navigator.languages || [navigator.language || 'en'];
+      for (const l of langs) {
+        const code = String(l).toLowerCase().slice(0, 2);
+        if (I18N[code]) return code;
+      }
+      return 'en';
+    }
+
+    let currentLang = detectLang();
+    function applyLang(lang) {
+      currentLang = I18N[lang] ? lang : 'en';
+      document.documentElement.lang = currentLang === 'pt' ? 'pt-BR' : currentLang;
+      localStorage.setItem('krystal_lang', currentLang);
+      const dict = I18N[currentLang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      const spotInput = document.getElementById('spot-input');
+      if (spotInput) spotInput.placeholder = dict.spot_placeholder;
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === currentLang));
+    }
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => applyLang(btn.dataset.lang)));
+    applyLang(currentLang);
+
+    // Spotlight interactive demo
+    const SPOT_ITEMS = [
+      { name: 'Krate', tag: 'File Manager', icon: '📁' },
+      { name: 'Kadenza', tag: 'Music Player', icon: '🎵' },
+      { name: 'Krystal Control Center', tag: 'Appearance · Fonts · Effects', icon: '⚙️' },
+      { name: 'krystal-audio', tag: 'PipeWire 10-Band EQ', icon: '🎚️' },
+      { name: 'krystal-displays', tag: 'Multi-Monitor Layout', icon: '🖥️' },
+      { name: 'dark-aero.toml', tag: 'Theme · Aero Glass', icon: '🌙' }
+    ];
+    const spotInput = document.getElementById('spot-input');
+    const spotList = document.getElementById('spot-list');
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function renderSpot(q) {
+      const term = q.trim().toLowerCase();
+      const filtered = SPOT_ITEMS.filter(i => !term || i.name.toLowerCase().includes(term) || i.tag.toLowerCase().includes(term));
+      spotList.innerHTML = (filtered.length ? filtered : [{ name: 'Ask AI via MCP: "' + escapeHtml(q) + '"', tag: 'KRunner AI', icon: '✨' }])
+        .map(i => `<li class="spot-item"><span>${i.icon} ${i.name}</span><span class="spot-tag">${i.tag}</span></li>`).join('');
+    }
+    spotInput.addEventListener('input', e => renderSpot(e.target.value));
+    renderSpot('');
+
+    // Theme & button style live preview
     document.querySelectorAll('[data-theme-set]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const theme = btn.dataset.themeSet;
-        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-theme', btn.dataset.themeSet);
         document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b === btn));
       });
     });
+    document.querySelectorAll('[data-btn-set]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.body.setAttribute('data-btn-style', btn.dataset.btnSet);
+        document.querySelectorAll('[data-btn-set]').forEach(b => b.classList.toggle('active', b === btn));
+      });
+    });
+    const lr = document.getElementById('layout-right');
+    const ll = document.getElementById('layout-left');
+    lr.addEventListener('click', () => {
+      document.querySelectorAll('.titlebar').forEach(t => t.classList.remove('buttons-left'));
+      lr.classList.add('active'); ll.classList.remove('active');
+    });
+    ll.addEventListener('click', () => {
+      document.querySelectorAll('.titlebar').forEach(t => t.classList.add('buttons-left'));
+      ll.classList.add('active'); lr.classList.remove('active');
+    });
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    // Wobbly demo
+    const wb = document.getElementById('wobbly-btn');
+    wb.addEventListener('click', () => {
+      wb.classList.remove('wobble');
+      void wb.offsetWidth;
+      wb.classList.add('wobble');
+    });
+
+    // Repo tabs
+    document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach(b => {
+        document.querySelectorAll('[data-tab]').forEach(b => {
           const active = b === btn;
           b.classList.toggle('active', active);
           b.setAttribute('aria-selected', String(active));
@@ -788,26 +1039,26 @@ sudo dnf install krystal</pre>
       });
     });
 
+    // Copy buttons
     document.querySelectorAll('.copy-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const el = document.getElementById(btn.dataset.copy);
         if (!el || !navigator.clipboard) return;
         navigator.clipboard.writeText(el.innerText).then(() => {
-          const old = btn.textContent;
-          btn.textContent = 'Copied! ✓';
+          btn.textContent = I18N[currentLang].copied;
           btn.classList.add('copied');
           setTimeout(() => {
-            btn.textContent = old;
+            btn.textContent = I18N[currentLang].copy;
             btn.classList.remove('copied');
           }, 1500);
         });
       });
     });
 
+    // Clock
     const clock = document.getElementById('clock');
     function updateClock() {
-      const now = new Date();
-      clock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      clock.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
     updateClock();
     setInterval(updateClock, 15000);
