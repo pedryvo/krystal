@@ -5,6 +5,7 @@ pub mod loader;
 pub mod manifest;
 pub mod renderer;
 pub mod text;
+pub mod vector;
 
 pub use error::ThemeError;
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
@@ -16,6 +17,10 @@ pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
 pub use text::{RasterizedText, TextEngine, TextMetrics, TextStyle};
+pub use vector::{
+    IconCache, VectorThemeRenderer, draw_aero_glass_highlight, draw_aqua_pill, draw_plastik_bevel,
+    draw_window_buttons,
+};
 
 #[cfg(test)]
 mod tests {
