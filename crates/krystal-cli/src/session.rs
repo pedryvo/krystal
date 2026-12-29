@@ -10,12 +10,14 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
@@ -421,6 +423,16 @@ impl SessionSupervisor {
             "XDG_RUNTIME_DIR".to_string(),
             runtime_dir.to_string_lossy().into_owned(),
         );
+        env.insert(
+            "KRYSTAL_LOG_DIR".to_string(),
+            session_log_dir().to_string_lossy().into_owned(),
+        );
+        // On Arch/Omarchy, `seatd.service` is often inactive with a root-only `/run/seatd.sock`.
+        // Prefer systemd-logind automatically when `LIBSEAT_BACKEND` is not explicitly set.
+        if std::env::var_os("LIBSEAT_BACKEND").is_none() && Path::new("/run/systemd/seats").exists()
+        {
+            env.insert("LIBSEAT_BACKEND".to_string(), "logind".to_string());
+        }
         if let Some(theme) = &self.config.theme {
             env.insert("KRYSTAL_THEME".to_string(), theme.clone());
         }
@@ -520,21 +532,66 @@ impl SessionSupervisor {
     /// Executes the supervised session until the compositor exits or a termination signal arrives.
     pub fn run(&self) -> Result<SessionOutcome> {
         let plan = self.startup_plan()?;
+        let log_dir = session_log_dir();
+        let _ = fs::create_dir_all(&log_dir);
+        let mut session_log = prepare_log_file(&log_dir, "session").ok();
         let mut children: Vec<(&'static str, Child)> = Vec::new();
 
+        log_session_line(
+            &mut session_log,
+            &format!(
+                "starting krystal-session backend={} wayland_display={} socket={} log_dir={} libseat_backend={}",
+                plan.backend,
+                plan.wayland_display,
+                plan.socket_path.display(),
+                log_dir.display(),
+                plan.env
+                    .get("LIBSEAT_BACKEND")
+                    .map(String::as_str)
+                    .unwrap_or("<default>")
+            ),
+        );
+
         let compositor_spec = &plan.steps[0];
-        let compositor = spawn_service(compositor_spec, &plan.env).with_context(|| {
-            format!("failed to launch compositor ({})", compositor_spec.program)
+        let compositor = spawn_service_logged(compositor_spec, &plan.env, &log_dir, "compositor")
+            .with_context(|| {
+            let msg = format!(
+                "failed to launch compositor ({}); see {}",
+                compositor_spec.program,
+                log_dir.join("compositor.log").display()
+            );
+            log_session_line(&mut session_log, &msg);
+            msg
         })?;
+        log_session_line(
+            &mut session_log,
+            &format!(
+                "spawned compositor pid={} cmd='{}'",
+                compositor.id(),
+                compositor_spec.format_command()
+            ),
+        );
         children.push(("compositor", compositor));
 
         // Poll for Wayland socket readiness before launching dependent services.
         if let Err(err) = self.wait_for_wayland_socket(&plan.socket_path, &mut children[0].1) {
+            log_session_line(
+                &mut session_log,
+                &format!(
+                    "startup failed: {err:#} (compositor log: {})",
+                    log_dir.join("compositor.log").display()
+                ),
+            );
             terminate_children(&mut children, self.config.shutdown_grace);
             return Err(err);
         }
+        log_session_line(
+            &mut session_log,
+            &format!("wayland socket ready: {}", plan.socket_path.display()),
+        );
 
         if shutdown_requested() {
+            log_session_line(&mut session_log, "shutdown requested after socket ready");
             terminate_children(&mut children, self.config.shutdown_grace);
             return Ok(SessionOutcome {
                 reason: SessionExitReason::SignalReceived,
@@ -544,9 +601,23 @@ impl SessionSupervisor {
 
         // Launch ai-hub, then shell-kicker in strict order.
         for (name, spec) in [("ai-hub", &plan.steps[1]), ("shell-kicker", &plan.steps[2])] {
-            match spawn_service(spec, &plan.env) {
-                Ok(child) => children.push((name, child)),
+            match spawn_service_logged(spec, &plan.env, &log_dir, name) {
+                Ok(child) => {
+                    log_session_line(
+                        &mut session_log,
+                        &format!(
+                            "spawned {name} pid={} cmd='{}'",
+                            child.id(),
+                            spec.format_command()
+                        ),
+                    );
+                    children.push((name, child));
+                }
                 Err(err) => {
+                    log_session_line(
+                        &mut session_log,
+                        &format!("failed to launch {name}: {err:#}"),
+                    );
                     terminate_children(&mut children, self.config.shutdown_grace);
                     return Err(err).with_context(|| format!("failed to launch {name}"));
                 }
@@ -556,9 +627,19 @@ impl SessionSupervisor {
         // Launch user `exec-once` commands in configured order after core session services.
         for cmd in &plan.exec_once {
             let spec = CommandSpec::new("sh", ["-c", cmd]);
-            match spawn_service(&spec, &plan.env) {
-                Ok(child) => children.push(("exec-once", child)),
+            match spawn_service_logged(&spec, &plan.env, &log_dir, "exec-once") {
+                Ok(child) => {
+                    log_session_line(
+                        &mut session_log,
+                        &format!("spawned exec-once pid={} cmd='{cmd}'", child.id()),
+                    );
+                    children.push(("exec-once", child));
+                }
                 Err(err) => {
+                    log_session_line(
+                        &mut session_log,
+                        &format!("failed to launch exec-once `{cmd}`: {err:#}"),
+                    );
                     terminate_children(&mut children, self.config.shutdown_grace);
                     return Err(err).with_context(|| format!("failed to launch exec-once `{cmd}`"));
                 }
@@ -568,6 +649,10 @@ impl SessionSupervisor {
         // Supervise until compositor exits or SIGINT/SIGTERM is received.
         loop {
             if shutdown_requested() {
+                log_session_line(
+                    &mut session_log,
+                    "received shutdown signal; stopping children",
+                );
                 terminate_children(&mut children, self.config.shutdown_grace);
                 return Ok(SessionOutcome {
                     reason: SessionExitReason::SignalReceived,
@@ -580,6 +665,14 @@ impl SessionSupervisor {
                 .try_wait()
                 .context("failed polling compositor process")?
             {
+                log_session_line(
+                    &mut session_log,
+                    &format!(
+                        "compositor exited with status={} (log: {})",
+                        format_exit_status(status),
+                        log_dir.join("compositor.log").display()
+                    ),
+                );
                 // Compositor exited; shut down remaining child services cleanly.
                 let mut services: Vec<(&'static str, Child)> = children.drain(1..).collect();
                 terminate_children(&mut services, self.config.shutdown_grace);
@@ -628,13 +721,79 @@ impl SessionSupervisor {
     }
 }
 
-fn spawn_service(spec: &CommandSpec, env: &BTreeMap<String, String>) -> Result<Child> {
+/// Returns the directory where `krystal-session` writes persistent logs.
+///
+/// Resolution order: `$KRYSTAL_LOG_DIR`, `$XDG_STATE_HOME/krystal/logs`,
+/// `$HOME/.local/state/krystal/logs`, or `/tmp/krystal-<uid>/logs`.
+pub fn session_log_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("KRYSTAL_LOG_DIR")
+        && !dir.is_empty()
+    {
+        return PathBuf::from(dir);
+    }
+    if let Some(state) = std::env::var_os("XDG_STATE_HOME")
+        && !state.is_empty()
+    {
+        return PathBuf::from(state).join("krystal").join("logs");
+    }
+    if let Some(home) = std::env::var_os("HOME")
+        && !home.is_empty()
+    {
+        return PathBuf::from(home)
+            .join(".local")
+            .join("state")
+            .join("krystal")
+            .join("logs");
+    }
+    // SAFETY: `getuid()` is always safe to call.
+    let uid = unsafe { libc::getuid() };
+    PathBuf::from(format!("/tmp/krystal-{uid}/logs"))
+}
+
+fn prepare_log_file(log_dir: &Path, service_name: &str) -> std::io::Result<File> {
+    fs::create_dir_all(log_dir)?;
+    let log_path = log_dir.join(format!("{service_name}.log"));
+    let prev_path = log_dir.join(format!("{service_name}.prev.log"));
+    if log_path.exists() {
+        let _ = fs::rename(&log_path, &prev_path);
+    }
+    OpenOptions::new().create(true).append(true).open(&log_path)
+}
+
+fn log_session_line(file: &mut Option<File>, message: &str) {
+    let ts_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let line = format!("[{ts_ms}] krystal-session: {message}\n");
+    eprint!("{line}");
+    if let Some(f) = file.as_mut() {
+        let _ = f.write_all(line.as_bytes());
+        let _ = f.flush();
+    }
+}
+
+fn spawn_service_logged(
+    spec: &CommandSpec,
+    env: &BTreeMap<String, String>,
+    log_dir: &Path,
+    service_name: &str,
+) -> Result<Child> {
     let mut cmd = Command::new(&spec.program);
-    cmd.args(&spec.args)
-        .envs(env)
-        .stdin(Stdio::null())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit());
+    cmd.args(&spec.args).envs(env).stdin(Stdio::null());
+
+    if let Ok(log_file) = prepare_log_file(log_dir, service_name) {
+        let stderr_file = log_file.try_clone().ok();
+        cmd.stdout(Stdio::from(log_file));
+        if let Some(err_f) = stderr_file {
+            cmd.stderr(Stdio::from(err_f));
+        } else {
+            cmd.stderr(Stdio::inherit());
+        }
+    } else {
+        cmd.stdout(Stdio::inherit()).stderr(Stdio::inherit());
+    }
+
     cmd.spawn()
         .with_context(|| format!("failed to spawn '{}'", spec.format_command()))
 }

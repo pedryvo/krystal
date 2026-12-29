@@ -127,12 +127,33 @@ fn run_headless(ipc_socket_path: Option<PathBuf>, max_ticks: Option<u64>) -> Res
 }
 
 fn main() -> Result<()> {
-    tracing_subscriber::fmt().init();
+    std::panic::set_hook(Box::new(|info| {
+        eprintln!("FATAL PANIC in krystal-compositor: {info}");
+    }));
+
+    tracing_subscriber::fmt()
+        .with_target(true)
+        .with_ansi(false)
+        .init();
 
     let cli = parse_args()?;
-    match cli.backend {
+    info!(
+        backend = ?cli.backend,
+        wayland_display = ?std::env::var("WAYLAND_DISPLAY").ok(),
+        xdg_runtime_dir = ?std::env::var("XDG_RUNTIME_DIR").ok(),
+        xdg_seat = ?std::env::var("XDG_SEAT").ok(),
+        xdg_vtnr = ?std::env::var("XDG_VTNR").ok(),
+        libseat_backend = ?std::env::var("LIBSEAT_BACKEND").ok(),
+        "starting krystal-compositor"
+    );
+
+    let result = match cli.backend {
         BackendMode::Winit => backend_winit::run_winit(cli.ipc_socket),
         BackendMode::Headless => run_headless(cli.ipc_socket, cli.max_ticks),
         BackendMode::Drm => backend_drm::run_drm(cli.ipc_socket),
+    };
+    if let Err(ref err) = result {
+        tracing::error!(error = ?err, "krystal-compositor exited with fatal error");
     }
+    result
 }
