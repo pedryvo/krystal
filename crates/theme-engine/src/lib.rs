@@ -4,6 +4,7 @@ pub mod error;
 pub mod loader;
 pub mod manifest;
 pub mod renderer;
+pub mod text;
 
 pub use error::ThemeError;
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
@@ -14,6 +15,7 @@ pub use manifest::{
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
+pub use text::{RasterizedText, TextEngine, TextMetrics, TextStyle};
 
 #[cfg(test)]
 mod tests {
