@@ -1,6 +1,7 @@
 //! `ai-hub`: LLM provider routing, MCP JSON-RPC 2.0 server, and TOML theme assistant for `kde35-rs`.
 
 pub mod daemon;
+pub mod krunner;
 pub mod mcp;
 pub mod providers;
 pub mod theme_gen;
