@@ -671,15 +671,15 @@ impl WaylandKickerApp {
                         "krystal-kicker-cascade-menu",
                         Anchor::BOTTOM,
                         KeyboardInteractivity::OnDemand,
-                        42,
+                        8,
                         0,
                     ),
                     _ => (
                         "krystal-kicker-cascade-menu",
                         Anchor::BOTTOM | Anchor::LEFT,
                         KeyboardInteractivity::OnDemand,
-                        42,
-                        4,
+                        0,
+                        2,
                     ),
                 },
                 ActivePopupKind::PowerUserMenu => (

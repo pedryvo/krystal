@@ -520,11 +520,52 @@ impl KickerPanelState {
             .render_surface_to_pixmap(&ctx, SemanticSurface::Panel, layout.total_bounds)
             .context("failed to render panel background surface")?;
 
-        self.render_k_button(&mut panel_pixmap, &ctx, &layout, text_rgba)?;
-        self.render_taskbar(&mut panel_pixmap, &ctx, &layout, &metrics, text_rgba)?;
-        self.render_applet_dock(&mut panel_pixmap, &ctx, &layout, &metrics, text_rgba)?;
-        self.render_system_tray(&mut panel_pixmap, &ctx, &layout, &metrics, text_rgba)?;
-        self.render_clock(&mut panel_pixmap, &ctx, &layout, text_rgba)?;
+        // Refined smoky sapphire Aero glass overlay + crisp top specular rim.
+        let pw = panel_pixmap.width() as f32;
+        let ph = panel_pixmap.height() as f32;
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            &mut panel_pixmap,
+            0.0,
+            0.0,
+            pw,
+            ph,
+            0.0,
+            tiny_skia::Color::from_rgba8(24, 54, 86, 178),
+            tiny_skia::Color::from_rgba8(10, 26, 46, 206),
+            None,
+        );
+        // Upper glossy glass band.
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            &mut panel_pixmap,
+            0.0,
+            0.0,
+            pw,
+            (ph * 0.44).max(1.0),
+            0.0,
+            tiny_skia::Color::from_rgba8(255, 255, 255, 58),
+            tiny_skia::Color::from_rgba8(255, 255, 255, 8),
+            None,
+        );
+        // 1px specular white top highlight edge.
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            &mut panel_pixmap,
+            0.0,
+            0.0,
+            pw,
+            ctx.scale_px(1.2).max(1.0),
+            0.0,
+            tiny_skia::Color::from_rgba8(255, 255, 255, 196),
+            tiny_skia::Color::from_rgba8(224, 244, 255, 140),
+            None,
+        );
+
+        let crisp_light = [242, 250, 255, 255];
+        self.render_k_button(&mut panel_pixmap, &ctx, &layout, crisp_light)?;
+        self.render_taskbar(&mut panel_pixmap, &ctx, &layout, &metrics, crisp_light)?;
+        self.render_applet_dock(&mut panel_pixmap, &ctx, &layout, &metrics, crisp_light)?;
+        self.render_system_tray(&mut panel_pixmap, &ctx, &layout, &metrics, crisp_light)?;
+        self.render_clock(&mut panel_pixmap, &ctx, &layout, crisp_light)?;
+        let _ = text_rgba;
 
         Ok(panel_pixmap)
     }
@@ -665,15 +706,28 @@ impl KickerPanelState {
         }
 
         if self.tasks.is_empty() {
-            let placeholder = SemanticWidget::Label {
-                text: String::new(),
-                muted: true,
-            };
-            let pixmap = self
-                .renderer
-                .render_widget_to_pixmap(ctx, placeholder, layout.taskbar)
-                .context("failed to render empty taskbar track")?;
-            composite_pixmap(dst, &pixmap, layout.taskbar.x, layout.taskbar.y);
+            // Draw pinned Quick Launch 3D Crystal SVG icons matching the North Star mockup.
+            let quick_icons = [
+                theme_engine::aero_kit::IconGlyph::Krate,
+                theme_engine::aero_kit::IconGlyph::Kadenza,
+                theme_engine::aero_kit::IconGlyph::Terminal,
+                theme_engine::aero_kit::IconGlyph::ControlCenter,
+            ];
+            let icon_sz = ctx
+                .scale_px_rounded(24.0)
+                .min(layout.taskbar.height.saturating_sub(4))
+                .max(12);
+            let gap = ctx.scale_px_rounded(12.0).max(4);
+            let mut qx = layout.taskbar.x + ctx.scale_px_rounded(8.0) as i32;
+            let qy =
+                layout.taskbar.y as f32 + (layout.taskbar.height as f32 - icon_sz as f32) * 0.5;
+            for glyph in quick_icons {
+                if qx + icon_sz as i32 > layout.taskbar.x + layout.taskbar.width as i32 {
+                    break;
+                }
+                theme_engine::aero_kit::draw_icon_glyph(dst, glyph, qx as f32, qy, icon_sz);
+                qx += (icon_sz + gap) as i32;
+            }
             return Ok(());
         }
 
@@ -792,7 +846,28 @@ impl KickerPanelState {
             return Ok(());
         }
 
-        let count = self.tray_items.len().max(1) as u32;
+        if self.tray_items.is_empty() {
+            let tray_icons = [
+                theme_engine::aero_kit::IconGlyph::Wifi,
+                theme_engine::aero_kit::IconGlyph::Volume,
+            ];
+            let icon_sz = ctx
+                .scale_px_rounded(16.0)
+                .min(layout.system_tray.height.saturating_sub(4))
+                .max(10);
+            let step = (inner_w / (tray_icons.len() as u32)).max(icon_sz + 2);
+            let iy = layout.system_tray.y as f32
+                + (layout.system_tray.height as f32 - icon_sz as f32) * 0.5;
+            for (idx, glyph) in tray_icons.iter().enumerate() {
+                let ix = inner_x as f32
+                    + (idx as f32) * (step as f32)
+                    + (step as f32 - icon_sz as f32) * 0.5;
+                theme_engine::aero_kit::draw_icon_glyph(dst, *glyph, ix, iy, icon_sz);
+            }
+            return Ok(());
+        }
+
+        let count = self.tray_items.len() as u32;
         let item_w = (inner_w / count).max(1);
 
         for idx in 0..count {

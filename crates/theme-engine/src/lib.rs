@@ -1,5 +1,6 @@
 //! Theme engine for krystal: manifests, vector rendering, cosmic-text HiDPI, and external sync.
 
+pub mod aero_kit;
 pub mod aero_material;
 pub mod cursors;
 pub mod error;
