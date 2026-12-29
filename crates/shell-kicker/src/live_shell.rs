@@ -827,6 +827,26 @@ impl KickerShellController {
         Some(event)
     }
 
+    /// Renders the currently configured [`theme_engine::MenuShellStyle`] offscreen.
+    /// Returns `Ok(None)` when the menu is closed.
+    pub fn render_menu_style_offscreen(
+        &mut self,
+        style: theme_engine::MenuShellStyle,
+    ) -> Result<Option<Pixmap>> {
+        if !self.cascade_menu.is_open() {
+            return Ok(None);
+        }
+        let scale = self.panel.scale_factor();
+        let manifest = self.panel.manifest().clone();
+        let pixmap = crate::menu_styles::render_menu_style_pixmap(
+            style,
+            &manifest,
+            &mut self.text_engine,
+            scale,
+        )?;
+        Ok(Some(pixmap))
+    }
+
     /// Renders the `CascadeMenu` (K-Menu) offscreen via `VectorThemeRenderer` & `TextEngine` (`cosmic-text`).
     /// Returns `Ok(None)` when the menu is closed.
     pub fn render_cascade_menu_offscreen(&mut self) -> Result<Option<Pixmap>> {

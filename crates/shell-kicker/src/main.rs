@@ -490,7 +490,10 @@ fn render_popup_pixmap(
     kind: ActivePopupKind,
 ) -> Result<Option<Pixmap>> {
     match kind {
-        ActivePopupKind::CascadeMenu => controller.render_cascade_menu_offscreen(),
+        ActivePopupKind::CascadeMenu => {
+            let menu_cfg = shell_kicker::menu_styles::load_shell_menu_config();
+            controller.render_menu_style_offscreen(menu_cfg.menu_shell_style)
+        }
         ActivePopupKind::PowerUserMenu => controller.render_power_menu_offscreen(),
     }
 }
@@ -654,16 +657,37 @@ impl WaylandKickerApp {
             let logical_h = ((pixmap.height() as f32) / scale).round().max(1.0) as u32;
 
             let surface = self.compositor.create_surface(qh);
-            let (namespace, anchor, interactivity) = match kind {
-                ActivePopupKind::CascadeMenu => (
-                    "krystal-kicker-cascade-menu",
-                    Anchor::BOTTOM | Anchor::LEFT,
-                    KeyboardInteractivity::OnDemand,
-                ),
+            let menu_cfg = shell_kicker::menu_styles::load_shell_menu_config();
+            let (namespace, anchor, interactivity, margin_bottom, margin_left) = match kind {
+                ActivePopupKind::CascadeMenu => match menu_cfg.menu_shell_style {
+                    theme_engine::MenuShellStyle::Win8Start => (
+                        "krystal-kicker-cascade-menu",
+                        Anchor::empty(),
+                        KeyboardInteractivity::OnDemand,
+                        0,
+                        0,
+                    ),
+                    theme_engine::MenuShellStyle::MacOsDock => (
+                        "krystal-kicker-cascade-menu",
+                        Anchor::BOTTOM,
+                        KeyboardInteractivity::OnDemand,
+                        42,
+                        0,
+                    ),
+                    _ => (
+                        "krystal-kicker-cascade-menu",
+                        Anchor::BOTTOM | Anchor::LEFT,
+                        KeyboardInteractivity::OnDemand,
+                        42,
+                        4,
+                    ),
+                },
                 ActivePopupKind::PowerUserMenu => (
                     "krystal-kicker-power-menu",
                     Anchor::empty(),
                     KeyboardInteractivity::Exclusive,
+                    0,
+                    0,
                 ),
             };
             let layer = self.layer_shell.create_layer_surface(
@@ -676,6 +700,7 @@ impl WaylandKickerApp {
             layer.set_anchor(anchor);
             layer.set_exclusive_zone(0);
             layer.set_keyboard_interactivity(interactivity);
+            layer.set_margin(0, 0, margin_bottom, margin_left);
             layer.set_size(logical_w, logical_h);
             layer.commit();
 
