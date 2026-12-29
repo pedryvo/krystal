@@ -39,6 +39,75 @@ use crate::{
 /// Canonical cursor shape type used by the compositor (`cursor_icon::CursorIcon`).
 pub type CursorShape = CursorIcon;
 
+/// Maximum number of offscreen SSD window texture entries retained in [`CompositorRenderPipeline`].
+/// Least-recently-used entries are evicted once this cap is reached to avoid unbounded growth
+/// with dynamic window titles.
+pub const MAX_SSD_CACHE_ENTRIES: usize = 256;
+
+/// OpenGL ES 2.0/3.0 (`#version 100`) vertex shader for analytical SDF window decorations
+/// (rounded borders, 3D bevel highlights, and soft drop shadows).
+pub const SSD_SDF_VERT: &str = r#"#version 100
+attribute vec2 a_pos;
+attribute vec2 a_uv;
+uniform mat4 u_projection;
+varying vec2 v_uv;
+
+void main() {
+    v_uv = a_uv;
+    gl_Position = u_projection * vec4(a_pos, 0.0, 1.0);
+}
+"#;
+
+/// OpenGL ES 2.0/3.0 (`#version 100`) fragment shader rendering analytical SDF rounded window
+/// borders, 3D bevel lighting, and soft drop shadows on the GPU.
+pub const SSD_SDF_FRAG: &str = r#"#version 100
+precision mediump float;
+
+uniform vec2 u_size;
+uniform float u_corner_radius;
+uniform float u_border_width;
+uniform float u_shadow_radius;
+uniform vec2 u_shadow_offset;
+uniform vec4 u_fill_color;
+uniform vec4 u_border_color;
+uniform vec4 u_bevel_highlight;
+uniform vec4 u_bevel_shadow;
+uniform vec4 u_shadow_color;
+varying vec2 v_uv;
+
+float rounded_box_sdf(vec2 p, vec2 half_size, float r) {
+    vec2 q = abs(p) - half_size + vec2(r);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+void main() {
+    vec2 pos = (v_uv - 0.5) * u_size;
+    vec2 half_size = max(u_size * 0.5 - vec2(u_shadow_radius), vec2(1.0));
+    float r = clamp(u_corner_radius, 0.0, min(half_size.x, half_size.y));
+
+    float dist = rounded_box_sdf(pos, half_size, r);
+    float shadow_dist = rounded_box_sdf(pos - u_shadow_offset, half_size, r);
+
+    float shadow_alpha = 1.0 - smoothstep(0.0, max(u_shadow_radius, 1.0), shadow_dist);
+    vec4 color = vec4(u_shadow_color.rgb, u_shadow_color.a * shadow_alpha);
+
+    float outer_mask = 1.0 - smoothstep(-0.75, 0.75, dist);
+    float inner_dist = dist + max(u_border_width, 0.0);
+    float inner_mask = 1.0 - smoothstep(-0.75, 0.75, inner_dist);
+
+    vec4 body = u_fill_color;
+    // Subtle top/left 3D bevel highlight vs bottom/right bevel shadow.
+    float bevel_band = clamp(1.0 - abs(inner_dist) / max(u_border_width, 1.0), 0.0, 1.0);
+    float top_left = smoothstep(-0.2, 0.2, -pos.y / max(half_size.y, 1.0) - pos.x / max(half_size.x, 1.0));
+    vec4 bevel = mix(u_bevel_shadow, u_bevel_highlight, top_left);
+    vec4 frame = mix(u_border_color, bevel, bevel_band * bevel.a);
+
+    vec4 surface = mix(frame, body, inner_mask);
+    color = mix(color, surface, outer_mask);
+    gl_FragColor = color;
+}
+"#;
+
 /// Errors returned by [`CompositorRenderPipeline`], [`KawasePassScheduler`], or [`CursorThemeManager`].
 #[derive(Debug)]
 pub enum RenderPipelineError {
@@ -663,6 +732,8 @@ pub struct CompositorRenderPipeline {
     vector_renderer: VectorThemeRenderer,
     text_engine: TextEngine,
     ssd_cache: HashMap<SsdTextureKey, CachedSsdTexture>,
+    ssd_last_used: HashMap<SsdTextureKey, u64>,
+    ssd_lru_clock: u64,
     blur_pipeline: DualKawasePipeline,
     blur_scheduler: KawasePassScheduler,
     gles_blur: GlesKawaseResources,
@@ -687,6 +758,8 @@ impl CompositorRenderPipeline {
             vector_renderer,
             text_engine,
             ssd_cache: HashMap::new(),
+            ssd_last_used: HashMap::new(),
+            ssd_lru_clock: 0,
             blur_pipeline,
             blur_scheduler,
             gles_blur: GlesKawaseResources::default(),
@@ -714,6 +787,8 @@ impl CompositorRenderPipeline {
     /// Clears all cached SSD textures (e.g. on memory pressure).
     pub fn clear_ssd_cache(&mut self) {
         self.ssd_cache.clear();
+        self.ssd_last_used.clear();
+        self.ssd_lru_clock = 0;
     }
 
     /// Updates the active [`ThemeManifest`], invalidating the SSD cache and rebuilding
@@ -728,6 +803,8 @@ impl CompositorRenderPipeline {
         self.vector_renderer = VectorThemeRenderer::new(self.manifest.clone());
         self.text_engine = TextEngine::from_manifest(&self.manifest);
         self.ssd_cache.clear();
+        self.ssd_last_used.clear();
+        self.ssd_lru_clock = 0;
         self.blur_pipeline = blur_pipeline;
         self.blur_scheduler = blur_scheduler;
         Ok(())
@@ -796,14 +873,35 @@ impl CompositorRenderPipeline {
         };
 
         if !self.ssd_cache.contains_key(&key) {
+            if self.ssd_cache.len() >= MAX_SSD_CACHE_ENTRIES {
+                self.evict_lru_ssd_entry();
+            }
             let rendered = self.render_ssd_uncached(title, active, scale, logical_w, logical_h)?;
             self.ssd_cache.insert(key.clone(), rendered);
         }
 
+        self.touch_ssd_lru(&key);
         Ok(self
             .ssd_cache
             .get(&key)
             .expect("SSD cache entry was just inserted"))
+    }
+
+    fn touch_ssd_lru(&mut self, key: &SsdTextureKey) {
+        self.ssd_lru_clock = self.ssd_lru_clock.wrapping_add(1);
+        self.ssd_last_used.insert(key.clone(), self.ssd_lru_clock);
+    }
+
+    fn evict_lru_ssd_entry(&mut self) {
+        let oldest_key = self
+            .ssd_last_used
+            .iter()
+            .min_by_key(|&(_, tick)| *tick)
+            .map(|(key, _)| key.clone());
+        if let Some(key) = oldest_key {
+            self.ssd_last_used.remove(&key);
+            self.ssd_cache.remove(&key);
+        }
     }
 
     fn render_ssd_uncached(
@@ -1555,5 +1653,92 @@ mod tests {
         let cached_count = manager.cache_len();
         let _ = manager.get_wp_shape(WpCursorShape::Default, scale_1x);
         assert_eq!(manager.cache_len(), cached_count);
+    }
+
+    #[test]
+    fn ssd_sdf_shaders_are_valid_gles_100() {
+        for (name, src, reqs) in [
+            (
+                "SSD_SDF_VERT",
+                SSD_SDF_VERT,
+                &[
+                    "#version 100",
+                    "attribute vec2 a_pos",
+                    "attribute vec2 a_uv",
+                    "gl_Position",
+                ][..],
+            ),
+            (
+                "SSD_SDF_FRAG",
+                SSD_SDF_FRAG,
+                &[
+                    "#version 100",
+                    "precision mediump float;",
+                    "u_corner_radius",
+                    "u_border_width",
+                    "u_shadow_radius",
+                    "u_bevel_highlight",
+                    "u_bevel_shadow",
+                    "gl_FragColor",
+                ][..],
+            ),
+        ] {
+            assert!(src.contains("void main()"), "{name} missing main");
+            assert_eq!(
+                src.chars().filter(|&c| c == '{').count(),
+                src.chars().filter(|&c| c == '}').count(),
+                "{name} unbalanced braces"
+            );
+            for sym in reqs {
+                assert!(src.contains(sym), "{name} missing `{sym}`");
+            }
+        }
+    }
+
+    #[test]
+    fn ssd_cache_enforces_lru_limit_for_dynamic_titles() {
+        let manifest = ThemeManifest::plastik_2026();
+        let mut pipeline =
+            CompositorRenderPipeline::new(manifest, 1280, 720).expect("pipeline init");
+        let scale = FractionalScale::from_f32(1.0);
+
+        for i in 0..MAX_SSD_CACHE_ENTRIES {
+            let title = format!("Window #{i}");
+            pipeline
+                .get_or_render_ssd(&title, true, scale, 320, 200)
+                .expect("render ssd");
+        }
+        assert_eq!(pipeline.ssd_cache_len(), MAX_SSD_CACHE_ENTRIES);
+
+        // Touch Window #0 so Window #1 becomes the least recently used entry.
+        pipeline
+            .get_or_render_ssd("Window #0", true, scale, 320, 200)
+            .expect("touch window 0");
+
+        // Inserting one more dynamic title must evict Window #1 and keep Window #0.
+        pipeline
+            .get_or_render_ssd("Window #Overflow", true, scale, 320, 200)
+            .expect("render overflow window");
+        assert_eq!(pipeline.ssd_cache_len(), MAX_SSD_CACHE_ENTRIES);
+
+        let rev = pipeline.theme_revision();
+        let key_0 = SsdTextureKey {
+            title: "Window #0".to_string(),
+            active: true,
+            scale_120: scale.to_wp_fractional(),
+            logical_width: 320,
+            logical_height: 200,
+            theme_revision: rev,
+        };
+        let key_1 = SsdTextureKey {
+            title: "Window #1".to_string(),
+            active: true,
+            scale_120: scale.to_wp_fractional(),
+            logical_width: 320,
+            logical_height: 200,
+            theme_revision: rev,
+        };
+        assert!(pipeline.ssd_cache.contains_key(&key_0));
+        assert!(!pipeline.ssd_cache.contains_key(&key_1));
     }
 }

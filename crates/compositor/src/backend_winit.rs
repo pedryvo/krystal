@@ -35,6 +35,7 @@ use theme_engine::ThemeManifest;
 use tracing::{debug, info, warn};
 
 use crate::{
+    blur::DualKawasePipeline,
     input_router::{
         ButtonState, GlobalShortcut, InputKey, InputRouter, KeyDispatchOutcome, PointerButton,
         PointerOutcome, SsdWindowTarget, XwaylandLaunchReason,
@@ -85,6 +86,17 @@ pub enum LiveKeyOutcome {
     ForwardToClient,
 }
 
+/// Per-frame Dual Kawase blur schedule for the Krystal Spotlight vitral glass backdrop.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VitralBlurFrameSchedule {
+    pub region: Rect,
+    pub viewport_width: u32,
+    pub viewport_height: u32,
+    pub pass_count: usize,
+    pub offset: f32,
+    pub opacity: f32,
+}
+
 /// Prepared SSD render metadata for a single visible window.
 #[derive(Debug, Clone)]
 pub struct SsdWindowRenderInfo {
@@ -118,6 +130,7 @@ pub struct LiveCompositorRuntime {
     applied_theme_revision: u64,
     switcher_buffer: Option<MemoryRenderBuffer>,
     lock_buffer: Option<MemoryRenderBuffer>,
+    last_vitral_blur_schedule: Option<VitralBlurFrameSchedule>,
 }
 
 impl LiveCompositorRuntime {
@@ -161,6 +174,7 @@ impl LiveCompositorRuntime {
             applied_theme_revision: 1,
             switcher_buffer: None,
             lock_buffer: None,
+            last_vitral_blur_schedule: None,
         })
     }
 
@@ -278,6 +292,51 @@ impl LiveCompositorRuntime {
         let x = ((out_w - w) / 2).max(0);
         let y = ((out_h as f32 * 0.16).round() as i32).min((out_h - h).max(0));
         Rect::new(x, y, w.max(1) as u32, h.max(1) as u32)
+    }
+
+    /// Returns the most recently scheduled Spotlight vitral blur pass, if any.
+    #[must_use]
+    pub fn last_vitral_blur_schedule(&self) -> Option<&VitralBlurFrameSchedule> {
+        self.last_vitral_blur_schedule.as_ref()
+    }
+
+    /// Schedules a [`DualKawasePipeline`] pass for Spotlight's centered vitral blur region.
+    ///
+    /// Safe to invoke in headless environments without an active GL context: computes the
+    /// pass schedule from [`Self::spotlight_vitral_blur_region`] and stores it in frame state.
+    pub fn schedule_spotlight_vitral_blur(
+        &mut self,
+        spotlight_active: bool,
+    ) -> Option<VitralBlurFrameSchedule> {
+        if !spotlight_active {
+            self.last_vitral_blur_schedule = None;
+            return None;
+        }
+
+        let region = self.spotlight_vitral_blur_region();
+        let mut blur_cfg = self.render_pipeline.manifest().blur;
+        blur_cfg.enabled = true;
+        if blur_cfg.passes == 0 {
+            blur_cfg.passes = 3;
+        }
+        if blur_cfg.offset <= 0.0 {
+            blur_cfg.offset = 2.5;
+        }
+        if blur_cfg.opacity <= 0.0 {
+            blur_cfg.opacity = 0.88;
+        }
+
+        let pipeline = DualKawasePipeline::new(region.width, region.height, blur_cfg).ok()?;
+        let schedule = VitralBlurFrameSchedule {
+            region,
+            viewport_width: pipeline.viewport().width,
+            viewport_height: pipeline.viewport().height,
+            pass_count: pipeline.passes().len(),
+            offset: pipeline.offset(),
+            opacity: pipeline.opacity(),
+        };
+        self.last_vitral_blur_schedule = Some(schedule.clone());
+        Some(schedule)
     }
 
     /// Updates the output dimensions and scale factor across render pipeline and tiling.
@@ -1210,6 +1269,10 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
             let _ = state.window_animator.advance(dt_secs * 1000.0);
         }
         let _ = runtime.tick_desktop_transition(dt_secs * 1000.0);
+        let spotlight_active = runtime
+            .pending_global_shortcuts
+            .contains(&GlobalShortcut::KRunner);
+        let _ = runtime.schedule_spotlight_vitral_blur(spotlight_active);
 
         backend
             .bind()
@@ -1875,5 +1938,30 @@ mod tests {
         assert!(runtime.tick_desktop_transition(140.0));
         assert!(runtime.virtual_desktops.active_transition().is_none());
         assert!(runtime.current_desktop_transition_transform().is_none());
+    }
+
+    #[test]
+    fn runtime_spotlight_vitral_blur_scheduling_is_headless_safe() {
+        let now = Instant::now();
+        let manifest = ThemeManifest::plastik_2026();
+        let mut runtime = LiveCompositorRuntime::new(manifest, Size::from((1920, 1080)), 1.0, now)
+            .expect("runtime init");
+
+        assert!(runtime.last_vitral_blur_schedule().is_none());
+        assert!(runtime.schedule_spotlight_vitral_blur(false).is_none());
+
+        let expected_region = runtime.spotlight_vitral_blur_region();
+        let schedule = runtime
+            .schedule_spotlight_vitral_blur(true)
+            .expect("vitral blur schedule");
+        assert_eq!(schedule.region, expected_region);
+        assert_eq!(schedule.viewport_width, expected_region.width);
+        assert_eq!(schedule.viewport_height, expected_region.height);
+        assert!(schedule.pass_count >= 2);
+        assert!(schedule.opacity > 0.0 && schedule.opacity <= 1.0);
+        assert_eq!(runtime.last_vitral_blur_schedule(), Some(&schedule));
+
+        assert!(runtime.schedule_spotlight_vitral_blur(false).is_none());
+        assert!(runtime.last_vitral_blur_schedule().is_none());
     }
 }

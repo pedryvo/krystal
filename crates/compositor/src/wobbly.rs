@@ -26,6 +26,10 @@ const REST_POS_EPSILON: f32 = 0.05;
 const REST_VEL_EPSILON: f32 = 0.5;
 const MAX_SUBSTEP_SECS: f32 = 1.0 / 120.0;
 
+/// Number of triangle-list indices emitted by [`GlesWobblyMeshData`]
+/// (`3 × 3` quads × `2` triangles × `3` indices = `54`).
+pub const WOBBLY_INDEX_COUNT: usize = WOBBLY_DEFORMED_VERTEX_COUNT;
+
 /// OpenGL ES 2.0 / 3.0 compatible vertex shader for deformed [`WobblyMesh`] quads.
 pub const WOBBLY_MESH_VERT: &str = r#"#version 100
 attribute vec2 a_pos;
@@ -1088,6 +1092,284 @@ fn smoothstep(t: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+/// Interleaved-free GLES-ready mesh buffers (`positions`, `uvs`, `indices`) for the 4×4
+/// [`WobblyMesh`] control-point grid (16 vertices, 54 `u16` triangle indices).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GlesWobblyMeshData {
+    /// Flattened `(x, y)` vertex positions (`2 * 16 = 32` floats).
+    pub positions: Vec<f32>,
+    /// Flattened `(u, v)` texture coordinates (`2 * 16 = 32` floats).
+    pub uvs: Vec<f32>,
+    /// Triangle-list indices referencing `0..16` (`3×3` quads × `6` indices = `54`).
+    pub indices: Vec<u16>,
+}
+
+impl GlesWobblyMeshData {
+    /// Builds GLES upload buffers from a [`WobblyMesh`]'s 16 control points.
+    #[must_use]
+    pub fn from_mesh(mesh: &WobblyMesh) -> Self {
+        Self::from_nodes(mesh.control_points())
+    }
+
+    /// Builds GLES upload buffers directly from a 4×4 array of [`WobblyNode`]s.
+    #[must_use]
+    pub fn from_nodes(nodes: &[WobblyNode; WOBBLY_CONTROL_POINTS]) -> Self {
+        let mut positions = Vec::with_capacity(WOBBLY_CONTROL_POINTS * 2);
+        let mut uvs = Vec::with_capacity(WOBBLY_CONTROL_POINTS * 2);
+        for node in nodes {
+            positions.push(node.pos_x);
+            positions.push(node.pos_y);
+            uvs.push(node.u);
+            uvs.push(node.v);
+        }
+
+        let mut indices = Vec::with_capacity(WOBBLY_INDEX_COUNT);
+        for row in 0..(WOBBLY_GRID_ROWS - 1) {
+            for col in 0..(WOBBLY_GRID_COLS - 1) {
+                let tl = (row * WOBBLY_GRID_COLS + col) as u16;
+                let tr = (row * WOBBLY_GRID_COLS + (col + 1)) as u16;
+                let bl = ((row + 1) * WOBBLY_GRID_COLS + col) as u16;
+                let br = ((row + 1) * WOBBLY_GRID_COLS + (col + 1)) as u16;
+                indices.extend_from_slice(&[tl, bl, tr, tr, bl, br]);
+            }
+        }
+
+        Self {
+            positions,
+            uvs,
+            indices,
+        }
+    }
+
+    /// Number of unique vertices (`16` for a 4×4 grid).
+    #[must_use]
+    pub fn vertex_count(&self) -> usize {
+        self.positions.len() / 2
+    }
+
+    /// Number of triangle-list indices (`54` for `3×3` quads).
+    #[must_use]
+    pub fn index_count(&self) -> usize {
+        self.indices.len()
+    }
+}
+
+/// OpenGL ES 2.0/3.0 renderer compiling [`WOBBLY_MESH_VERT`] / [`WOBBLY_MESH_FRAG`] via
+/// Smithay's [`smithay::backend::renderer::gles::ffi::Gles2`] bindings and drawing deformed
+/// [`GlesWobblyMeshData`] quads.
+pub struct GlesWobblyRenderer {
+    gl: Option<smithay::backend::renderer::gles::ffi::Gles2>,
+    program: u32,
+}
+
+impl Default for GlesWobblyRenderer {
+    fn default() -> Self {
+        Self::uninitialized()
+    }
+}
+
+impl GlesWobblyRenderer {
+    /// Creates an uninitialized placeholder renderer (safe in headless tests without GL).
+    #[must_use]
+    pub fn uninitialized() -> Self {
+        Self {
+            gl: None,
+            program: 0,
+        }
+    }
+
+    /// Compiles and links [`WOBBLY_MESH_VERT`] and [`WOBBLY_MESH_FRAG`] on the provided `gl` context.
+    pub fn compile(gl: smithay::backend::renderer::gles::ffi::Gles2) -> Result<Self, String> {
+        use smithay::backend::renderer::gles::ffi;
+
+        let vert = compile_wobbly_shader(&gl, ffi::VERTEX_SHADER, WOBBLY_MESH_VERT)?;
+        let frag = match compile_wobbly_shader(&gl, ffi::FRAGMENT_SHADER, WOBBLY_MESH_FRAG) {
+            Ok(id) => id,
+            Err(err) => {
+                unsafe { gl.DeleteShader(vert) };
+                return Err(err);
+            }
+        };
+
+        let program = unsafe {
+            let prog = gl.CreateProgram();
+            gl.AttachShader(prog, vert);
+            gl.AttachShader(prog, frag);
+            gl.LinkProgram(prog);
+            gl.DeleteShader(vert);
+            gl.DeleteShader(frag);
+
+            let mut status = 0i32;
+            gl.GetProgramiv(prog, ffi::LINK_STATUS, &mut status);
+            if status == 0 {
+                let mut len = 0i32;
+                gl.GetProgramiv(prog, ffi::INFO_LOG_LENGTH, &mut len);
+                let mut buf = vec![0u8; len.max(1) as usize];
+                gl.GetProgramInfoLog(prog, buf.len() as i32, &mut len, buf.as_mut_ptr().cast());
+                gl.DeleteProgram(prog);
+                let msg = String::from_utf8_lossy(&buf[..len.max(0) as usize]).into_owned();
+                return Err(format!("wobbly GLSL program link failed: {msg}"));
+            }
+            prog
+        };
+
+        Ok(Self {
+            gl: Some(gl),
+            program,
+        })
+    }
+
+    /// Returns `true` if the GLES shader program is compiled and ready to draw.
+    #[must_use]
+    pub fn is_compiled(&self) -> bool {
+        self.program != 0 && self.gl.is_some()
+    }
+
+    /// Draws `mesh_data` textured with `texture_id` using the compiled wobbly GLSL program.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_mesh(
+        &self,
+        mesh_data: &GlesWobblyMeshData,
+        texture_id: u32,
+        projection: &[f32; 16],
+        opacity: f32,
+        burn_progress: f32,
+        ember_width: f32,
+    ) -> Result<(), String> {
+        use smithay::backend::renderer::gles::ffi;
+
+        let gl = self
+            .gl
+            .as_ref()
+            .ok_or_else(|| "GlesWobblyRenderer is not initialized".to_string())?;
+        if self.program == 0 {
+            return Err("GlesWobblyRenderer shader program is missing".to_string());
+        }
+        if mesh_data.positions.len() != WOBBLY_CONTROL_POINTS * 2
+            || mesh_data.uvs.len() != WOBBLY_CONTROL_POINTS * 2
+            || mesh_data.indices.is_empty()
+        {
+            return Err("invalid GlesWobblyMeshData buffer lengths".to_string());
+        }
+
+        unsafe {
+            gl.UseProgram(self.program);
+
+            let proj_loc = gl.GetUniformLocation(self.program, c"u_projection".as_ptr());
+            if proj_loc >= 0 {
+                gl.UniformMatrix4fv(proj_loc, 1, ffi::FALSE, projection.as_ptr());
+            }
+            let tex_loc = gl.GetUniformLocation(self.program, c"u_tex".as_ptr());
+            if tex_loc >= 0 {
+                gl.ActiveTexture(ffi::TEXTURE0);
+                gl.BindTexture(ffi::TEXTURE_2D, texture_id);
+                gl.Uniform1i(tex_loc, 0);
+            }
+            let opacity_loc = gl.GetUniformLocation(self.program, c"u_opacity".as_ptr());
+            if opacity_loc >= 0 {
+                gl.Uniform1f(opacity_loc, opacity.clamp(0.0, 1.0));
+            }
+            let burn_loc = gl.GetUniformLocation(self.program, c"u_burn_progress".as_ptr());
+            if burn_loc >= 0 {
+                gl.Uniform1f(burn_loc, burn_progress.clamp(0.0, 1.0));
+            }
+            let ember_loc = gl.GetUniformLocation(self.program, c"u_ember_width".as_ptr());
+            if ember_loc >= 0 {
+                gl.Uniform1f(ember_loc, ember_width.max(0.0));
+            }
+
+            let pos_loc = gl.GetAttribLocation(self.program, c"a_pos".as_ptr());
+            let uv_loc = gl.GetAttribLocation(self.program, c"a_uv".as_ptr());
+            if pos_loc >= 0 {
+                gl.EnableVertexAttribArray(pos_loc as u32);
+                gl.VertexAttribPointer(
+                    pos_loc as u32,
+                    2,
+                    ffi::FLOAT,
+                    ffi::FALSE,
+                    0,
+                    mesh_data.positions.as_ptr().cast(),
+                );
+            }
+            if uv_loc >= 0 {
+                gl.EnableVertexAttribArray(uv_loc as u32);
+                gl.VertexAttribPointer(
+                    uv_loc as u32,
+                    2,
+                    ffi::FLOAT,
+                    ffi::FALSE,
+                    0,
+                    mesh_data.uvs.as_ptr().cast(),
+                );
+            }
+
+            gl.DrawElements(
+                ffi::TRIANGLES,
+                mesh_data.indices.len() as i32,
+                ffi::UNSIGNED_SHORT,
+                mesh_data.indices.as_ptr().cast(),
+            );
+
+            if pos_loc >= 0 {
+                gl.DisableVertexAttribArray(pos_loc as u32);
+            }
+            if uv_loc >= 0 {
+                gl.DisableVertexAttribArray(uv_loc as u32);
+            }
+            gl.BindTexture(ffi::TEXTURE_2D, 0);
+            gl.UseProgram(0);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for GlesWobblyRenderer {
+    fn drop(&mut self) {
+        if self.program != 0
+            && let Some(gl) = self.gl.take()
+        {
+            unsafe {
+                gl.DeleteProgram(self.program);
+            }
+            self.program = 0;
+        }
+    }
+}
+
+fn compile_wobbly_shader(
+    gl: &smithay::backend::renderer::gles::ffi::Gles2,
+    shader_type: smithay::backend::renderer::gles::ffi::types::GLenum,
+    source: &str,
+) -> Result<u32, String> {
+    use smithay::backend::renderer::gles::ffi;
+
+    unsafe {
+        let shader = gl.CreateShader(shader_type);
+        let ptr = source.as_ptr().cast();
+        let len = source.len() as i32;
+        gl.ShaderSource(shader, 1, &ptr, &len);
+        gl.CompileShader(shader);
+
+        let mut status = 0i32;
+        gl.GetShaderiv(shader, ffi::COMPILE_STATUS, &mut status);
+        if status == 0 {
+            let mut log_len = 0i32;
+            gl.GetShaderiv(shader, ffi::INFO_LOG_LENGTH, &mut log_len);
+            let mut buf = vec![0u8; log_len.max(1) as usize];
+            gl.GetShaderInfoLog(
+                shader,
+                buf.len() as i32,
+                &mut log_len,
+                buf.as_mut_ptr().cast(),
+            );
+            gl.DeleteShader(shader);
+            let msg = String::from_utf8_lossy(&buf[..log_len.max(0) as usize]).into_owned();
+            return Err(format!("wobbly GLSL shader compile failed: {msg}"));
+        }
+        Ok(shader)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1279,5 +1561,34 @@ mod tests {
         assert_eq!(custom_res["stiffness"], 310.0);
         assert_eq!(custom_res["friction"], 14.0);
         assert_eq!(custom_res["max_offset_px"], 48.0);
+    }
+
+    #[test]
+    fn gles_wobbly_mesh_data_generates_deformed_4x4_buffers() {
+        let rect = LogicalRect::new(50.0, 80.0, 320.0, 240.0);
+        let mut mesh = WobblyMesh::new(rect, WobblyPreset::SuperJelly);
+        mesh.begin_drag(60.0, 90.0);
+        mesh.move_grab(160.0, 140.0);
+        assert!(mesh.step(0.016));
+
+        let data = GlesWobblyMeshData::from_mesh(&mesh);
+        assert_eq!(data.vertex_count(), WOBBLY_CONTROL_POINTS);
+        assert_eq!(data.positions.len(), WOBBLY_CONTROL_POINTS * 2);
+        assert_eq!(data.uvs.len(), WOBBLY_CONTROL_POINTS * 2);
+        assert_eq!(data.index_count(), WOBBLY_INDEX_COUNT);
+
+        for &idx in &data.indices {
+            assert!((idx as usize) < WOBBLY_CONTROL_POINTS);
+        }
+        for &uv in &data.uvs {
+            assert!((0.0..=1.0).contains(&uv));
+        }
+        // Bottom-right corner should reflect deformation lag relative to the moved rest rect.
+        let br_x = data.positions[(WOBBLY_CONTROL_POINTS - 1) * 2];
+        let br_rest_x = mesh.control_points()[WOBBLY_CONTROL_POINTS - 1].rest_x;
+        assert!((br_x - br_rest_x).abs() > 1.0);
+
+        let renderer = GlesWobblyRenderer::uninitialized();
+        assert!(!renderer.is_compiled());
     }
 }
