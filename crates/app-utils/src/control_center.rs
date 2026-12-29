@@ -604,6 +604,90 @@ pub fn default_compositor_socket_path() -> PathBuf {
     }
 }
 
+/// Allowed font file extensions for user font installation via KControl.
+pub const ALLOWED_FONT_EXTENSIONS: [&str; 4] = ["ttf", "otf", "ttc", "woff2"];
+
+/// Returns the user font installation directory (`~/.local/share/fonts/krystal`).
+pub fn user_fonts_dir() -> PathBuf {
+    let data_home = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(std::env::temp_dir);
+    data_home.join("fonts").join("krystal")
+}
+
+/// Lists installed user font filenames in `dir`.
+pub fn list_user_fonts(dir: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut fonts: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            if !p.is_file() {
+                return None;
+            }
+            let ext = p.extension()?.to_string_lossy().to_ascii_lowercase();
+            ALLOWED_FONT_EXTENSIONS
+                .contains(&ext.as_str())
+                .then(|| e.file_name().to_string_lossy().into_owned())
+        })
+        .collect();
+    fonts.sort_by_key(|a| a.to_ascii_lowercase());
+    fonts
+}
+
+/// Validates and installs a font file (`.ttf`/`.otf`/`.ttc`/`.woff2`) into `target_dir`,
+/// then runs `fc-cache -f` (best-effort) so fontconfig detects it immediately.
+pub fn install_font_file(src: &Path, target_dir: &Path) -> Result<PathBuf, String> {
+    if !src.is_file() {
+        return Err(format!("font file not found: {}", src.display()));
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !ALLOWED_FONT_EXTENSIONS.contains(&ext.as_str()) {
+        return Err(format!(
+            "unsupported font extension '.{ext}' (allowed: {})",
+            ALLOWED_FONT_EXTENSIONS.join(", ")
+        ));
+    }
+    let file_name = src
+        .file_name()
+        .ok_or_else(|| "font path has no filename".to_string())?;
+    fs::create_dir_all(target_dir)
+        .map_err(|e| format!("failed to create {}: {e}", target_dir.display()))?;
+    let dest = target_dir.join(file_name);
+    fs::copy(src, &dest).map_err(|e| format!("failed to copy font to {}: {e}", dest.display()))?;
+    let _ = std::process::Command::new("fc-cache")
+        .args(["-f", &target_dir.to_string_lossy()])
+        .output();
+    Ok(dest)
+}
+
+/// Safely removes a user-installed font filename from `target_dir` and refreshes `fc-cache`.
+pub fn uninstall_user_font(file_name: &str, target_dir: &Path) -> Result<(), String> {
+    if file_name.is_empty()
+        || file_name.contains('/')
+        || file_name.contains('\\')
+        || file_name.contains("..")
+    {
+        return Err(format!("invalid font filename '{file_name}'"));
+    }
+    let target = target_dir.join(file_name);
+    if !target.is_file() {
+        return Err(format!("font not installed: {file_name}"));
+    }
+    fs::remove_file(&target).map_err(|e| format!("failed to remove {}: {e}", target.display()))?;
+    let _ = std::process::Command::new("fc-cache")
+        .args(["-f", &target_dir.to_string_lossy()])
+        .output();
+    Ok(())
+}
+
 /// Discovers Freedesktop Icon Theme Specification (`index.theme`) themes
 /// installed in standard XDG/system paths plus `assets/icons`.
 pub fn discover_icon_themes() -> Vec<String> {
@@ -1440,6 +1524,14 @@ impl ControlCenterApp {
                     "Monospace Font",
                     &cfg.mono_font,
                     ControlAction::CycleMonoFont,
+                ),
+                SettingRow::info(
+                    "User Fonts Folder",
+                    &format!(
+                        "{} installed ({})",
+                        list_user_fonts(&user_fonts_dir()).len(),
+                        user_fonts_dir().display()
+                    ),
                 ),
                 SettingRow::interactive(
                     "Reduce Motion",
@@ -2354,5 +2446,32 @@ mod tests {
         assert_eq!(parsed["params"]["wobbly_preset"], "super_jelly");
 
         let _ = fs::remove_file(&sock_path);
+    }
+
+    #[test]
+    fn user_font_install_list_reject_and_uninstall() {
+        let base = std::env::temp_dir().join(format!("krystal-fonts-test-{}", std::process::id()));
+        let fonts_dir = base.join("installed");
+        let src_dir = base.join("src");
+        let _ = fs::create_dir_all(&src_dir);
+
+        let valid_font = src_dir.join("DemoSans.ttf");
+        fs::write(&valid_font, b"fake-ttf-bytes").expect("write valid font");
+        let bad_file = src_dir.join("notes.txt");
+        fs::write(&bad_file, b"not a font").expect("write invalid file");
+
+        assert!(install_font_file(&bad_file, &fonts_dir).is_err());
+        let installed = install_font_file(&valid_font, &fonts_dir).expect("install font");
+        assert!(installed.is_file());
+        assert_eq!(
+            list_user_fonts(&fonts_dir),
+            vec!["DemoSans.ttf".to_string()]
+        );
+
+        assert!(uninstall_user_font("../evil.ttf", &fonts_dir).is_err());
+        uninstall_user_font("DemoSans.ttf", &fonts_dir).expect("uninstall font");
+        assert!(list_user_fonts(&fonts_dir).is_empty());
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

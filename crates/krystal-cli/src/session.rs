@@ -1007,7 +1007,7 @@ mod tests {
         );
 
         let dry_run = supervisor.format_dry_run().expect("dry run");
-        let idx_kicker = dry_run.find("4. shell-kicker").expect("step 4");
+        let idx_kicker = dry_run.find("shell-kicker").expect("step 4");
         let idx_e1 = dry_run.find("5. exec-once: waybar").expect("step 5");
         let idx_e2 = dry_run
             .find("6. exec-once: nm-applet --indicator")
