@@ -73,6 +73,7 @@ package() {
   install -Dm755 target/release/app-amarok "${pkgdir}/usr/bin/app-amarok"
   install -Dm755 target/release/ai-hub "${pkgdir}/usr/bin/ai-hub"
   install -Dm755 target/release/kde35-cli "${pkgdir}/usr/bin/kde35-cli"
+  install -Dm755 target/release/kde35-session "${pkgdir}/usr/bin/kde35-session"
   ln -s kde35-cli "${pkgdir}/usr/bin/kde35"
 
   # Wayland session & xdg-desktop-portal config
