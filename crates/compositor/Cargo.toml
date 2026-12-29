@@ -4,6 +4,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = []
+drm-kms = [
+    "smithay/backend_drm",
+    "smithay/backend_libinput",
+    "smithay/backend_session_libseat",
+    "smithay/backend_udev",
+]
+
 [dependencies]
 kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
