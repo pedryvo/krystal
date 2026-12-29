@@ -6,7 +6,7 @@ Com base na pesquisa documentada em [sources.md](./sources.md), abaixo estão os
 |---|---|---|---|---|
 | `frutiger-eco.toml` | Frutiger Eco | `right` | `aero_glass` | Verde folha, azul céu limpo, branco vítreo |
 | `helvetica-aqua.toml` | Helvetica Aqua Aero | `left` | `liquid_orb` | Ciano aquático, turquesa profundo, bolhas especulares |
-| `dark-aero.toml` | Dark Aero | `right` | `aero_glass` | Grafite translúcido, azul elétrico, borda branca 1px |
+| `dark-aero.toml` ✅ | Dark Aero *(implementado em `themes/dark-aero.toml`)* | `right` | `aero_glass` | Deep navy `#0A1A2E`, texto `#C8F0F0`, acento `#38BDF8`, vidro fumê |
 | `longhorn-plex.toml` | Windows Longhorn Plex | `right` | `longhorn_tabs` | Azul aço gel, branco fosco, brilho horizontal suave |
 | `longhorn-slate.toml` | Windows Longhorn Slate | `right` | `longhorn_tabs` | Carvão fosco, prata neutra, contraste profissional |
 | `dorfic.toml` | DORFic | `right` | `minimal_pill` | Branco brilhante, laranja vibrante, superfícies plásticas |

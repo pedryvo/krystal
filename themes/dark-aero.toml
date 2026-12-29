@@ -1,0 +1,90 @@
+# Dark Aero preset for krystal
+# Inspired by VECTORG99/omarchy-frutiger-aero (dark variant) & Windows Media Player 11
+# Deep navy smoked glass, cyan/ice highlights, Dual Kawase Blur enabled
+
+id = "dark-aero"
+name = "Dark Aero"
+author = "krystal"
+preset = "frutiger-aero"
+window_button_layout = "right"
+window_button_style = "aero_glass"
+
+[colors]
+titlebar_active = "#0a1a2ed9"
+titlebar_inactive = "#14263cb8"
+surface = "#0e1c2ee6"
+panel = "#071321d9"
+accent = "#38bdf8"
+text = "#e4f4f8"
+border = "#63b3ed66"
+highlight = "#ffffffa6"
+shadow = "#00060e99"
+text_on_panel = "#c8f0f0"
+text_on_titlebar = "#f0fbff"
+text_on_accent = "#061422"
+text_muted = "#8eb4c4"
+status_success = "#34d399"
+status_warning = "#fbbf24"
+status_danger = "#f87171"
+ambient_shadow = "#00060e66"
+
+[metrics]
+corner_radius = 6.0
+border_width = 1.0
+titlebar_height = 30.0
+panel_height = 40.0
+padding = 8.0
+
+[metrics.icon_sizes]
+small = 16.0
+medium = 22.0
+large = 32.0
+
+[text]
+font_family = "Noto Sans"
+mono_family = "JetBrains Mono"
+base_size_pt = 9.5
+hinting_mode = "smooth"
+
+[text.type_scale]
+caption_pt = 8.5
+body_pt = 9.5
+subtitle_pt = 11.0
+title_pt = 13.0
+display_pt = 18.0
+line_height = 1.38
+body_weight = 400
+title_weight = 600
+
+[blur]
+enabled = true
+passes = 3
+offset = 4.0
+opacity = 0.85
+
+[elevation.panel]
+ambient_radius = 8.0
+key_radius = 16.0
+key_offset_y = 3.0
+
+[elevation.floating_window]
+ambient_radius = 14.0
+key_radius = 28.0
+key_offset_y = 6.0
+
+[elevation.popup_menu]
+ambient_radius = 16.0
+key_radius = 30.0
+key_offset_y = 8.0
+
+[elevation.modal_dialog]
+ambient_radius = 24.0
+key_radius = 40.0
+key_offset_y = 12.0
+
+[motion]
+hover_ms = 90
+popup_ms = 150
+window_ms = 210
+reduce_motion = false
+default_curve = "ease_out_cubic"

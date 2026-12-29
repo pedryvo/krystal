@@ -33,6 +33,25 @@ fn window_button_style_roundtrip_toml_and_presets() {
     let liquid =
         ThemeLoader::load_from_file("../../themes/liquid-glass.toml").expect("liquid-glass");
     assert_eq!(liquid.window_button_style, WindowButtonStyle::LiquidOrb);
+
+    let dark_aero = ThemeLoader::load_from_file("../../themes/dark-aero.toml").expect("dark-aero");
+    assert_eq!(dark_aero.window_button_style, WindowButtonStyle::AeroGlass);
+    assert_eq!(dark_aero.window_button_layout, WindowButtonLayout::Right);
+    assert!(theme_engine::contrast_ratio(&dark_aero.colors.text, &dark_aero.colors.surface) >= 4.5);
+    assert!(
+        theme_engine::contrast_ratio(&dark_aero.colors.text_on_panel, &dark_aero.colors.panel)
+            >= 4.5
+    );
+    assert!(
+        theme_engine::contrast_ratio(
+            &dark_aero.colors.text_on_titlebar,
+            &dark_aero.colors.titlebar_active
+        ) >= 4.5
+    );
+    assert!(
+        theme_engine::contrast_ratio(&dark_aero.colors.text_on_accent, &dark_aero.colors.accent)
+            >= 4.5
+    );
 }
 
 #[test]
