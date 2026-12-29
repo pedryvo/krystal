@@ -255,22 +255,22 @@ impl<'a> ExternalSyncGenerator<'a> {
              \n\
              @define-color theme_bg_color {surface};\n\
              @define-color theme_fg_color {text};\n\
-             @define-color theme_base_color {highlight};\n\
+             @define-color theme_base_color {surface};\n\
              @define-color theme_text_color {text};\n\
              @define-color theme_selected_bg_color {accent};\n\
-             @define-color theme_selected_fg_color {highlight};\n\
+             @define-color theme_selected_fg_color {text_on_accent};\n\
              @define-color insensitive_bg_color {panel};\n\
              @define-color insensitive_fg_color {titlebar_inactive};\n\
              @define-color borders {border};\n\
              @define-color headerbar_bg_color {titlebar_active};\n\
-             @define-color headerbar_fg_color {highlight};\n\
+             @define-color headerbar_fg_color {text_on_titlebar};\n\
              @define-color headerbar_backdrop_color {titlebar_inactive};\n\
              @define-color window_bg_color {surface};\n\
              @define-color window_fg_color {text};\n\
-             @define-color view_bg_color {highlight};\n\
+             @define-color view_bg_color {surface};\n\
              @define-color view_fg_color {text};\n\
              @define-color accent_bg_color {accent};\n\
-             @define-color accent_fg_color {highlight};\n\
+             @define-color accent_fg_color {text_on_accent};\n\
              \n\
              window, dialog {{\n\
                  background-color: @theme_bg_color;\n\
@@ -304,7 +304,8 @@ impl<'a> ExternalSyncGenerator<'a> {
             id = self.manifest.id,
             surface = p.surface.css_color(),
             text = p.text.css_color(),
-            highlight = p.highlight.css_color(),
+            text_on_titlebar = p.text_on_titlebar.css_color(),
+            text_on_accent = p.text_on_accent.css_color(),
             accent = p.accent.css_color(),
             panel = p.panel.css_color(),
             titlebar_inactive = p.titlebar_inactive.css_color(),
@@ -326,11 +327,35 @@ impl<'a> ExternalSyncGenerator<'a> {
         write_file_if_changed(&qt6ct_path, &qt_conf)?;
         write_file_if_changed(&qt5ct_path, &qt_conf)?;
 
+        let qt6ct_main_path = self.base_dir.join("qt6ct/qt6ct.conf");
+        let qt6ct_existing = fs::read_to_string(&qt6ct_main_path).unwrap_or_default();
+        let qt6ct_main = upsert_ini_section(
+            &qt6ct_existing,
+            "Appearance",
+            &[
+                ("color_scheme_path", &qt6ct_path.to_string_lossy()),
+                ("custom_palette", "true"),
+            ],
+        );
+        write_file_if_changed(&qt6ct_main_path, &qt6ct_main)?;
+
         let kvantum_path = self.base_dir.join("Kvantum/kde35/kde35.kvconfig");
         let kvantum_cfg = self.render_kvantum_config(p);
         write_file_if_changed(&kvantum_path, &kvantum_cfg)?;
 
-        Ok(vec![qt6ct_path, qt5ct_path, kvantum_path])
+        let kvantum_main_path = self.base_dir.join("Kvantum/kvantum.kvconfig");
+        let kvantum_existing = fs::read_to_string(&kvantum_main_path).unwrap_or_default();
+        let kvantum_main =
+            upsert_ini_section(&kvantum_existing, "General", &[("theme", "kde35")]);
+        write_file_if_changed(&kvantum_main_path, &kvantum_main)?;
+
+        Ok(vec![
+            qt6ct_path,
+            qt5ct_path,
+            qt6ct_main_path,
+            kvantum_path,
+            kvantum_main_path,
+        ])
     }
 
     fn render_qtct_colors(&self, p: &ResolvedPalette) -> String {
@@ -516,6 +541,75 @@ fn write_file_if_changed(path: &Path, content: &str) -> Result<(), ThemeError> {
     Ok(())
 }
 
+fn upsert_ini_section(existing: &str, section: &str, entries: &[(&str, &str)]) -> String {
+    let target_header = format!("[{section}]");
+    let mut lines: Vec<String> = if existing.is_empty() {
+        Vec::new()
+    } else {
+        existing.lines().map(ToString::to_string).collect()
+    };
+
+    let mut in_target = false;
+    let mut found_section = false;
+    let mut seen_keys = vec![false; entries.len()];
+    let mut insert_at = None;
+
+    for (idx, line) in lines.iter_mut().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            if in_target {
+                insert_at = Some(idx);
+                in_target = false;
+            }
+            if trimmed == target_header {
+                in_target = true;
+                found_section = true;
+            }
+            continue;
+        }
+
+        if in_target && let Some((k, _)) = trimmed.split_once('=') {
+            let key_trimmed = k.trim();
+            let mut replacement = None;
+            for (i, (entry_k, entry_v)) in entries.iter().enumerate() {
+                if key_trimmed == *entry_k {
+                    replacement = Some(format!("{entry_k}={entry_v}"));
+                    seen_keys[i] = true;
+                    break;
+                }
+            }
+            if let Some(new_line) = replacement {
+                *line = new_line;
+            }
+        }
+    }
+
+    if !found_section {
+        if !lines.is_empty() && !lines.last().is_some_and(|l| l.is_empty()) {
+            lines.push(String::new());
+        }
+        lines.push(target_header);
+        for (k, v) in entries {
+            lines.push(format!("{k}={v}"));
+        }
+    } else {
+        let missing: Vec<String> = entries
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !seen_keys[*i])
+            .map(|(_, (k, v))| format!("{k}={v}"))
+            .collect();
+        if !missing.is_empty() {
+            let pos = insert_at.unwrap_or(lines.len());
+            lines.splice(pos..pos, missing);
+        }
+    }
+
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
 fn escape_toml_str(input: &str) -> String {
     input.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -610,6 +704,8 @@ struct ResolvedPalette {
     panel: RgbaColor,
     accent: RgbaColor,
     text: RgbaColor,
+    text_on_titlebar: RgbaColor,
+    text_on_accent: RgbaColor,
     border: RgbaColor,
     highlight: RgbaColor,
     shadow: RgbaColor,
@@ -625,6 +721,8 @@ impl ResolvedPalette {
         let panel = RgbaColor::parse(&c.panel, "panel")?;
         let accent = RgbaColor::parse(&c.accent, "accent")?;
         let text = RgbaColor::parse(&c.text, "text")?;
+        let text_on_titlebar = RgbaColor::parse(&c.text_on_titlebar, "text_on_titlebar")?;
+        let text_on_accent = RgbaColor::parse(&c.text_on_accent, "text_on_accent")?;
         let border = RgbaColor::parse(&c.border, "border")?;
         let highlight = RgbaColor::parse(&c.highlight, "highlight")?;
         let shadow = RgbaColor::parse(&c.shadow, "shadow")?;
@@ -647,6 +745,8 @@ impl ResolvedPalette {
             panel,
             accent,
             text,
+            text_on_titlebar,
+            text_on_accent,
             border,
             highlight,
             shadow,
@@ -767,7 +867,7 @@ mod tests {
         let report = generator.sync_all().expect("sync_all succeeds");
         assert_eq!(report.theme_id, manifest.id);
         assert_eq!(report.base_dir, temp.path);
-        assert_eq!(report.files.len(), 10);
+        assert_eq!(report.files.len(), 12);
         assert!(temp.path.join("kitty/kde35-theme.conf").exists());
 
         let expected_rel_paths = [
@@ -778,7 +878,9 @@ mod tests {
             "gtk-4.0/gtk.css",
             "qt6ct/colors/kde35.conf",
             "qt5ct/colors/kde35.conf",
+            "qt6ct/qt6ct.conf",
             "Kvantum/kde35/kde35.kvconfig",
+            "Kvantum/kvantum.kvconfig",
             "kde35/wallpaper.toml",
         ];
 

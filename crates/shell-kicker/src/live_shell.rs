@@ -96,7 +96,7 @@ impl Default for KickerShellConfig {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
             .unwrap_or_else(|| PathBuf::from("/tmp/kde35-config"));
 
-        let icon_manifest_path = PathBuf::from("icons/crystal/manifest.json");
+        let icon_manifest_path = PathBuf::from("assets/manifest.json");
         Self {
             themes_dir: PathBuf::from("themes"),
             plugins_dir: PathBuf::from("plugins"),
@@ -475,9 +475,10 @@ impl KickerShellController {
         self.last_sync_report.as_ref()
     }
 
-    /// Updates the panel clock text from the current UTC time.
+    /// Updates the panel clock text from the current local system time (falling back to UTC).
     pub fn refresh_clock_now(&mut self) {
-        let formatted = self.clock_formatter.format(&ClockDateTime::now_utc());
+        let now = local_clock_now().unwrap_or_else(ClockDateTime::now_utc);
+        let formatted = self.clock_formatter.format(&now);
         self.panel.set_clock_text(formatted.time_text);
     }
 
@@ -754,13 +755,18 @@ impl KickerShellController {
                     self.cascade_menu.set_active_category(Some(cat));
                     return Some(ShellActionEvent::KMenuToggled(true));
                 }
-            } else if px >= right_x
-                && px < right_x + col_w
-                && idx < self.cascade_menu.filtered_entries().len()
-            {
-                self.cascade_menu.set_open(false);
-                self.panel.set_k_menu_open(false);
-                return Some(ShellActionEvent::KMenuToggled(false));
+            } else if px >= right_x && px < right_x + col_w {
+                let exec_cmd = self
+                    .cascade_menu
+                    .filtered_entries()
+                    .get(idx)
+                    .map(|entry| entry.exec.clone());
+                if let Some(exec) = exec_cmd {
+                    spawn_desktop_exec(&exec);
+                    self.cascade_menu.set_open(false);
+                    self.panel.set_k_menu_open(false);
+                    return Some(ShellActionEvent::KMenuToggled(false));
+                }
             }
         }
 
@@ -1105,9 +1111,73 @@ fn rect_contains(rect: RenderRect, px: i32, py: i32) -> bool {
         && py < rect.y + rect.height as i32
 }
 
+fn local_clock_now() -> Option<ClockDateTime> {
+    let out = std::process::Command::new("date")
+        .arg("+%Y %m %d %H %M %S %u")
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let s = String::from_utf8(out.stdout).ok()?;
+    let mut parts = s.split_whitespace().filter_map(|p| p.parse::<u32>().ok());
+    let year = parts.next()? as i32;
+    let month = parts.next()? as u8;
+    let day = parts.next()? as u8;
+    let hour = parts.next()? as u8;
+    let minute = parts.next()? as u8;
+    let second = parts.next()? as u8;
+    let weekday = match parts.next().unwrap_or(1) {
+        1 => crate::tray::Weekday::Monday,
+        2 => crate::tray::Weekday::Tuesday,
+        3 => crate::tray::Weekday::Wednesday,
+        4 => crate::tray::Weekday::Thursday,
+        5 => crate::tray::Weekday::Friday,
+        6 => crate::tray::Weekday::Saturday,
+        _ => crate::tray::Weekday::Sunday,
+    };
+    Some(ClockDateTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        weekday,
+    })
+}
+
+fn spawn_desktop_exec(exec: &str) {
+    let tokens: Vec<&str> = exec
+        .split_whitespace()
+        .filter(|tok| {
+            !matches!(
+                *tok,
+                "%f" | "%F" | "%u" | "%U" | "%d" | "%D" | "%n" | "%N" | "%i" | "%c" | "%k" | "%v" | "%m"
+            )
+        })
+        .collect();
+    let Some((prog, args)) = tokens.split_first() else {
+        return;
+    };
+    let mut cmd = std::process::Command::new(prog);
+    cmd.args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    if let Err(err) = cmd.spawn() {
+        warn!(error = %err, exec = %exec, "failed to launch desktop entry");
+    }
+}
+
 fn parse_text_rgba(manifest: &ThemeManifest) -> Result<[u8; 4]> {
-    let color = parse_hex_color(&manifest.colors.text)
-        .with_context(|| format!("invalid manifest text color '{}'", manifest.colors.text))?;
+    let hex = if !manifest.colors.text_on_panel.trim().is_empty() {
+        &manifest.colors.text_on_panel
+    } else {
+        &manifest.colors.text
+    };
+    let color = parse_hex_color(hex)
+        .with_context(|| format!("invalid manifest panel text color '{hex}'"))?;
     let c8 = color.to_color_u8();
     Ok([c8.red(), c8.green(), c8.blue(), c8.alpha()])
 }
@@ -1142,9 +1212,15 @@ fn composite_left_centered_text(
         .iter_mut()
         .zip(raster.pixels.as_chunks::<4>().0)
     {
-        if let Some(premul) =
-            PremultipliedColorU8::from_rgba(src_px[0], src_px[1], src_px[2], src_px[3])
-        {
+        let a = src_px[3];
+        if a == 0 {
+            continue;
+        }
+        let alpha = a as f32 / 255.0;
+        let r = (src_px[0] as f32 * alpha).round() as u8;
+        let g = (src_px[1] as f32 * alpha).round() as u8;
+        let b = (src_px[2] as f32 * alpha).round() as u8;
+        if let Some(premul) = PremultipliedColorU8::from_rgba(r, g, b, a) {
             *dst_px = premul;
         }
     }

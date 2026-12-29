@@ -338,12 +338,17 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
         modifiers: KeyModifiers::default(),
         controller,
         notification_center,
+        tray_registry,
         toast_renderer,
         popup_overlay: None,
         toast_overlay: None,
         _daemons: daemons,
         first_configure: true,
         exit: false,
+        last_clock_refresh: Instant::now(),
+        last_hover_tick: Instant::now(),
+        last_tray_sync: Instant::now(),
+        hover_animating: false,
     };
 
     info!(
@@ -353,25 +358,59 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
     );
 
     loop {
+        let mut needs_redraw = false;
+
         if let Some(event) = app.controller.poll_theme_reload() {
             if let theme_engine::ThemeReloadEvent::Reloaded { ref manifest, .. } = event {
                 app.toast_renderer.set_theme((**manifest).clone());
             }
             if !app.first_configure {
-                app.draw(&qh);
+                needs_redraw = true;
                 app.sync_popup_overlay(&qh);
             }
         }
-        let _ = app.controller.poll_applet_outcomes();
+        if !app.controller.poll_applet_outcomes().is_empty() && !app.first_configure {
+            needs_redraw = true;
+        }
+        if app.last_clock_refresh.elapsed() >= Duration::from_secs(15) {
+            app.last_clock_refresh = Instant::now();
+            app.controller.refresh_clock_now();
+            if !app.first_configure {
+                needs_redraw = true;
+            }
+        }
+        if app.last_tray_sync.elapsed() >= Duration::from_millis(500) {
+            app.last_tray_sync = Instant::now();
+            if app.sync_tray_items() && !app.first_configure {
+                needs_redraw = true;
+            }
+        }
+        if app.hover_animating && app.last_hover_tick.elapsed() >= Duration::from_millis(16) {
+            let dt = app.last_hover_tick.elapsed().as_secs_f32();
+            app.last_hover_tick = Instant::now();
+            app.hover_animating = app.controller.panel_mut().tick_hover(dt);
+            if !app.first_configure {
+                needs_redraw = true;
+            }
+        }
         if !app.first_configure {
             app.sync_toast_overlay(&qh);
+            if needs_redraw {
+                app.draw(&qh);
+            }
         }
-        event_queue
-            .blocking_dispatch(&mut app)
-            .context("Wayland event dispatch failed")?;
+        let _ = conn.flush();
+        if let Err(err) = event_queue.dispatch_pending(&mut app) {
+            warn!(error = %err, "Wayland dispatch_pending failed");
+        }
+        if let Some(guard) = conn.prepare_read() {
+            let _ = guard.read();
+        }
+        let _ = event_queue.dispatch_pending(&mut app);
         if app.exit {
             break;
         }
+        std::thread::sleep(Duration::from_millis(16));
     }
 
     Ok(())
@@ -404,12 +443,38 @@ struct WaylandKickerApp {
     modifiers: KeyModifiers,
     controller: KickerShellController,
     notification_center: Arc<RwLock<NotificationCenter>>,
+    tray_registry: Arc<RwLock<TrayRegistry>>,
     toast_renderer: NotificationToastRenderer,
     popup_overlay: Option<(ActivePopupKind, OverlaySurface)>,
     toast_overlay: Option<OverlaySurface>,
     _daemons: BackgroundDaemonsHandle,
     first_configure: bool,
     exit: bool,
+    last_clock_refresh: Instant,
+    last_hover_tick: Instant,
+    last_tray_sync: Instant,
+    hover_animating: bool,
+}
+
+fn dispatch_shell_action(action: &ShellActionEvent) {
+    match action {
+        ShellActionEvent::PowerMenuAction(shell_kicker::menu::PowerMenuAction::OpenSetup {
+            target: _,
+        }) => {
+            let _ = std::process::Command::new("kde35-control")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+        }
+        ShellActionEvent::TaskbarAction(task_action) => {
+            debug!(?task_action, "taskbar action dispatched");
+        }
+        ShellActionEvent::TrayItemClicked { id } => {
+            debug!(item_id = %id, "tray item clicked");
+        }
+        _ => {}
+    }
 }
 
 fn desired_popup(controller: &KickerShellController) -> Option<ActivePopupKind> {
@@ -499,7 +564,47 @@ impl WaylandKickerApp {
             }
         };
 
-        attach_pixmap_to_surface(&mut self.pool, self.layer.wl_surface(), &pixmap, qh, true);
+        attach_pixmap_to_surface(
+            &mut self.pool,
+            self.layer.wl_surface(),
+            &pixmap,
+            qh,
+            self.hover_animating,
+        );
+    }
+
+    fn sync_tray_items(&mut self) -> bool {
+        let Ok(guard) = self.tray_registry.try_read() else {
+            return false;
+        };
+        let items: Vec<shell_kicker::panel::TrayItem> = guard
+            .items()
+            .iter()
+            .map(|entry| shell_kicker::panel::TrayItem {
+                id: entry.id.clone(),
+                title: if !entry.title.trim().is_empty() {
+                    entry.title.clone()
+                } else {
+                    entry.id.clone()
+                },
+                status: match entry.status {
+                    shell_kicker::tray::SniStatus::Passive => {
+                        kde35_protocol::dbus::TrayStatus::Passive
+                    }
+                    shell_kicker::tray::SniStatus::Active => {
+                        kde35_protocol::dbus::TrayStatus::Active
+                    }
+                    shell_kicker::tray::SniStatus::NeedsAttention => {
+                        kde35_protocol::dbus::TrayStatus::NeedsAttention
+                    }
+                },
+            })
+            .collect();
+        let changed = items != self.controller.panel().tray_items();
+        if changed {
+            self.controller.panel_mut().set_tray_items(items);
+        }
+        changed
     }
 
     fn draw_popup_overlay(&mut self, qh: &QueueHandle<Self>) {
@@ -696,7 +801,10 @@ impl CompositorHandler for WaylandKickerApp {
         surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
-        if surface == self.layer.wl_surface() {
+        if surface == self.layer.wl_surface() && self.hover_animating {
+            let dt = self.last_hover_tick.elapsed().as_secs_f32();
+            self.last_hover_tick = Instant::now();
+            self.hover_animating = self.controller.panel_mut().tick_hover(dt);
             self.draw(qh);
         }
     }
@@ -912,11 +1020,15 @@ impl PointerHandler for WaylandKickerApp {
                         .controller
                         .handle_pointer_motion(event.position.0, event.position.1)
                     {
+                        self.hover_animating = true;
+                        self.last_hover_tick = Instant::now();
                         needs_redraw = true;
                     }
                 }
                 PointerEventKind::Leave { .. } => {
                     if self.controller.handle_pointer_motion(-1.0, -1.0) {
+                        self.hover_animating = true;
+                        self.last_hover_tick = Instant::now();
                         needs_redraw = true;
                     }
                 }
@@ -926,6 +1038,7 @@ impl PointerHandler for WaylandKickerApp {
                         .handle_pointer_click(event.position.0, event.position.1)
                     {
                         debug!(?action, "kicker slot action");
+                        dispatch_shell_action(&action);
                         let cfg = self.controller.panel().layer_config();
                         self.layer
                             .set_keyboard_interactivity(cfg.keyboard_interactivity);

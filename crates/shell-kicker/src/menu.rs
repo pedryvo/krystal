@@ -616,8 +616,13 @@ impl CascadeMenu {
             .unwrap_or(&[])
     }
 
-    /// Filters entries using the current `search_query`, ordered by relevance then name.
+    /// Filters entries using `search_query` when non-empty, or `active_category` when empty.
     pub fn filtered_entries(&self) -> Vec<&DesktopAppEntry> {
+        if self.search_query.trim().is_empty()
+            && let Some(cat) = self.active_category
+        {
+            return self.entries_in_category(cat).iter().collect();
+        }
         self.search(&self.search_query)
     }
 

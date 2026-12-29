@@ -16,6 +16,7 @@ pub struct TextStyle {
     pub font_family: String,
     pub mono_family: String,
     pub base_size_pt: f32,
+    pub line_height_ratio: f32,
     pub hinting: TextHintingMode,
     pub monospace: bool,
     pub size_multiplier: f32,
@@ -39,6 +40,10 @@ impl TextStyle {
             font_family: config.font_family.clone(),
             mono_family: config.mono_family.clone(),
             base_size_pt: sanitize_positive(config.base_size_pt, 9.5),
+            line_height_ratio: sanitize_positive(
+                config.type_scale.line_height,
+                DEFAULT_LINE_HEIGHT_RATIO,
+            ),
             hinting: config.hinting_mode,
             monospace: false,
             size_multiplier: 1.0,
@@ -456,7 +461,8 @@ impl TextEngine {
         scale_factor: f32,
     ) -> (Buffer, f32) {
         let raw_font_px = style.physical_font_px(scale_factor).max(1.0);
-        let raw_line_height = (raw_font_px * DEFAULT_LINE_HEIGHT_RATIO).max(1.0);
+        let ratio = sanitize_positive(style.line_height_ratio, DEFAULT_LINE_HEIGHT_RATIO);
+        let raw_line_height = (raw_font_px * ratio).max(1.0);
 
         let (font_px, line_height) = match style.hinting {
             TextHintingMode::RigidGrid => (

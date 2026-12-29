@@ -246,6 +246,10 @@ impl KickerPanelState {
         self.tray_items = tray_items;
     }
 
+    pub fn tray_items(&self) -> &[TrayItem] {
+        &self.tray_items
+    }
+
     /// Updates the clock display string.
     pub fn set_clock_text(&mut self, clock_text: impl Into<String>) {
         self.clock_text = clock_text.into();
@@ -640,8 +644,9 @@ impl KickerPanelState {
                 )?;
             }
 
+            let label = ellipsize_title(&task.title, bounds.width, ctx.scale_factor);
             let raster = self.text_engine.rasterize_text(
-                &task.title,
+                &label,
                 ctx.scale_factor,
                 self.manifest.text.hinting_mode,
                 text_rgba,
@@ -812,10 +817,31 @@ impl KickerPanelState {
 }
 
 fn parse_text_rgba(manifest: &ThemeManifest) -> Result<[u8; 4]> {
-    let color = parse_hex_color(&manifest.colors.text)
-        .with_context(|| format!("invalid manifest text color '{}'", manifest.colors.text))?;
+    let hex = if !manifest.colors.text_on_panel.trim().is_empty() {
+        &manifest.colors.text_on_panel
+    } else {
+        &manifest.colors.text
+    };
+    let color = parse_hex_color(hex)
+        .with_context(|| format!("invalid manifest panel text color '{hex}'"))?;
     let c8 = color.to_color_u8();
     Ok([c8.red(), c8.green(), c8.blue(), c8.alpha()])
+}
+
+fn ellipsize_title(title: &str, button_width_px: u32, scale_factor: f32) -> String {
+    let approx_char_px = (7.2 * scale_factor.max(0.5)).max(4.0);
+    let usable_w = (button_width_px as f32 - 14.0 * scale_factor.max(0.5)).max(approx_char_px);
+    let max_chars = (usable_w / approx_char_px).floor().max(1.0) as usize;
+    let chars: Vec<char> = title.chars().collect();
+    if chars.len() <= max_chars {
+        title.to_string()
+    } else if max_chars <= 1 {
+        "…".to_string()
+    } else {
+        let mut out: String = chars[..max_chars - 1].iter().collect();
+        out.push('…');
+        out
+    }
 }
 
 fn composite_pixmap(dst: &mut Pixmap, src: &Pixmap, x: i32, y: i32) {
@@ -916,9 +942,15 @@ fn composite_centered_text(dst: &mut Pixmap, raster: &RasterizedText, bounds: Re
         .iter_mut()
         .zip(raster.pixels.as_chunks::<4>().0)
     {
-        if let Some(premul) =
-            PremultipliedColorU8::from_rgba(src_px[0], src_px[1], src_px[2], src_px[3])
-        {
+        let a = src_px[3];
+        if a == 0 {
+            continue;
+        }
+        let alpha = a as f32 / 255.0;
+        let r = (src_px[0] as f32 * alpha).round() as u8;
+        let g = (src_px[1] as f32 * alpha).round() as u8;
+        let b = (src_px[2] as f32 * alpha).round() as u8;
+        if let Some(premul) = PremultipliedColorU8::from_rgba(r, g, b, a) {
             *dst_px = premul;
         }
     }
