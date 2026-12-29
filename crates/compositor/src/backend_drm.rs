@@ -19,7 +19,11 @@ use smithay::{
     utils::{Logical, Physical, Point, Rectangle, SERIAL_COUNTER, Size},
 };
 
-use crate::{backend_winit::LiveCompositorRuntime, state::CompositorState};
+use crate::{
+    backend_winit::{LiveCompositorRuntime, LiveKeyOutcome, keysym_to_input_key},
+    state::CompositorState,
+    tiling::KeyModifiers,
+};
 
 /// Configuration for a bare-metal DRM/KMS + `libseat` compositor session.
 #[derive(Debug, Clone, PartialEq)]
@@ -516,23 +520,77 @@ impl LibinputEventBridge {
         }
     }
 
-    /// Forwards a keyboard key event to [`CompositorState`].
+    /// Forwards a keyboard key event through [`LiveCompositorRuntime`] and [`CompositorState`],
+    /// executing compositor keybind actions and global shortcuts.
     pub fn handle_keyboard_key(
         &self,
         state: &mut CompositorState,
+        runtime: &mut LiveCompositorRuntime,
         key_code: smithay::input::keyboard::Keycode,
         key_state: KeyState,
         time_msec: u32,
     ) {
         if let Some(keyboard) = state.keyboard.clone() {
             let serial = SERIAL_COUNTER.next_serial();
+            let pressed = key_state == KeyState::Pressed;
+            let now = Instant::now();
             keyboard.input::<(), _>(
                 state,
                 key_code,
                 key_state,
                 serial,
                 time_msec,
-                |_, _, _| FilterResult::Forward,
+                |comp_state, modifiers, handle| {
+                    let sym = handle.modified_sym();
+                    let mods = KeyModifiers {
+                        super_key: modifiers.logo,
+                        shift: modifiers.shift,
+                        ctrl: modifiers.ctrl,
+                        alt: modifiers.alt,
+                    };
+
+                    if !pressed
+                        && (sym == smithay::input::keyboard::Keysym::Alt_L
+                            || sym == smithay::input::keyboard::Keysym::Alt_R)
+                        && let LiveKeyOutcome::SwitcherCommitted { .. } =
+                            runtime.handle_alt_release(comp_state, now)
+                    {
+                        return FilterResult::Intercept(());
+                    }
+
+                    if pressed
+                        && mods.alt
+                        && (sym == smithay::input::keyboard::Keysym::Tab
+                            || sym == smithay::input::keyboard::Keysym::ISO_Left_Tab)
+                    {
+                        let reverse =
+                            mods.shift || sym == smithay::input::keyboard::Keysym::ISO_Left_Tab;
+                        let _ = runtime.handle_alt_tab(comp_state, reverse, now);
+                        return FilterResult::Intercept(());
+                    }
+
+                    let input_key = keysym_to_input_key(sym);
+                    let typed_char = sym.key_char();
+                    match runtime.handle_key_event(
+                        comp_state,
+                        mods,
+                        input_key,
+                        pressed,
+                        typed_char,
+                        now,
+                    ) {
+                        LiveKeyOutcome::GlobalShortcut(shortcut) => {
+                            runtime.execute_global_shortcut(comp_state, shortcut);
+                            FilterResult::Intercept(())
+                        }
+                        LiveKeyOutcome::KeybindAction(action) => {
+                            runtime.execute_keybind_action(comp_state, &action);
+                            FilterResult::Intercept(())
+                        }
+                        LiveKeyOutcome::ForwardToClient => FilterResult::Forward,
+                        _ => FilterResult::Intercept(()),
+                    }
+                },
             );
         }
     }
@@ -572,6 +630,7 @@ impl LibinputEventBridge {
     pub fn handle_libinput_event(
         &mut self,
         state: &mut CompositorState,
+        runtime: &mut LiveCompositorRuntime,
         event: smithay::backend::input::InputEvent<smithay::backend::libinput::LibinputInputBackend>,
     ) {
         use smithay::backend::input::{
@@ -583,6 +642,7 @@ impl LibinputEventBridge {
             InputEvent::Keyboard { event } => {
                 self.handle_keyboard_key(
                     state,
+                    runtime,
                     event.key_code(),
                     event.state(),
                     InputEventTrait::time_msec(&event),
@@ -640,13 +700,20 @@ pub fn create_drm_runtime(
     LiveCompositorRuntime::new(state.theme.clone(), output_size, scale_factor, Instant::now())
 }
 
-/// Advances idle evaluation and prepares SSD/lockscreen buffers for a DRM/KMS frame.
+/// Advances idle evaluation, animations, and prepares SSD/lockscreen buffers for a DRM/KMS frame.
 pub fn tick_drm_runtime(
     runtime: &mut LiveCompositorRuntime,
-    state: &CompositorState,
+    state: &mut CompositorState,
     now: Instant,
 ) -> Result<()> {
-    let _ = runtime.tick_idle(now);
+    let _ = runtime.tick_idle_with_state(now, state);
+    runtime.sync_theme_from_state(state);
+    runtime.sync_lock_from_state(state);
+    let _ = runtime.tick_wobbly(1.0 / 60.0);
+    if state.window_animator.active_count() > 0 {
+        let _ = state.window_animator.advance(16.67);
+    }
+    let _ = runtime.tick_desktop_transition(16.67);
     if runtime.lock_manager.should_suppress_normal_rendering() {
         let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
         let _ = runtime.render_lock_overlay(&username)?;
@@ -686,7 +753,7 @@ pub fn run_drm_with_config(
             drm::control::{Device as ControlDevice, connector::State as ConnectorState},
             input::Libinput,
             rustix::fs::OFlags,
-            wayland_server::{Display, ListeningSocket},
+            wayland_server::Display,
         },
         utils::DeviceFd,
     };
@@ -934,13 +1001,7 @@ pub fn run_drm_with_config(
     layout.apply_to_state(&mut state);
     let input_bridge = LibinputEventBridge::new(layout.clone());
 
-    let listener = ListeningSocket::bind_auto("wayland", 1..33)
-        .context("bind Wayland listening socket")?;
-    let socket_name = listener
-        .socket_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("wayland-0")
-        .to_owned();
+    let (listener, socket_name) = crate::state::bind_wayland_socket()?;
     info!(wayland_display = %socket_name, "DRM Wayland compositor socket bound");
 
     let ipc_path = ipc_socket_path.unwrap_or_else(crate::ipc::IpcServer::default_socket_path);
@@ -1008,7 +1069,8 @@ pub fn run_drm_with_config(
     loop_handle
         .insert_source(libinput_backend, |event, (), data| {
             if data.active {
-                data.input_bridge.handle_libinput_event(&mut data.state, event);
+                data.input_bridge
+                    .handle_libinput_event(&mut data.state, &mut data.runtime, event);
             }
         })
         .map_err(|err| anyhow!("register LibinputInputBackend: {err:?}"))?;
@@ -1046,10 +1108,11 @@ pub fn run_drm_with_config(
         }
         ipc_server.poll(&mut data.state);
         display.dispatch_clients(&mut data.state)?;
-        if let Err(err) = tick_drm_runtime(&mut data.runtime, &data.state, Instant::now()) {
+        if let Err(err) = tick_drm_runtime(&mut data.runtime, &mut data.state, Instant::now()) {
             warn!(?err, "failed to tick DRM LiveCompositorRuntime");
         }
         let elapsed_ms = start_time.elapsed().as_millis() as u32;
+        data.state.fulfill_screencopy_requests(elapsed_ms);
         data.state.send_frames(elapsed_ms);
         data.state.space.refresh();
         display.flush_clients()?;

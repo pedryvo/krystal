@@ -715,7 +715,7 @@ pub const DEFAULT_BINDINGS_TOML: &str = r#"# Krystal / kde35-rs Keybindings (Hyp
 mods = ["Super"]
 key = "Return"
 action = "exec"
-arg = "ghostty"
+args = "ghostty"
 
 [[bind]]
 mods = ["Alt"]
@@ -730,7 +730,7 @@ action = "krunner"
 [[bind]]
 mods = ["Super", "Alt"]
 key = "Space"
-action = "power_menu"
+action = "power_user_menu"
 
 [[bind]]
 mods = ["Super"]
@@ -746,169 +746,167 @@ action = "close_window"
 [[bind]]
 mods = ["Super"]
 key = "T"
-action = "toggle_tiling"
+action = "toggle_workspace_tiling"
 
 [[bind]]
 mods = ["Super"]
 key = "F"
-action = "toggle_fullscreen"
+action = "maximize_window"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "F"
-action = "toggle_floating"
+action = "toggle_window_floating"
 
 [[bind]]
 mods = ["Super"]
 key = "Left"
-action = "focus_left"
+action = "focus_dir"
+args = "left"
 
 [[bind]]
 mods = ["Super"]
 key = "Right"
-action = "focus_right"
+action = "focus_dir"
+args = "right"
 
 [[bind]]
 mods = ["Super"]
 key = "Up"
-action = "focus_up"
+action = "focus_dir"
+args = "up"
 
 [[bind]]
 mods = ["Super"]
 key = "Down"
-action = "focus_down"
+action = "focus_dir"
+args = "down"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "Left"
-action = "move_left"
+action = "move_or_snap_dir"
+args = "left"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "Right"
-action = "move_right"
+action = "move_or_snap_dir"
+args = "right"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "Up"
-action = "move_up"
+action = "move_or_snap_dir"
+args = "up"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "Down"
-action = "move_down"
+action = "move_or_snap_dir"
+args = "down"
 
 [[bind]]
 mods = ["Alt"]
 key = "Tab"
-action = "window_switcher"
+action = "switcher_next"
 
 # --- Virtual Desktops (1..8) ---
 [[bind]]
 mods = ["Super"]
 key = "1"
 action = "workspace"
-arg = "1"
+args = "1"
 
 [[bind]]
 mods = ["Super"]
 key = "2"
 action = "workspace"
-arg = "2"
+args = "2"
 
 [[bind]]
 mods = ["Super"]
 key = "3"
 action = "workspace"
-arg = "3"
+args = "3"
 
 [[bind]]
 mods = ["Super"]
 key = "4"
 action = "workspace"
-arg = "4"
+args = "4"
 
 [[bind]]
 mods = ["Super"]
 key = "5"
 action = "workspace"
-arg = "5"
+args = "5"
 
 [[bind]]
 mods = ["Super"]
 key = "6"
 action = "workspace"
-arg = "6"
+args = "6"
 
 [[bind]]
 mods = ["Super"]
 key = "7"
 action = "workspace"
-arg = "7"
+args = "7"
 
 [[bind]]
 mods = ["Super"]
 key = "8"
 action = "workspace"
-arg = "8"
+args = "8"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "1"
-action = "move_to_workspace"
-arg = "1"
+action = "move_to_desktop"
+args = "1"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "2"
-action = "move_to_workspace"
-arg = "2"
+action = "move_to_desktop"
+args = "2"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "3"
-action = "move_to_workspace"
-arg = "3"
+action = "move_to_desktop"
+args = "3"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "4"
-action = "move_to_workspace"
-arg = "4"
+action = "move_to_desktop"
+args = "4"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "5"
-action = "move_to_workspace"
-arg = "5"
+action = "move_to_desktop"
+args = "5"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "6"
-action = "move_to_workspace"
-arg = "6"
+action = "move_to_desktop"
+args = "6"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "7"
-action = "move_to_workspace"
-arg = "7"
+action = "move_to_desktop"
+args = "7"
 
 [[bind]]
 mods = ["Super", "Shift"]
 key = "8"
-action = "move_to_workspace"
-arg = "8"
-
-[[bind]]
-mods = ["Ctrl", "Alt"]
-key = "Left"
-action = "workspace_prev"
-
-[[bind]]
-mods = ["Ctrl", "Alt"]
-key = "Right"
-action = "workspace_next"
+action = "move_to_desktop"
+args = "8"
 
 # --- Session & Screenshots ---
 [[bind]]
@@ -920,29 +918,29 @@ action = "lock_session"
 mods = []
 key = "Print"
 action = "exec"
-arg = "kde35 shot area"
+args = "kde35 shot area"
 
 [[bind]]
 mods = ["Shift"]
 key = "Print"
 action = "exec"
-arg = "kde35 shot full"
+args = "kde35 shot full"
 
 # --- Audio & Media Keys ---
 [[bind]]
 mods = []
 key = "XF86AudioRaiseVolume"
-action = "volume_up"
+action = "audio_volume_up"
 
 [[bind]]
 mods = []
 key = "XF86AudioLowerVolume"
-action = "volume_down"
+action = "audio_volume_down"
 
 [[bind]]
 mods = []
 key = "XF86AudioMute"
-action = "volume_mute"
+action = "audio_mute"
 
 [[bind]]
 mods = []
@@ -1668,5 +1666,15 @@ mod tests {
         let preserved =
             fs::read_to_string(&report2.bindings_config_path).expect("read preserved bindings");
         assert_eq!(preserved, "# custom user bindings\n");
+    }
+
+    #[test]
+    fn default_bindings_toml_parses_with_compositor_keybind_registry() {
+        let registry = compositor::keybinds::KeybindRegistry::from_toml_str(
+            DEFAULT_BINDINGS_TOML,
+            None,
+        )
+        .expect("DEFAULT_BINDINGS_TOML must be accepted by KeybindRegistry::from_toml_str");
+        assert!(!registry.is_empty());
     }
 }
