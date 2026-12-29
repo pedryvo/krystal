@@ -7,7 +7,6 @@ license.workspace = true
 [dependencies]
 kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
-kde35-protocol = { path = "../kde35-protocol" }
 
 smithay = { version = "0.4", default-features = false, features = [
     "backend_winit",
