@@ -7,3 +7,6 @@ license.workspace = true
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+freedesktop-desktop-entry = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
