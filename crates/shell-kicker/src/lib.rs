@@ -5,3 +5,5 @@ pub mod menu;
 pub mod panel;
 pub mod tasks;
 pub mod tray;
+
+pub use panel::{DEFAULT_LOGICAL_WIDTH, KickerPanelState, load_theme_manifest};
