@@ -32,8 +32,8 @@ pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
     BlurConfig, ColorTokens, ElevationLevel, ElevationSpec, ElevationTokens, IconSizeTokens,
     MenuAnimationStyle, MenuShellStyle, MetricTokens, MotionConfig, MotionCurve, TextConfig,
-    TextHintingMode, ThemeManifest, TypeScale, WindowButtonLayout, WindowButtonStyle,
-    contrast_ratio, relative_luminance,
+    TextHintingMode, ThemeManifest, TypeScale, WallpaperFitMode, WindowButtonLayout,
+    WindowButtonStyle, contrast_ratio, relative_luminance,
 };
 pub use motion::{
     AnimationTicker, Curve, FocusRingSpec, InertialScrollState, SpringSimulation,

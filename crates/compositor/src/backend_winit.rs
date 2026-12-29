@@ -108,6 +108,98 @@ pub struct SsdWindowRenderInfo {
     pub frame_buffer: MemoryRenderBuffer,
 }
 
+fn render_wallpaper_with_fit(
+    sw: u32,
+    sh: u32,
+    src_data: &[u8],
+    phys_w: u32,
+    phys_h: u32,
+    fit: theme_engine::WallpaperFitMode,
+) -> (i32, i32, Vec<u8>) {
+    let dw = phys_w.max(1);
+    let dh = phys_h.max(1);
+    let mut dst = vec![0u8; (dw * dh * 4) as usize];
+
+    let copy_px = |dst: &mut [u8], dx: u32, dy: u32, sx: u32, sy: u32| {
+        let si = ((sy * sw + sx) * 4) as usize;
+        let di = ((dy * dw + dx) * 4) as usize;
+        dst[di..di + 4].copy_from_slice(&src_data[si..si + 4]);
+    };
+
+    match fit {
+        theme_engine::WallpaperFitMode::Cover | theme_engine::WallpaperFitMode::Zoom => {
+            let zoom = if fit == theme_engine::WallpaperFitMode::Zoom {
+                1.15
+            } else {
+                1.0
+            };
+            let scale = ((dw as f64 / sw as f64).max(dh as f64 / sh as f64)) * zoom;
+            let crop_w = (dw as f64 / scale).round().clamp(1.0, sw as f64);
+            let crop_h = (dh as f64 / scale).round().clamp(1.0, sh as f64);
+            let start_x = ((sw as f64 - crop_w) * 0.5).round().max(0.0) as u32;
+            let start_y = ((sh as f64 - crop_h) * 0.5).round().max(0.0) as u32;
+            for y in 0..dh {
+                let sy = (start_y + ((y as f64 * crop_h) / dh as f64) as u32).min(sh - 1);
+                for x in 0..dw {
+                    let sx = (start_x + ((x as f64 * crop_w) / dw as f64) as u32).min(sw - 1);
+                    copy_px(&mut dst, x, y, sx, sy);
+                }
+            }
+        }
+        theme_engine::WallpaperFitMode::Contain => {
+            let scale = (dw as f64 / sw as f64).min(dh as f64 / sh as f64);
+            let out_w = (sw as f64 * scale).round().clamp(1.0, dw as f64) as u32;
+            let out_h = (sh as f64 * scale).round().clamp(1.0, dh as f64) as u32;
+            let off_x = (dw.saturating_sub(out_w)) / 2;
+            let off_y = (dh.saturating_sub(out_h)) / 2;
+            for y in 0..out_h {
+                let sy = ((y as f64 * sh as f64) / out_h as f64) as u32;
+                let sy = sy.min(sh - 1);
+                for x in 0..out_w {
+                    let sx = ((x as f64 * sw as f64) / out_w as f64) as u32;
+                    let sx = sx.min(sw - 1);
+                    copy_px(&mut dst, off_x + x, off_y + y, sx, sy);
+                }
+            }
+        }
+        theme_engine::WallpaperFitMode::Stretch => {
+            for y in 0..dh {
+                let sy = ((y as f64 * sh as f64) / dh as f64) as u32;
+                let sy = sy.min(sh - 1);
+                for x in 0..dw {
+                    let sx = ((x as f64 * sw as f64) / dw as f64) as u32;
+                    let sx = sx.min(sw - 1);
+                    copy_px(&mut dst, x, y, sx, sy);
+                }
+            }
+        }
+        theme_engine::WallpaperFitMode::Center => {
+            let vis_w = sw.min(dw);
+            let vis_h = sh.min(dh);
+            let src_x = (sw.saturating_sub(vis_w)) / 2;
+            let src_y = (sh.saturating_sub(vis_h)) / 2;
+            let dst_x = (dw.saturating_sub(vis_w)) / 2;
+            let dst_y = (dh.saturating_sub(vis_h)) / 2;
+            for y in 0..vis_h {
+                for x in 0..vis_w {
+                    copy_px(&mut dst, dst_x + x, dst_y + y, src_x + x, src_y + y);
+                }
+            }
+        }
+        theme_engine::WallpaperFitMode::Tile => {
+            for y in 0..dh {
+                let sy = y % sh;
+                for x in 0..dw {
+                    let sx = x % sw;
+                    copy_px(&mut dst, x, y, sx, sy);
+                }
+            }
+        }
+    }
+
+    (dw as i32, dh as i32, dst)
+}
+
 /// Unified live compositor runtime orchestrating rendering, input routing, tiling,
 /// `Alt+Tab` window switching, session locking, idle timers, cursor buffers, and lazy `Xwayland`.
 pub struct LiveCompositorRuntime {
@@ -1027,31 +1119,17 @@ impl LiveCompositorRuntime {
             });
             let pixmap_opt = loaded_png
                 .map(|src| {
-                    // Aspect-preserving cover crop so tall/square/ultrawide windows never stretch edges.
-                    let sw = src.width() as f64;
-                    let sh = src.height() as f64;
-                    let dw = phys_w as f64;
-                    let dh = phys_h as f64;
-                    let scale = (dw / sw).max(dh / sh);
-                    let crop_w = (dw / scale).round().clamp(1.0, sw) as u32;
-                    let crop_h = (dh / scale).round().clamp(1.0, sh) as u32;
-                    let start_x = ((sw - crop_w as f64) * 0.5).round().max(0.0) as u32;
-                    let start_y = ((sh - crop_h as f64) * 0.5).round().max(0.0) as u32;
-                    let mut dst = vec![0u8; (phys_w * phys_h * 4) as usize];
-                    let src_data = src.data();
-                    let src_w = src.width() as usize;
-                    for y in 0..phys_h {
-                        let sy = (start_y + ((y as f64 * crop_h as f64) / dh) as u32)
-                            .min(src.height() - 1) as usize;
-                        for x in 0..phys_w {
-                            let sx = (start_x + ((x as f64 * crop_w as f64) / dw) as u32)
-                                .min(src.width() - 1) as usize;
-                            let si = (sy * src_w + sx) * 4;
-                            let di = ((y * phys_w + x) * 4) as usize;
-                            dst[di..di + 4].copy_from_slice(&src_data[si..si + 4]);
-                        }
-                    }
-                    (phys_w as i32, phys_h as i32, dst)
+                    let fit = std::env::var("KRYSTAL_WALLPAPER_FIT")
+                        .map(|v| theme_engine::WallpaperFitMode::from_id(&v))
+                        .unwrap_or(theme_engine::WallpaperFitMode::Cover);
+                    render_wallpaper_with_fit(
+                        src.width(),
+                        src.height(),
+                        src.data(),
+                        phys_w,
+                        phys_h,
+                        fit,
+                    )
                 })
                 .or_else(|| {
                     theme_engine::WallpaperGenerator::rasterize_wallpaper(

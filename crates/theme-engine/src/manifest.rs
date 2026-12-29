@@ -2,6 +2,82 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ThemeError;
 
+/// Classic desktop wallpaper scaling / placement modes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WallpaperFitMode {
+    /// Fill entire screen preserving aspect ratio (center-cropped).
+    #[default]
+    Cover,
+    /// Fit entire image inside screen preserving aspect ratio.
+    Contain,
+    /// Stretch image to exact screen width and height.
+    Stretch,
+    /// Place image at native 1:1 resolution centered on screen.
+    Center,
+    /// Repeat image seamlessly across the screen.
+    Tile,
+    /// Slightly zoomed cover crop (1.15x) for dramatic framing.
+    Zoom,
+}
+
+impl WallpaperFitMode {
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::Cover,
+            Self::Contain,
+            Self::Stretch,
+            Self::Center,
+            Self::Tile,
+            Self::Zoom,
+        ]
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Cover => "cover",
+            Self::Contain => "contain",
+            Self::Stretch => "stretch",
+            Self::Center => "center",
+            Self::Tile => "tile",
+            Self::Zoom => "zoom",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Cover => "Fill / Crop (Cover)",
+            Self::Contain => "Fit (Contain)",
+            Self::Stretch => "Stretch",
+            Self::Center => "Center (1:1)",
+            Self::Tile => "Tile",
+            Self::Zoom => "Zoom (1.15x)",
+        }
+    }
+
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Cover => Self::Contain,
+            Self::Contain => Self::Stretch,
+            Self::Stretch => Self::Center,
+            Self::Center => Self::Tile,
+            Self::Tile => Self::Zoom,
+            Self::Zoom => Self::Cover,
+        }
+    }
+
+    pub fn from_id(id: &str) -> Self {
+        match id.trim().to_ascii_lowercase().as_str() {
+            "contain" | "fit" => Self::Contain,
+            "stretch" | "scale" => Self::Stretch,
+            "center" | "centered" => Self::Center,
+            "tile" | "tiled" | "repeat" => Self::Tile,
+            "zoom" | "zoomed" => Self::Zoom,
+            _ => Self::Cover,
+        }
+    }
+}
+
 /// Launcher / Start Menu / Dock shell profile selectable in Krystal Control Center.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

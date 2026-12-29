@@ -13,8 +13,8 @@ use theme_engine::vector::parse_hex_color;
 use theme_engine::{
     CursorMaterial, CursorPreset, IconCache, MenuAnimationStyle, MenuShellStyle, RenderContext,
     RenderRect, ScaledMetrics, SemanticSurface, TextEngine, TextStyle, ThemeError, ThemeManifest,
-    VectorThemeRenderer, WindowApp, WindowButtonStyle, WindowKeyEvent, WindowKeyState,
-    WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+    VectorThemeRenderer, WallpaperFitMode, WindowApp, WindowButtonStyle, WindowKeyEvent,
+    WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use tiny_skia::{Color, Pixmap};
 
@@ -483,8 +483,12 @@ pub struct ControlCenterConfig {
     pub cursor_preset: CursorPreset,
     #[serde(default)]
     pub cursor_material: CursorMaterial,
-    #[serde(default = "default_cursor_size")]
+    #[serde(default)]
     pub cursor_size: u16,
+    #[serde(default = "default_wallpaper_path")]
+    pub wallpaper_path: String,
+    #[serde(default)]
+    pub wallpaper_fit: WallpaperFitMode,
     pub external_sync_generator: bool,
     pub hinting: FontHintingMode,
     pub reduce_motion: bool,
@@ -531,6 +535,8 @@ impl Default for ControlCenterConfig {
             cursor_preset: CursorPreset::KrystalAero,
             cursor_material: CursorMaterial::Vitrified,
             cursor_size: default_cursor_size(),
+            wallpaper_path: default_wallpaper_path(),
+            wallpaper_fit: WallpaperFitMode::Cover,
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
             reduce_motion: false,
@@ -716,6 +722,51 @@ pub fn uninstall_user_font(file_name: &str, target_dir: &Path) -> Result<(), Str
 
 fn default_cursor_theme() -> String {
     "default".to_string()
+}
+
+fn default_wallpaper_path() -> String {
+    "krystal-bliss-aero.png".to_string()
+}
+
+/// Discovers installed PNG wallpapers across standard user and system paths.
+pub fn discover_wallpapers() -> Vec<String> {
+    let mut dirs = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+        dirs.push(data_home.join("wallpapers"));
+    } else if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        dirs.push(home.join(".local/share/wallpapers"));
+        dirs.push(home.join("Pictures/Wallpapers"));
+        dirs.push(home.join("Pictures"));
+    }
+    dirs.push(PathBuf::from("/usr/share/krystal/wallpapers"));
+    dirs.push(PathBuf::from("assets/wallpapers"));
+
+    let mut found = vec!["krystal-bliss-aero.png".to_string()];
+    for base in dirs {
+        let Ok(entries) = fs::read_dir(&base) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let ext = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase());
+            if !matches!(ext.as_deref(), Some("png" | "jpg" | "jpeg" | "webp")) {
+                continue;
+            }
+            if let Some(name) = path.file_name().and_then(|n| n.to_str())
+                && !found.iter().any(|existing| existing == name)
+            {
+                found.push(name.to_string());
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 const fn default_cursor_size() -> u16 {
@@ -925,6 +976,8 @@ pub enum ControlAction {
     CycleCursorPreset,
     CycleCursorMaterial,
     CycleCursorSize,
+    CycleWallpaper,
+    CycleWallpaperFit,
     ToggleExternalSync,
     CycleHinting,
     ToggleReduceMotion,
@@ -1192,6 +1245,16 @@ impl ControlCenterApp {
                     32 => 48,
                     _ => 16,
                 };
+                self.mark_modified();
+            }
+            ControlAction::CycleWallpaper => {
+                let wallpapers = discover_wallpapers();
+                self.config.wallpaper_path =
+                    next_owned_in_list(&self.config.wallpaper_path, &wallpapers);
+                self.mark_modified();
+            }
+            ControlAction::CycleWallpaperFit => {
+                self.config.wallpaper_fit = self.config.wallpaper_fit.next();
                 self.mark_modified();
             }
             ControlAction::ToggleExternalSync => {
@@ -1615,6 +1678,16 @@ impl ControlCenterApp {
                     "Theme Preset",
                     cfg.theme_preset.as_str(),
                     ControlAction::CycleThemePreset,
+                ),
+                SettingRow::interactive(
+                    "Wallpaper",
+                    &cfg.wallpaper_path,
+                    ControlAction::CycleWallpaper,
+                ),
+                SettingRow::interactive(
+                    "Wallpaper Fit",
+                    cfg.wallpaper_fit.label(),
+                    ControlAction::CycleWallpaperFit,
                 ),
                 SettingRow::interactive(
                     "Window Button Style",
