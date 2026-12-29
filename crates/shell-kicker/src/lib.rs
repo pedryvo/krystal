@@ -4,6 +4,7 @@
 pub mod live_integrations;
 pub mod live_shell;
 pub mod menu;
+pub mod notifications;
 pub mod panel;
 pub mod tasks;
 pub mod tray;
