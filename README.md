@@ -131,6 +131,42 @@ kde35 init                               # First-run GPU, 4K DPI, ABNT2 & Xwayla
 
 ## 🚀 Getting Started
 
+### 📦 Multi-Distro Installation
+
+Pre-built repository bundles (`arch-repo.tar.gz`, `apt-repo.tar.gz`, `rpm-repo.tar.gz`) are published on each GitHub Release via [`.github/workflows/release-repos.yml`](.github/workflows/release-repos.yml), or can be built locally with `scripts/build-{arch,deb,rpm}-repo.sh`.
+
+#### Arch Linux / Omarchy
+
+```bash
+# Install via AUR / local PKGBUILD
+makepkg -si -p packaging/arch/PKGBUILD
+
+# Or build a local pacman repository with repo-add
+./scripts/build-arch-repo.sh --binaries-dir target/release
+```
+
+#### Debian / Ubuntu
+
+```bash
+# Install system runtime deps & build local APT repository
+./scripts/build-deb-repo.sh --binaries-dir target/release --output-dir ./apt-repo
+sudo apt update && sudo apt install ./apt-repo/kde35-rs_*.deb
+```
+
+#### Fedora
+
+```bash
+# Build RPM & DNF repository metadata (createrepo_c)
+./scripts/build-rpm-repo.sh --binaries-dir target/release --output-dir ./rpm-repo
+sudo dnf install ./rpm-repo/Packages/kde35-rs-*.rpm
+```
+
+### 🎛 Quick-Start: Audio, Displays & Dictation
+
+- **`kde35-audio` (10-Band EQ + PipeWire Mixer):** Launch `kde35-audio` or use the `volume-mixer` Kicker applet to control per-app PipeWire streams, output sinks, and the 10-band parametric/graphic equalizer.
+- **`kde35-displays` (HyprMonFG-Style Monitor Arrangement):** Run `kde35-displays` to visually arrange monitors, set fractional scaling (`1.0x`–`2.0x`), refresh rates, and primary display layout.
+- **`kde35 dictation` / `Super+D` (Superwhisper):** Press `Super+D` or run `kde35 dictation` to toggle Superwhisper voice-to-text dictation directly into the focused Wayland/Xwayland window.
+
 ### 1. System Dependencies (Arch Linux / Omarchy)
 
 ```bash
@@ -184,6 +220,7 @@ kde35-session --backend drm --theme plastik --dry-run
 | **Phase 8 — Live Apps & WindowKit (V2)** | `theme-engine` Wayland `WindowKit`, live `app-files`, live `app-amarok` + IPC, live `KRunner AI` controller | ✅ Completed |
 | **Phase 9 — Hardening & Packaging (V2)** | Wayland session lock, plugin/IPC sandboxing, i18n & accessibility, GitHub Actions CI & Arch/Omarchy `PKGBUILD` | 🚧 In Progress |
 | **Phase 11 — Session Runner (`kde35-session`)** | `kde35-session` supervisor (`--backend winit\|drm`, `--theme`, `--dry-run`, `--wayland-display`), universal toolkit env, SDDM `.desktop` & `PKGBUILD` integration | ✅ Completed |
+| **Phase 12 — Multi-Distro Packaging & Repos** | Arch (`PKGBUILD` + `repo-add`), Debian/Ubuntu (`dpkg-deb` + `apt-ftparchive`), Fedora (`rpmbuild` + `createrepo_c`), GitHub Actions `release-repos.yml` | ✅ Completed |
 
 ---
 

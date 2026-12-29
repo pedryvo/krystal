@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-configure}" in
+    configure)
+        if command -v update-desktop-database >/dev/null 2>&1; then
+            update-desktop-database -q /usr/share/wayland-sessions || true
+        fi
+        if [[ ! -e /usr/bin/kde35 && -x /usr/bin/kde35-cli ]]; then
+            ln -s kde35-cli /usr/bin/kde35
+        fi
+        echo "kde35-rs installed. Select 'kde35-rs (Wayland)' in your display manager or run 'kde35-session'."
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "postinst called with unknown argument: ${1:-}" >&2
+        exit 1
+        ;;
+esac
+
+exit 0
