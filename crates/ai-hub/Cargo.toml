@@ -5,5 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kde35-protocol = { path = "../kde35-protocol" }
 theme-engine = { path = "../theme-engine" }
 plugin-host = { path = "../plugin-host" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
