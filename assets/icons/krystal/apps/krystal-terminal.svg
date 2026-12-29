@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#071321"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.14"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="64" cy="108" rx="44" ry="8" fill="#06182c" opacity="0.28"/>
+  <rect x="14" y="22" width="100" height="80" rx="14" fill="url(#frame)" stroke="#475569" stroke-width="2.5"/>
+  <rect x="22" y="30" width="84" height="64" rx="9" fill="url(#screen)" stroke="#38bdf8" stroke-width="2"/>
+  <path d="M36 52l14 10-14 10" fill="none" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="58" y1="72" x2="82" y2="72" stroke="#e0f7ff" stroke-width="6" stroke-linecap="round"/>
+  <rect x="22" y="30" width="84" height="32" rx="9" fill="url(#glass)"/>
+</svg>

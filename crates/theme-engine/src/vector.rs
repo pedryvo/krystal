@@ -1014,6 +1014,18 @@ pub fn draw_window_buttons(
                         0.0,
                     );
                 }
+                // `7.css`-inspired 54° diagonal specular glass sheen across the pill.
+                if active {
+                    stroke_line(
+                        pixmap,
+                        bx + btn_w * 0.18,
+                        by + btn_h - 1.0,
+                        bx + btn_w * 0.62,
+                        by + 1.0,
+                        with_alpha(highlight, 0.26),
+                        ctx.scale_px(2.0).max(1.5),
+                    );
+                }
                 draw_window_btn_glyph(pixmap, *kind, rect, glyph_color, stroke_w);
             }
         }

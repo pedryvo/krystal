@@ -10,6 +10,47 @@ use resvg::tiny_skia::{
 };
 use serde::{Deserialize, Serialize};
 
+/// Material finish for built-in cursors (translucent glass vs solid opaque).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CursorMaterial {
+    /// Translucent vitrified glass with specular rim and soft halo.
+    #[default]
+    Vitrified,
+    /// Solid high-contrast opaque finish.
+    Opaque,
+}
+
+impl CursorMaterial {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Vitrified => "vitrified",
+            Self::Opaque => "opaque",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Vitrified => "Vitrified (Glass)",
+            Self::Opaque => "Opaque (Solid)",
+        }
+    }
+
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Vitrified => Self::Opaque,
+            Self::Opaque => Self::Vitrified,
+        }
+    }
+
+    pub fn from_id(id: &str) -> Self {
+        match id.trim().to_ascii_lowercase().as_str() {
+            "opaque" | "solid" => Self::Opaque,
+            _ => Self::Vitrified,
+        }
+    }
+}
+
 /// Built-in vector cursor theme presets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -110,34 +151,35 @@ pub struct CursorSprite {
 }
 
 fn build_arrow_path(size: f32, preset: CursorPreset, offset_x: f32, offset_y: f32) -> Option<Path> {
-    let s = size / 24.0;
+    // Sleeker, more refined proportions (smaller footprint within the canvas).
+    let s = size / 28.0;
     let pts: &[(f32, f32)] = match preset {
         CursorPreset::Win95 => &[
             (2.0, 2.0),
-            (2.0, 19.0),
-            (6.5, 14.5),
-            (10.0, 21.5),
-            (12.5, 20.3),
-            (9.0, 13.5),
-            (14.5, 13.5),
+            (2.0, 18.5),
+            (6.2, 14.3),
+            (9.4, 20.8),
+            (11.6, 19.8),
+            (8.5, 13.3),
+            (13.8, 13.3),
         ],
         CursorPreset::MacAqua | CursorPreset::MacModern => &[
-            (3.0, 2.0),
-            (3.0, 20.0),
-            (7.4, 15.8),
-            (10.6, 22.0),
-            (13.0, 20.8),
-            (9.9, 14.6),
-            (15.6, 14.2),
+            (2.5, 2.0),
+            (2.5, 19.2),
+            (6.6, 15.2),
+            (9.6, 21.0),
+            (11.8, 19.9),
+            (8.9, 14.1),
+            (14.6, 13.8),
         ],
         _ => &[
-            (2.5, 2.0),
-            (2.5, 19.5),
-            (7.2, 15.0),
-            (10.8, 22.0),
-            (13.2, 20.8),
-            (9.8, 14.0),
-            (16.0, 13.8),
+            (2.2, 1.8),
+            (2.2, 18.8),
+            (6.6, 14.5),
+            (9.8, 21.0),
+            (11.9, 19.9),
+            (8.8, 13.4),
+            (14.8, 13.1),
         ],
     };
     let mut pb = PathBuilder::new();
@@ -150,8 +192,18 @@ fn build_arrow_path(size: f32, preset: CursorPreset, offset_x: f32, offset_y: f3
     pb.finish()
 }
 
-/// Renders a crisp vector cursor sprite for the given preset, logical size, and HiDPI scale.
+/// Renders a crisp vector cursor sprite using the default [`CursorMaterial::Vitrified`] finish.
 pub fn render_cursor_sprite(preset: CursorPreset, logical_size: u32, scale: f64) -> CursorSprite {
+    render_cursor_sprite_with_material(preset, CursorMaterial::Vitrified, logical_size, scale)
+}
+
+/// Renders a crisp vector cursor sprite for the given preset, material finish, logical size, and HiDPI scale.
+pub fn render_cursor_sprite_with_material(
+    preset: CursorPreset,
+    material: CursorMaterial,
+    logical_size: u32,
+    scale: f64,
+) -> CursorSprite {
     let scale = if scale.is_finite() && scale > 0.0 {
         scale
     } else {
@@ -161,23 +213,26 @@ pub fn render_cursor_sprite(preset: CursorPreset, logical_size: u32, scale: f64)
     let size = px as f32;
     let mut pixmap = Pixmap::new(px, px).expect("valid cursor pixmap");
     let aa = !matches!(preset, CursorPreset::Win95);
+    let glass = matches!(material, CursorMaterial::Vitrified);
+    let body_a: u8 = if glass { 155 } else { 255 };
+    let rim_a: u8 = if glass { 215 } else { 255 };
+    let glow_a: u8 = if glass { 65 } else { 88 };
 
     // 1. Soft drop shadow / Aero cyan halo
     if !matches!(preset, CursorPreset::Win95)
-        && let Some(shadow_path) = build_arrow_path(size, preset, size * 0.05, size * 0.07)
+        && let Some(shadow_path) = build_arrow_path(size, preset, size * 0.04, size * 0.055)
     {
         let shadow_color = match preset {
             CursorPreset::KrystalAero | CursorPreset::LiquidOrb => {
-                Color::from_rgba8(14, 165, 233, 95)
+                Color::from_rgba8(14, 165, 233, glow_a)
             }
-            CursorPreset::WinVista => Color::from_rgba8(56, 189, 248, 80),
-            _ => Color::from_rgba8(0, 0, 0, 88),
+            CursorPreset::WinVista => Color::from_rgba8(56, 189, 248, glow_a),
+            _ => Color::from_rgba8(0, 0, 0, glow_a),
         };
-        let sp = Paint {
+        let mut sp = Paint {
             anti_alias: aa,
             ..Paint::default()
         };
-        let mut sp = sp;
         sp.set_color(shadow_color);
         pixmap.fill_path(
             &shadow_path,
@@ -197,38 +252,59 @@ pub fn render_cursor_sprite(preset: CursorPreset, logical_size: u32, scale: f64)
         let (stops, border_color, border_w) = match preset {
             CursorPreset::KrystalAero => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(245, 253, 255, 248)),
-                    GradientStop::new(0.45, Color::from_rgba8(105, 212, 255, 236)),
-                    GradientStop::new(1.0, Color::from_rgba8(14, 116, 196, 242)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(245, 253, 255, body_a.saturating_add(30)),
+                    ),
+                    GradientStop::new(0.45, Color::from_rgba8(105, 212, 255, body_a)),
+                    GradientStop::new(
+                        1.0,
+                        Color::from_rgba8(14, 116, 196, body_a.saturating_add(20)),
+                    ),
                 ],
-                Color::from_rgba8(255, 255, 255, 245),
-                (size / 22.0).max(1.2),
+                Color::from_rgba8(255, 255, 255, rim_a),
+                (size / 26.0).max(1.0),
             ),
             CursorPreset::LiquidOrb => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(224, 247, 255, 235)),
-                    GradientStop::new(0.5, Color::from_rgba8(56, 189, 248, 215)),
-                    GradientStop::new(1.0, Color::from_rgba8(2, 102, 168, 235)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(224, 247, 255, body_a.saturating_add(20)),
+                    ),
+                    GradientStop::new(0.5, Color::from_rgba8(56, 189, 248, body_a)),
+                    GradientStop::new(
+                        1.0,
+                        Color::from_rgba8(2, 102, 168, body_a.saturating_add(25)),
+                    ),
                 ],
-                Color::from_rgba8(186, 230, 253, 245),
-                (size / 22.0).max(1.2),
+                Color::from_rgba8(186, 230, 253, rim_a),
+                (size / 26.0).max(1.0),
             ),
             CursorPreset::WinVista => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(255, 255, 255, 250)),
-                    GradientStop::new(0.6, Color::from_rgba8(222, 242, 255, 242)),
-                    GradientStop::new(1.0, Color::from_rgba8(168, 216, 246, 242)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(255, 255, 255, body_a.saturating_add(35)),
+                    ),
+                    GradientStop::new(0.6, Color::from_rgba8(222, 242, 255, body_a)),
+                    GradientStop::new(1.0, Color::from_rgba8(168, 216, 246, body_a)),
                 ],
-                Color::from_rgba8(28, 72, 112, 235),
-                (size / 24.0).max(1.0),
+                Color::from_rgba8(28, 72, 112, rim_a),
+                (size / 28.0).max(0.9),
             ),
             CursorPreset::WinXp => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(255, 255, 255, 255)),
-                    GradientStop::new(1.0, Color::from_rgba8(232, 238, 245, 255)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(255, 255, 255, body_a.saturating_add(45)),
+                    ),
+                    GradientStop::new(
+                        1.0,
+                        Color::from_rgba8(232, 238, 245, body_a.saturating_add(35)),
+                    ),
                 ],
-                Color::from_rgba8(20, 20, 20, 255),
-                (size / 24.0).max(1.0),
+                Color::from_rgba8(20, 20, 20, rim_a),
+                (size / 28.0).max(0.9),
             ),
             CursorPreset::Win95 => (
                 vec![
@@ -236,24 +312,36 @@ pub fn render_cursor_sprite(preset: CursorPreset, logical_size: u32, scale: f64)
                     GradientStop::new(1.0, Color::from_rgba8(255, 255, 255, 255)),
                 ],
                 Color::from_rgba8(0, 0, 0, 255),
-                (size / 20.0).max(1.0),
+                (size / 24.0).max(1.0),
             ),
             CursorPreset::MacAqua => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(68, 76, 92, 255)),
-                    GradientStop::new(0.5, Color::from_rgba8(20, 24, 32, 255)),
-                    GradientStop::new(1.0, Color::from_rgba8(6, 8, 12, 255)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(68, 76, 92, body_a.saturating_add(45)),
+                    ),
+                    GradientStop::new(
+                        0.5,
+                        Color::from_rgba8(20, 24, 32, body_a.saturating_add(55)),
+                    ),
+                    GradientStop::new(1.0, Color::from_rgba8(6, 8, 12, body_a.saturating_add(65))),
                 ],
-                Color::from_rgba8(255, 255, 255, 255),
-                (size / 18.0).max(1.3),
+                Color::from_rgba8(255, 255, 255, rim_a),
+                (size / 22.0).max(1.1),
             ),
             CursorPreset::MacModern => (
                 vec![
-                    GradientStop::new(0.0, Color::from_rgba8(18, 20, 24, 255)),
-                    GradientStop::new(1.0, Color::from_rgba8(10, 12, 16, 255)),
+                    GradientStop::new(
+                        0.0,
+                        Color::from_rgba8(18, 20, 24, body_a.saturating_add(60)),
+                    ),
+                    GradientStop::new(
+                        1.0,
+                        Color::from_rgba8(10, 12, 16, body_a.saturating_add(70)),
+                    ),
                 ],
-                Color::from_rgba8(255, 255, 255, 255),
-                (size / 18.0).max(1.3),
+                Color::from_rgba8(255, 255, 255, rim_a),
+                (size / 22.0).max(1.1),
             ),
         };
 

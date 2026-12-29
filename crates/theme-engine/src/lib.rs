@@ -18,7 +18,10 @@ pub use aero_material::{
     ElevationSurface, WallpaperGenerator, draw_aero_double_rim, draw_classic_scrollbar,
     draw_cursor_tracking_glow, draw_multi_layer_shadow, draw_text_halo,
 };
-pub use cursors::{CursorPreset, CursorSprite, render_cursor_sprite};
+pub use cursors::{
+    CursorMaterial, CursorPreset, CursorSprite, render_cursor_sprite,
+    render_cursor_sprite_with_material,
+};
 pub use error::ThemeError;
 pub use gpu_renderer::{
     AtlasRegion, AtlasStats, GpuBackendKind, GpuFrameBatch, GpuQuadInstance, MaterialShadeMode,

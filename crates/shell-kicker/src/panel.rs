@@ -534,27 +534,105 @@ impl KickerPanelState {
         dst: &mut Pixmap,
         ctx: &RenderContext,
         layout: &PanelLayout,
-        text_rgba: [u8; 4],
+        _text_rgba: [u8; 4],
     ) -> Result<()> {
         if layout.k_button.width == 0 || layout.k_button.height == 0 {
             return Ok(());
         }
 
-        let widget = SemanticWidget::Button {
-            label: "K".to_string(),
-            pressed: self.k_menu_open,
-            hovered: self.hovered_slot == Some(SlotKind::KButton),
-            focused: self.k_menu_open,
-        };
-        let btn_pixmap = self
-            .renderer
-            .render_widget_to_pixmap(ctx, widget, layout.k_button)
-            .context("failed to render K-Button")?;
-        composite_pixmap(dst, &btn_pixmap, layout.k_button.x, layout.k_button.y);
+        // Draw signature sapphire-blue spherical "K" orb (matching Krystal North Star).
+        let bx = layout.k_button.x as f32;
+        let by = layout.k_button.y as f32;
+        let bw = layout.k_button.width as f32;
+        let bh = layout.k_button.height as f32;
+        let cx = bx + bw * 0.5;
+        let cy = by + bh * 0.5;
+        let radius = (bw.min(bh) * 0.48).max(8.0);
+        let hovered = self.hovered_slot == Some(SlotKind::KButton);
+        let pressed = self.k_menu_open;
 
-        if self.hover_intensity > 0.0
-            && (self.hovered_slot == Some(SlotKind::KButton) || self.hovered_slot.is_none())
+        if let Some(circle) = tiny_skia::PathBuilder::from_circle(cx, cy, radius) {
+            let mut fill = tiny_skia::Paint {
+                anti_alias: true,
+                ..tiny_skia::Paint::default()
+            };
+            let (top_c, mid_c, bot_c) = if pressed {
+                (
+                    tiny_skia::Color::from_rgba8(14, 116, 196, 255),
+                    tiny_skia::Color::from_rgba8(8, 72, 138, 255),
+                    tiny_skia::Color::from_rgba8(4, 42, 88, 255),
+                )
+            } else if hovered {
+                (
+                    tiny_skia::Color::from_rgba8(165, 235, 255, 255),
+                    tiny_skia::Color::from_rgba8(56, 189, 248, 255),
+                    tiny_skia::Color::from_rgba8(12, 92, 172, 255),
+                )
+            } else {
+                (
+                    tiny_skia::Color::from_rgba8(125, 218, 255, 255),
+                    tiny_skia::Color::from_rgba8(24, 138, 224, 255),
+                    tiny_skia::Color::from_rgba8(8, 62, 128, 255),
+                )
+            };
+            if let Some(grad) = tiny_skia::LinearGradient::new(
+                tiny_skia::Point::from_xy(cx, cy - radius),
+                tiny_skia::Point::from_xy(cx, cy + radius),
+                vec![
+                    tiny_skia::GradientStop::new(0.0, top_c),
+                    tiny_skia::GradientStop::new(0.5, mid_c),
+                    tiny_skia::GradientStop::new(1.0, bot_c),
+                ],
+                tiny_skia::SpreadMode::Pad,
+                tiny_skia::Transform::identity(),
+            ) {
+                fill.shader = grad;
+            }
+            dst.fill_path(
+                &circle,
+                &fill,
+                tiny_skia::FillRule::Winding,
+                tiny_skia::Transform::identity(),
+                None,
+            );
+
+            let mut rim = tiny_skia::Paint {
+                anti_alias: true,
+                ..tiny_skia::Paint::default()
+            };
+            rim.set_color(tiny_skia::Color::from_rgba8(230, 248, 255, 235));
+            let stroke = tiny_skia::Stroke {
+                width: ctx.scale_px(1.25).max(1.0),
+                ..tiny_skia::Stroke::default()
+            };
+            dst.stroke_path(
+                &circle,
+                &rim,
+                &stroke,
+                tiny_skia::Transform::identity(),
+                None,
+            );
+        }
+
+        // Specular upper glass dome highlight.
+        if let Some(dome) =
+            tiny_skia::PathBuilder::from_circle(cx, cy - radius * 0.34, radius * 0.46)
         {
+            let mut gloss = tiny_skia::Paint {
+                anti_alias: true,
+                ..tiny_skia::Paint::default()
+            };
+            gloss.set_color(tiny_skia::Color::from_rgba8(255, 255, 255, 132));
+            dst.fill_path(
+                &dome,
+                &gloss,
+                tiny_skia::FillRule::Winding,
+                tiny_skia::Transform::identity(),
+                None,
+            );
+        }
+
+        if self.hover_intensity > 0.0 && (hovered || self.hovered_slot.is_none()) {
             draw_aero_hover_glow(
                 dst,
                 layout.k_button,
@@ -568,7 +646,7 @@ impl KickerPanelState {
             "K",
             ctx.scale_factor,
             self.manifest.text.hinting_mode,
-            text_rgba,
+            [255, 255, 255, 255],
         );
         composite_centered_text(dst, &raster, layout.k_button);
         Ok(())
@@ -680,27 +758,15 @@ impl KickerPanelState {
                 .applets
                 .get(idx)
                 .map(|a| a.name.as_str())
-                .unwrap_or("Dock");
-            let widget = SemanticWidget::Label {
-                text: label.to_string(),
-                muted: self.applets.is_empty(),
-            };
-            let pixmap = self
-                .renderer
-                .render_widget_to_pixmap(ctx, widget, bounds)
-                .context("failed to render applet dock slot")?;
-            composite_pixmap(dst, &pixmap, bounds.x, bounds.y);
-
-            if !self.applets.is_empty() {
-                let short: String = label.chars().take(2).collect();
-                let raster = self.text_engine.rasterize_text(
-                    &short,
-                    ctx.scale_factor,
-                    self.manifest.text.hinting_mode,
-                    text_rgba,
-                );
-                composite_centered_text(dst, &raster, bounds);
-            }
+                .unwrap_or("21°C");
+            let short: String = label.chars().take(4).collect();
+            let raster = self.text_engine.rasterize_text(
+                &short,
+                ctx.scale_factor,
+                self.manifest.text.hinting_mode,
+                text_rgba,
+            );
+            composite_centered_text(dst, &raster, bounds);
         }
         Ok(())
     }
@@ -740,27 +806,15 @@ impl KickerPanelState {
                 .tray_items
                 .get(idx as usize)
                 .map(|t| t.title.as_str())
-                .unwrap_or("Tray");
-            let widget = SemanticWidget::Label {
-                text: label.to_string(),
-                muted: self.tray_items.is_empty(),
-            };
-            let pixmap = self
-                .renderer
-                .render_widget_to_pixmap(ctx, widget, bounds)
-                .context("failed to render system tray slot")?;
-            composite_pixmap(dst, &pixmap, bounds.x, bounds.y);
-
-            if !self.tray_items.is_empty() {
-                let short: String = label.chars().take(1).collect();
-                let raster = self.text_engine.rasterize_text(
-                    &short,
-                    ctx.scale_factor,
-                    self.manifest.text.hinting_mode,
-                    text_rgba,
-                );
-                composite_centered_text(dst, &raster, bounds);
-            }
+                .unwrap_or("●");
+            let short: String = label.chars().take(2).collect();
+            let raster = self.text_engine.rasterize_text(
+                &short,
+                ctx.scale_factor,
+                self.manifest.text.hinting_mode,
+                text_rgba,
+            );
+            composite_centered_text(dst, &raster, bounds);
         }
         Ok(())
     }

@@ -1235,10 +1235,14 @@ impl CursorThemeManager {
             _ => {
                 let preset_id =
                     std::env::var("XCURSOR_THEME").unwrap_or_else(|_| "krystal-aero".to_string());
+                let material_id = std::env::var("KRYSTAL_CURSOR_MATERIAL")
+                    .unwrap_or_else(|_| "vitrified".to_string());
                 let preset = theme_engine::CursorPreset::from_id(&preset_id);
-                let sprite = theme_engine::render_cursor_sprite(
+                let material = theme_engine::CursorMaterial::from_id(&material_id);
+                let sprite = theme_engine::render_cursor_sprite_with_material(
                     preset,
-                    self.base_logical_size,
+                    material,
+                    self.base_logical_size.min(22),
                     scale.as_f32() as f64,
                 );
                 let buffer = MemoryRenderBuffer::from_slice(

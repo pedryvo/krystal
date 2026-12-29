@@ -121,9 +121,16 @@ fn resolve_manifest(theme_path: Option<&PathBuf>) -> Result<ThemeManifest> {
         return load_theme_manifest(path);
     }
 
-    let default_path = PathBuf::from("themes/plastik.toml");
-    if default_path.exists() {
-        return load_theme_manifest(&default_path);
+    let candidates = [
+        PathBuf::from("themes/frutiger-aero.toml"),
+        PathBuf::from("/usr/share/krystal/themes/frutiger-aero.toml"),
+        PathBuf::from("themes/plastik.toml"),
+        PathBuf::from("/usr/share/krystal/themes/plastik.toml"),
+    ];
+    for candidate in candidates {
+        if candidate.exists() {
+            return load_theme_manifest(&candidate);
+        }
     }
 
     Ok(ThemeManifest::plastik_2026())

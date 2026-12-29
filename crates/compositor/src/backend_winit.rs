@@ -1025,15 +1025,46 @@ impl LiveCompositorRuntime {
                 let bytes = std::fs::read(p).ok()?;
                 theme_engine::WallpaperGenerator::decode_png_bytes(&bytes).ok()
             });
-            let pixmap_opt = loaded_png.or_else(|| {
-                theme_engine::WallpaperGenerator::rasterize_wallpaper(&state.theme, phys_w, phys_h)
+            let pixmap_opt = loaded_png
+                .map(|src| {
+                    // Aspect-preserving cover crop so tall/square/ultrawide windows never stretch edges.
+                    let sw = src.width() as f64;
+                    let sh = src.height() as f64;
+                    let dw = phys_w as f64;
+                    let dh = phys_h as f64;
+                    let scale = (dw / sw).max(dh / sh);
+                    let crop_w = (dw / scale).round().clamp(1.0, sw) as u32;
+                    let crop_h = (dh / scale).round().clamp(1.0, sh) as u32;
+                    let start_x = ((sw - crop_w as f64) * 0.5).round().max(0.0) as u32;
+                    let start_y = ((sh - crop_h as f64) * 0.5).round().max(0.0) as u32;
+                    let mut dst = vec![0u8; (phys_w * phys_h * 4) as usize];
+                    let src_data = src.data();
+                    let src_w = src.width() as usize;
+                    for y in 0..phys_h {
+                        let sy = (start_y + ((y as f64 * crop_h as f64) / dh) as u32)
+                            .min(src.height() - 1) as usize;
+                        for x in 0..phys_w {
+                            let sx = (start_x + ((x as f64 * crop_w as f64) / dw) as u32)
+                                .min(src.width() - 1) as usize;
+                            let si = (sy * src_w + sx) * 4;
+                            let di = ((y * phys_w + x) * 4) as usize;
+                            dst[di..di + 4].copy_from_slice(&src_data[si..si + 4]);
+                        }
+                    }
+                    (phys_w as i32, phys_h as i32, dst)
+                })
+                .or_else(|| {
+                    theme_engine::WallpaperGenerator::rasterize_wallpaper(
+                        &state.theme,
+                        phys_w,
+                        phys_h,
+                    )
                     .ok()
-            });
-            if let Some(pixmap) = pixmap_opt {
-                let pw = pixmap.width() as i32;
-                let ph = pixmap.height() as i32;
+                    .map(|p| (p.width() as i32, p.height() as i32, p.data().to_vec()))
+                });
+            if let Some((pw, ph, rgba)) = pixmap_opt {
                 let buf = MemoryRenderBuffer::from_slice(
-                    pixmap.data(),
+                    &rgba,
                     smithay::backend::allocator::Fourcc::Abgr8888,
                     (pw, ph),
                     1,

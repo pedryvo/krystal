@@ -11,8 +11,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
-    CursorPreset, IconCache, MenuAnimationStyle, MenuShellStyle, RenderContext, RenderRect,
-    ScaledMetrics, SemanticSurface, TextEngine, TextStyle, ThemeError, ThemeManifest,
+    CursorMaterial, CursorPreset, IconCache, MenuAnimationStyle, MenuShellStyle, RenderContext,
+    RenderRect, ScaledMetrics, SemanticSurface, TextEngine, TextStyle, ThemeError, ThemeManifest,
     VectorThemeRenderer, WindowApp, WindowButtonStyle, WindowKeyEvent, WindowKeyState,
     WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
@@ -153,6 +153,8 @@ pub enum ThemePreset {
     AquaFruit2000,
     #[serde(rename = "frutiger-aero")]
     FrutigerAero,
+    #[serde(rename = "dark-aero")]
+    DarkAero,
 }
 
 impl ThemePreset {
@@ -162,6 +164,7 @@ impl ThemePreset {
             Self::LiquidGlass => "liquid-glass",
             Self::AquaFruit2000 => "aqua-fruit-2000",
             Self::FrutigerAero => "frutiger-aero",
+            Self::DarkAero => "dark-aero",
         }
     }
 
@@ -170,7 +173,8 @@ impl ThemePreset {
             Self::Plastik => Self::LiquidGlass,
             Self::LiquidGlass => Self::AquaFruit2000,
             Self::AquaFruit2000 => Self::FrutigerAero,
-            Self::FrutigerAero => Self::Plastik,
+            Self::FrutigerAero => Self::DarkAero,
+            Self::DarkAero => Self::Plastik,
         }
     }
 }
@@ -477,6 +481,8 @@ pub struct ControlCenterConfig {
     pub cursor_theme: String,
     #[serde(default)]
     pub cursor_preset: CursorPreset,
+    #[serde(default)]
+    pub cursor_material: CursorMaterial,
     #[serde(default = "default_cursor_size")]
     pub cursor_size: u16,
     pub external_sync_generator: bool,
@@ -523,6 +529,7 @@ impl Default for ControlCenterConfig {
             icon_theme: "Krystal".to_string(),
             cursor_theme: default_cursor_theme(),
             cursor_preset: CursorPreset::KrystalAero,
+            cursor_material: CursorMaterial::Vitrified,
             cursor_size: default_cursor_size(),
             external_sync_generator: true,
             hinting: FontHintingMode::RigidGrid,
@@ -916,6 +923,7 @@ pub enum ControlAction {
     CycleIconTheme,
     CycleCursorTheme,
     CycleCursorPreset,
+    CycleCursorMaterial,
     CycleCursorSize,
     ToggleExternalSync,
     CycleHinting,
@@ -1171,6 +1179,10 @@ impl ControlCenterApp {
             ControlAction::CycleCursorPreset => {
                 self.config.cursor_preset = self.config.cursor_preset.next();
                 self.config.cursor_theme = self.config.cursor_preset.as_str().to_string();
+                self.mark_modified();
+            }
+            ControlAction::CycleCursorMaterial => {
+                self.config.cursor_material = self.config.cursor_material.next();
                 self.mark_modified();
             }
             ControlAction::CycleCursorSize => {
@@ -1628,6 +1640,11 @@ impl ControlCenterApp {
                     "Cursor Style (Built-In)",
                     cfg.cursor_preset.label(),
                     ControlAction::CycleCursorPreset,
+                ),
+                SettingRow::interactive(
+                    "Cursor Finish",
+                    cfg.cursor_material.label(),
+                    ControlAction::CycleCursorMaterial,
                 ),
                 SettingRow::interactive(
                     "Cursor Theme (XCursor)",
