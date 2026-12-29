@@ -77,7 +77,7 @@ Every window titlebar (SSD), panel, popup, notification toast, and mini-app is r
 | **`aqua-fruit-2000`** | iMac G3 / OS X Jaguar–Panther | Translucent *Bondi Blue*, *Tangerine*, *Strawberry* & *Graphite* accents, specular pill buttons, pinstripes, left traffic-light buttons | ![Bondi Blue](https://img.shields.io/badge/-%2300728F-00728F?style=flat-square) ![Tangerine](https://img.shields.io/badge/-%23F28500-F28500?style=flat-square) ![Strawberry](https://img.shields.io/badge/-%23E63946-E63946?style=flat-square) ![Graphite](https://img.shields.io/badge/-%236C757D-6C757D?style=flat-square) |
 | **`frutiger-aero`** | Aero Era (2006–2009) | High-translucency glass panels & titlebars powered by **Dual Kawase Blur** (GLSL), diagonal glass reflections, multi-layer shadows | ![Aero Sky](https://img.shields.io/badge/-%231673B2-1673B2?style=flat-square) ![Aurora Mint](https://img.shields.io/badge/-%2338BDF8-38BDF8?style=flat-square) ![Glass Mist](https://img.shields.io/badge/-%231B3B5A-1B3B5A?style=flat-square) |
 
-Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, shell, apps, and automatically syncs **Alacritty, Ghostty, Foot, GTK 3/4, qt5ct/qt6ct/Kvantum**, and your **wallpaper**.
+Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, shell, apps, and automatically syncs **Ghostty, Kitty, Alacritty, Foot, GTK 3/4, qt5ct/qt6ct/Kvantum**, and your **wallpaper** (pair with GPU-accelerated **Ghostty** or **Kitty** via `krystal-terminal.desktop`).
 
 ---
 

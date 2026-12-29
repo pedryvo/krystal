@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Krystal Terminal (Ghostty / Kitty)
+Comment=GPU-accelerated terminal emulator with automatic Krystal theme sync
+Exec=sh -c 'if command -v ghostty >/dev/null 2>&1; then exec ghostty; elif command -v kitty >/dev/null 2>&1; then exec kitty; elif command -v alacritty >/dev/null 2>&1; then exec alacritty; else exec foot; fi'
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+Terminal=false

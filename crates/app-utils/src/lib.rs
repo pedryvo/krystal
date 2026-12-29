@@ -1,4 +1,4 @@
-//! `app-utils` — 10 lightweight KDE 3.5-inspired mini-utilities and classic micro-games.
+//! `app-utils` — 10 lightweight KDE 3.5-inspired mini-utilities, classic micro-games, and KControl.
 
 pub mod blocks;
 pub mod calc;
@@ -12,7 +12,6 @@ pub mod notes;
 pub mod registry;
 pub mod shot;
 pub mod sysmon;
-pub mod terminal;
 pub mod timer;
 mod ui_helpers;
 pub mod view;

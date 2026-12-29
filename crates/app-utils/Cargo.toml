@@ -12,10 +12,6 @@ path = "src/main.rs"
 name = "kde35-control"
 path = "src/bin/kde35-control.rs"
 
-[[bin]]
-name = "kde35-terminal"
-path = "src/bin/kde35-terminal.rs"
-
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 
@@ -28,4 +24,3 @@ thiserror = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
-libc = "0.2"
