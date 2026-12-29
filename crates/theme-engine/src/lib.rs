@@ -4,6 +4,7 @@ pub mod error;
 pub mod loader;
 pub mod manifest;
 pub mod renderer;
+pub mod sync;
 pub mod text;
 pub mod vector;
 
@@ -16,6 +17,7 @@ pub use manifest::{
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
 };
+pub use sync::{ExternalSyncGenerator, SyncReport};
 pub use text::{RasterizedText, TextEngine, TextMetrics, TextStyle};
 pub use vector::{
     IconCache, VectorThemeRenderer, draw_aero_glass_highlight, draw_aqua_pill, draw_plastik_bevel,
