@@ -4,3 +4,4 @@
 pub mod menu;
 pub mod panel;
 pub mod tasks;
+pub mod tray;
