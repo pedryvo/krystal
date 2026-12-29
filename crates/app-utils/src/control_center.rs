@@ -11,9 +11,10 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use theme_engine::vector::parse_hex_color;
 use theme_engine::{
-    CursorPreset, IconCache, RenderContext, RenderRect, ScaledMetrics, SemanticSurface, TextEngine,
-    TextStyle, ThemeError, ThemeManifest, VectorThemeRenderer, WindowApp, WindowButtonStyle,
-    WindowKeyEvent, WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+    CursorPreset, IconCache, MenuAnimationStyle, MenuShellStyle, RenderContext, RenderRect,
+    ScaledMetrics, SemanticSurface, TextEngine, TextStyle, ThemeError, ThemeManifest,
+    VectorThemeRenderer, WindowApp, WindowButtonStyle, WindowKeyEvent, WindowKeyState,
+    WindowPointerButton, WindowPointerEvent, WindowPointerKind,
 };
 use tiny_skia::{Color, Pixmap};
 
@@ -465,7 +466,12 @@ fn wobbly_preset_label(value: &str) -> &'static str {
 pub struct ControlCenterConfig {
     // Appearance
     pub theme_preset: ThemePreset,
+    #[serde(default)]
     pub window_button_style: WindowButtonStyle,
+    #[serde(default)]
+    pub menu_shell_style: MenuShellStyle,
+    #[serde(default)]
+    pub menu_animation_style: MenuAnimationStyle,
     pub icon_theme: String,
     #[serde(default = "default_cursor_theme")]
     pub cursor_theme: String,
@@ -512,6 +518,8 @@ impl Default for ControlCenterConfig {
         Self {
             theme_preset: ThemePreset::Plastik,
             window_button_style: WindowButtonStyle::PlastikBevel,
+            menu_shell_style: MenuShellStyle::KrystalKicker,
+            menu_animation_style: MenuAnimationStyle::Slide,
             icon_theme: "Krystal".to_string(),
             cursor_theme: default_cursor_theme(),
             cursor_preset: CursorPreset::KrystalAero,
@@ -903,6 +911,8 @@ pub enum ControlAction {
     SelectCategory(ControlCategory),
     CycleThemePreset,
     CycleWindowButtonStyle,
+    CycleMenuShellStyle,
+    CycleMenuAnimationStyle,
     CycleIconTheme,
     CycleCursorTheme,
     CycleCursorPreset,
@@ -1138,6 +1148,14 @@ impl ControlCenterApp {
             ControlAction::CycleWindowButtonStyle => {
                 self.config.window_button_style = self.config.window_button_style.next();
                 self.apply_fonts_to_manifest();
+                self.mark_modified();
+            }
+            ControlAction::CycleMenuShellStyle => {
+                self.config.menu_shell_style = self.config.menu_shell_style.next();
+                self.mark_modified();
+            }
+            ControlAction::CycleMenuAnimationStyle => {
+                self.config.menu_animation_style = self.config.menu_animation_style.next();
                 self.mark_modified();
             }
             ControlAction::CycleIconTheme => {
@@ -1590,6 +1608,16 @@ impl ControlCenterApp {
                     "Window Button Style",
                     cfg.window_button_style.label(),
                     ControlAction::CycleWindowButtonStyle,
+                ),
+                SettingRow::interactive(
+                    "Start Menu / Dock Style",
+                    cfg.menu_shell_style.label(),
+                    ControlAction::CycleMenuShellStyle,
+                ),
+                SettingRow::interactive(
+                    "Menu Animation",
+                    cfg.menu_animation_style.label(),
+                    ControlAction::CycleMenuAnimationStyle,
                 ),
                 SettingRow::interactive(
                     "Icon Theme (XDG)",

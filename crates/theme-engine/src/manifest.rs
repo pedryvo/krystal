@@ -2,6 +2,102 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ThemeError;
 
+/// Launcher / Start Menu / Dock shell profile selectable in Krystal Control Center.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MenuShellStyle {
+    /// Classic Krystal / XFCE-style cascading K-Menu + bottom taskbar.
+    #[default]
+    KrystalKicker,
+    /// Windows 95/98 classic compact two-column Start Menu.
+    Win95,
+    /// Windows XP Luna dual-pane Start Menu.
+    WinXp,
+    /// Windows Vista/7 Aero frosted-glass Start Menu with embedded search.
+    WinVista,
+    /// Windows 8 animated Live Tiles Start Screen.
+    Win8Start,
+    /// macOS Aqua floating vitrified glass Dock with spring magnification.
+    MacOsDock,
+}
+
+impl MenuShellStyle {
+    pub const fn all() -> &'static [Self] {
+        &[
+            Self::KrystalKicker,
+            Self::Win95,
+            Self::WinXp,
+            Self::WinVista,
+            Self::Win8Start,
+            Self::MacOsDock,
+        ]
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::KrystalKicker => "krystal-kicker",
+            Self::Win95 => "win95",
+            Self::WinXp => "win-xp",
+            Self::WinVista => "win-vista",
+            Self::Win8Start => "win8-start",
+            Self::MacOsDock => "macos-dock",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::KrystalKicker => "Krystal / XFCE K-Menu",
+            Self::Win95 => "Windows 95/98 Start",
+            Self::WinXp => "Windows XP Start",
+            Self::WinVista => "Windows Vista/7 Aero",
+            Self::Win8Start => "Windows 8 Live Tiles",
+            Self::MacOsDock => "macOS Aqua Dock",
+        }
+    }
+
+    pub const fn next(self) -> Self {
+        match self {
+            Self::KrystalKicker => Self::Win95,
+            Self::Win95 => Self::WinXp,
+            Self::WinXp => Self::WinVista,
+            Self::WinVista => Self::Win8Start,
+            Self::Win8Start => Self::MacOsDock,
+            Self::MacOsDock => Self::KrystalKicker,
+        }
+    }
+}
+
+/// GPU transition style used when opening/closing the Start Menu or Dock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MenuAnimationStyle {
+    #[default]
+    Slide,
+    ZoomTiles,
+    SpringBounce,
+    Instant,
+}
+
+impl MenuAnimationStyle {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Slide => "Slide (Classic)",
+            Self::ZoomTiles => "Zoom Tiles (Win8)",
+            Self::SpringBounce => "Spring Bounce (Dock)",
+            Self::Instant => "Instant",
+        }
+    }
+
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Slide => Self::ZoomTiles,
+            Self::ZoomTiles => Self::SpringBounce,
+            Self::SpringBounce => Self::Instant,
+            Self::Instant => Self::Slide,
+        }
+    }
+}
+
 /// Side of the window titlebar where control buttons (close, maximize, minimize) are placed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

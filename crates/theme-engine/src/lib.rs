@@ -28,8 +28,9 @@ pub use i18n::{A11yBounds, A11yNode, A11yRole, I18nCatalog, Locale, MsgKey};
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
 pub use manifest::{
     BlurConfig, ColorTokens, ElevationLevel, ElevationSpec, ElevationTokens, IconSizeTokens,
-    MetricTokens, MotionConfig, MotionCurve, TextConfig, TextHintingMode, ThemeManifest, TypeScale,
-    WindowButtonLayout, WindowButtonStyle, contrast_ratio, relative_luminance,
+    MenuAnimationStyle, MenuShellStyle, MetricTokens, MotionConfig, MotionCurve, TextConfig,
+    TextHintingMode, ThemeManifest, TypeScale, WindowButtonLayout, WindowButtonStyle,
+    contrast_ratio, relative_luminance,
 };
 pub use motion::{
     AnimationTicker, Curve, FocusRingSpec, InertialScrollState, SpringSimulation,

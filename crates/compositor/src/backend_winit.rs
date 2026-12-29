@@ -994,6 +994,57 @@ impl LiveCompositorRuntime {
         outcome
     }
 
+    /// Builds the cached procedural wallpaper element to draw **behind** all windows & panels.
+    pub fn build_wallpaper_element(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        state: &CompositorState,
+    ) -> Option<LiveRenderElements<GlesRenderer>> {
+        if self.lock_manager.should_suppress_normal_rendering() {
+            return None;
+        }
+        let scale_f = self.fractional_scale().as_f32() as f64;
+        let phys_w = self.output_size.w.max(1) as u32;
+        let phys_h = self.output_size.h.max(1) as u32;
+        let theme_id = state.theme.id.clone();
+        let needs_wallpaper = !matches!(
+            &self.wallpaper_buffer,
+            Some((w, h, id, _)) if *w == phys_w && *h == phys_h && id == &theme_id
+        );
+        if needs_wallpaper
+            && let Ok(pixmap) =
+                theme_engine::WallpaperGenerator::rasterize_wallpaper(&state.theme, phys_w, phys_h)
+        {
+            let buf = MemoryRenderBuffer::from_slice(
+                pixmap.data(),
+                smithay::backend::allocator::Fourcc::Abgr8888,
+                (phys_w as i32, phys_h as i32),
+                1,
+                Transform::Normal,
+                None,
+            );
+            self.wallpaper_buffer = Some((phys_w, phys_h, theme_id, buf));
+        }
+        self.wallpaper_buffer
+            .as_ref()
+            .and_then(|(_, _, _, wp_buf)| {
+                MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    Point::from((0.0, 0.0)),
+                    wp_buf,
+                    None,
+                    None,
+                    Some(Size::from((
+                        ((phys_w as f64) / scale_f).round().max(1.0) as i32,
+                        ((phys_h as f64) / scale_f).round().max(1.0) as i32,
+                    ))),
+                    Kind::Unspecified,
+                )
+                .ok()
+                .map(LiveRenderElements::Memory)
+            })
+    }
+
     /// Builds Smithay [`LiveRenderElements`] for the current frame (SSD buffers, switcher/lock
     /// overlays, and cursor buffer).
     pub fn build_custom_elements(
@@ -1021,48 +1072,6 @@ impl LiveCompositorRuntime {
                 elements.push(LiveRenderElements::Memory(elem));
             }
         } else {
-            // Render cached procedural Krystal wallpaper behind all windows & panels.
-            let phys_w = self.output_size.w.max(1) as u32;
-            let phys_h = self.output_size.h.max(1) as u32;
-            let theme_id = state.theme.id.clone();
-            let needs_wallpaper = !matches!(
-                &self.wallpaper_buffer,
-                Some((w, h, id, _)) if *w == phys_w && *h == phys_h && id == &theme_id
-            );
-            if needs_wallpaper
-                && let Ok(pixmap) = theme_engine::WallpaperGenerator::rasterize_wallpaper(
-                    &state.theme,
-                    phys_w,
-                    phys_h,
-                )
-            {
-                let buf = MemoryRenderBuffer::from_slice(
-                    pixmap.data(),
-                    smithay::backend::allocator::Fourcc::Abgr8888,
-                    (phys_w as i32, phys_h as i32),
-                    1,
-                    Transform::Normal,
-                    None,
-                );
-                self.wallpaper_buffer = Some((phys_w, phys_h, theme_id, buf));
-            }
-            if let Some((_, _, _, ref wp_buf)) = self.wallpaper_buffer
-                && let Ok(wp_elem) = MemoryRenderBufferRenderElement::from_buffer(
-                    renderer,
-                    Point::from((0.0, 0.0)),
-                    wp_buf,
-                    None,
-                    None,
-                    Some(Size::from((
-                        ((phys_w as f64) / scale_f).round().max(1.0) as i32,
-                        ((phys_h as f64) / scale_f).round().max(1.0) as i32,
-                    ))),
-                    Kind::Unspecified,
-                )
-            {
-                elements.push(LiveRenderElements::Memory(wp_elem));
-            }
-
             let ssd_infos = self.prepare_ssd_for_windows(state)?;
             for info in ssd_infos {
                 if let Ok(frame_elem) = MemoryRenderBufferRenderElement::from_buffer(
@@ -1340,6 +1349,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
                     Vec::new()
                 }
             };
+        let wallpaper_element = runtime.build_wallpaper_element(backend.renderer(), &state);
 
         let render_scale = runtime.fractional_scale().as_f32();
         let render_result = if runtime.lock_manager.should_suppress_normal_rendering() {
@@ -1354,16 +1364,71 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
                 clear_color,
             )
         } else {
-            render_output::<GlesRenderer, LiveRenderElements<GlesRenderer>, _, _>(
-                &output,
-                backend.renderer(),
-                render_scale,
-                0,
-                [&state.space],
-                &custom_elements,
-                &mut damage_tracker,
-                clear_color,
-            )
+            // Exact front-to-back order:
+            // [cursor + overlays + SSD] -> [Overlay/Top layer surfaces (shell-kicker!)]
+            // -> [Wayland windows] -> [Bottom/Background layer surfaces] -> [wallpaper].
+            let mut ordered: Vec<LiveRenderElements<GlesRenderer>> = custom_elements;
+            let scale = smithay::utils::Scale::from(render_scale as f64);
+            let layer_map = smithay::desktop::layer_map_for_output(&output);
+            for layer in [
+                smithay::wayland::shell::wlr_layer::Layer::Overlay,
+                smithay::wayland::shell::wlr_layer::Layer::Top,
+            ] {
+                for surface in layer_map.layers_on(layer) {
+                    if let Some(geo) = layer_map.layer_geometry(surface) {
+                        let loc = geo.loc.to_physical_precise_round(scale);
+                        ordered.extend(
+                            smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                                backend.renderer(),
+                                surface.wl_surface(),
+                                loc,
+                                scale,
+                                1.0,
+                                Kind::Unspecified,
+                            ),
+                        );
+                    }
+                }
+            }
+            for win in state.space.elements().rev() {
+                if let Some(loc) = state.space.element_location(win) {
+                    let phys_loc = loc.to_physical_precise_round(scale);
+                    ordered.extend(
+                        smithay::backend::renderer::element::AsRenderElements::render_elements(
+                            win,
+                            backend.renderer(),
+                            phys_loc,
+                            scale,
+                            1.0,
+                        ),
+                    );
+                }
+            }
+            for layer in [
+                smithay::wayland::shell::wlr_layer::Layer::Bottom,
+                smithay::wayland::shell::wlr_layer::Layer::Background,
+            ] {
+                for surface in layer_map.layers_on(layer) {
+                    if let Some(geo) = layer_map.layer_geometry(surface) {
+                        let loc = geo.loc.to_physical_precise_round(scale);
+                        ordered.extend(
+                            smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                                backend.renderer(),
+                                surface.wl_surface(),
+                                loc,
+                                scale,
+                                1.0,
+                                Kind::Unspecified,
+                            ),
+                        );
+                    }
+                }
+            }
+            drop(layer_map);
+            if let Some(wp) = wallpaper_element {
+                ordered.push(wp);
+            }
+            damage_tracker.render_output(backend.renderer(), 0, &ordered, clear_color)
         };
 
         let damage = match render_result {
