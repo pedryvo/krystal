@@ -228,18 +228,18 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         PluginRegistry::load_from_dir(&workspace_plugins_dir).expect("load repo plugins");
     assert_eq!(
         direct_registry.list().len(),
-        11,
-        "expected 11 built-in plugins in plugins/"
+        12,
+        "expected 12 built-in plugins in plugins/"
     );
 
-    // Install each of the 11 plugins via `kde35 plugin install`
+    // Install each of the 12 plugins via `kde35 plugin install`
     let mut plugin_dirs: Vec<PathBuf> = fs::read_dir(&workspace_plugins_dir)
         .expect("read plugins/")
         .filter_map(|e| e.ok().map(|entry| entry.path()))
         .filter(|p| p.is_dir() && p.join("plugin.toml").is_file())
         .collect();
     plugin_dirs.sort();
-    assert_eq!(plugin_dirs.len(), 11);
+    assert_eq!(plugin_dirs.len(), 12);
 
     for plugin_dir in &plugin_dirs {
         let src = plugin_dir.to_string_lossy().into_owned();
@@ -250,13 +250,13 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         assert_eq!(parsed["enabled"], true);
     }
 
-    // Verify PluginRegistry loads all 11 installed plugins from ctx.plugins_dir
+    // Verify PluginRegistry loads all 12 installed plugins from ctx.plugins_dir
     let installed_registry =
         PluginRegistry::load_from_dir(&ws.ctx.plugins_dir).expect("load installed plugins");
-    assert_eq!(installed_registry.list().len(), 11);
+    assert_eq!(installed_registry.list().len(), 12);
     assert_eq!(
         installed_registry.list_by_slot(PluginSlot::KickerApplet).len(),
-        4
+        5
     );
     assert_eq!(
         installed_registry
@@ -273,13 +273,13 @@ fn e2e_plugin_install_and_registry_loads_all_eleven_plugins() {
         2
     );
 
-    // Verify `kde35 plugin list` reports all 11 installed plugins
+    // Verify `kde35 plugin list` reports all 12 installed plugins
     let list_out = run(["--json", "plugin", "list"], &ws.ctx).expect("plugin list");
     let list_json: Value = serde_json::from_str(&list_out).expect("parse plugin list JSON");
     assert_eq!(list_json["kind"], "plugin_list");
     assert_eq!(
         list_json["plugins"].as_array().expect("plugins array").len(),
-        11
+        12
     );
 }
 

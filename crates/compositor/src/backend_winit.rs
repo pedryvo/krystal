@@ -1152,6 +1152,7 @@ fn keysym_to_input_key(sym: Keysym) -> InputKey {
         Keysym::Down => InputKey::Down,
         Keysym::t | Keysym::T => InputKey::KeyT,
         Keysym::f | Keysym::F => InputKey::KeyF,
+        Keysym::d | Keysym::D => InputKey::KeyD,
         Keysym::F2 => InputKey::F2,
         Keysym::space => InputKey::Space,
         other => InputKey::Other(other.raw()),

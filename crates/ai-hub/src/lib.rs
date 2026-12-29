@@ -2,6 +2,7 @@
 
 pub mod clipboard_daemon;
 pub mod daemon;
+pub mod dictation;
 pub mod krunner;
 pub mod live_krunner;
 pub mod mcp;
@@ -16,6 +17,10 @@ pub use clipboard_daemon::{
 };
 
 pub use daemon::{AiHubDaemon, DaemonConfig, default_socket_path};
+pub use dictation::{
+    DictationError, DictationMode, DictationPhase, DictationRunner, DictationStatus,
+    MicrophoneInfo, MockDictationRunner, ProcessDictationRunner, SuperwhisperClient,
+};
 pub use live_krunner::{
     KRunnerResultItem, KRunnerResultKind, LiveKRunnerConfig, LiveKRunnerController,
     LiveKRunnerError, LiveKRunnerExecution, LiveKRunnerWindow, default_plugins_dir,

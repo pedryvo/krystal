@@ -56,6 +56,7 @@ pub enum Command {
     Plugin(PluginCommand),
     Window(WindowCommand),
     Ai(AiCommand),
+    Dictation(DictationCommand),
     Update {
         dry_run: bool,
     },
@@ -101,6 +102,17 @@ pub enum AiCommand {
     Ask { prompt: String },
 }
 
+/// `kde35 dictation` subcommands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DictationCommand {
+    Start,
+    Stop,
+    Toggle,
+    Status,
+    Read,
+    Transcribe { file: PathBuf },
+}
+
 /// Returns the formatted `--help` text for `kde35`.
 #[must_use]
 pub fn help_text() -> String {
@@ -123,6 +135,7 @@ pub fn help_text() -> String {
          \x20 window list [--workspace <n>]    List open windows via compositor IPC\n\
          \x20 window tile [<id>] <direction>   Tile window (left|right|up|down|grid|master_stack)\n\
          \x20 ai ask \"<prompt>\"                Send a prompt to ai-hub over IPC/MCP\n\
+         \x20 dictation <subcommand>           Control Superwhisper dictation (start|stop|toggle|status|read|transcribe <file>)\n\
          \x20 update [--dry-run]               Orchestrate system, plugin, and theme updates\n\
          \x20 snapshot [--dir <path>] [--list] Create or list config & theme snapshots\n\
          \x20 rollback [id] [--dir <path>]     Restore a snapshot (defaults to latest)\n",
@@ -171,6 +184,7 @@ where
         "plugin" => Command::Plugin(parse_plugin(rest)?),
         "window" => Command::Window(parse_window(rest)?),
         "ai" => Command::Ai(parse_ai(rest)?),
+        "dictation" => Command::Dictation(parse_dictation(rest)?),
         "update" => parse_update(rest)?,
         "snapshot" => parse_snapshot(rest)?,
         "rollback" => parse_rollback(rest)?,
@@ -347,6 +361,49 @@ fn parse_ai(args: &[String]) -> Result<AiCommand, CliParseError> {
             })
         }
         other => Err(CliParseError::UnknownCommand(format!("ai {other}"))),
+    }
+}
+
+fn parse_dictation(args: &[String]) -> Result<DictationCommand, CliParseError> {
+    let Some(sub) = args.first().map(String::as_str) else {
+        return Err(CliParseError::MissingArgument(
+            "dictation subcommand (start|stop|toggle|status|read|transcribe)",
+        ));
+    };
+    match sub {
+        "start" => {
+            ensure_no_extra(&args[1..])?;
+            Ok(DictationCommand::Start)
+        }
+        "stop" => {
+            ensure_no_extra(&args[1..])?;
+            Ok(DictationCommand::Stop)
+        }
+        "toggle" => {
+            ensure_no_extra(&args[1..])?;
+            Ok(DictationCommand::Toggle)
+        }
+        "status" => {
+            ensure_no_extra(&args[1..])?;
+            Ok(DictationCommand::Status)
+        }
+        "read" => {
+            ensure_no_extra(&args[1..])?;
+            Ok(DictationCommand::Read)
+        }
+        "transcribe" => {
+            let Some(file) = args.get(1) else {
+                return Err(CliParseError::MissingArgument("file"));
+            };
+            if file.starts_with('-') {
+                return Err(CliParseError::UnknownFlag(file.clone()));
+            }
+            ensure_no_extra(&args[2..])?;
+            Ok(DictationCommand::Transcribe {
+                file: PathBuf::from(file),
+            })
+        }
+        other => Err(CliParseError::UnknownCommand(format!("dictation {other}"))),
     }
 }
 
