@@ -4,7 +4,7 @@ use std::rc::Rc;
 use anyhow::Result;
 use app_amarok::db::MusicLibrary;
 use app_amarok::live::{LiveAmarokApp, default_socket_path, serve_ipc_socket};
-use theme_engine::ThemeManifest;
+use theme_engine::{ThemeManifest, WindowHost};
 use tokio::sync::{Mutex, watch};
 use tracing::{info, warn};
 
@@ -21,6 +21,7 @@ fn load_default_theme() -> ThemeManifest {
 struct CliArgs {
     headless: bool,
     once: bool,
+    ipc_only: bool,
     music_dir: Option<PathBuf>,
     db_path: Option<PathBuf>,
     plugins_dir: Option<PathBuf>,
@@ -30,6 +31,7 @@ struct CliArgs {
 fn parse_args() -> Result<CliArgs> {
     let mut headless = false;
     let mut once = false;
+    let mut ipc_only = false;
     let mut music_dir = None;
     let mut db_path = None;
     let mut plugins_dir = Path::new("plugins").is_dir().then(|| PathBuf::from("plugins"));
@@ -40,6 +42,7 @@ fn parse_args() -> Result<CliArgs> {
         match arg.as_str() {
             "--headless" => headless = true,
             "--once" => once = true,
+            "--ipc-only" => ipc_only = true,
             "--music-dir" => {
                 let val = args
                     .next()
@@ -73,6 +76,7 @@ fn parse_args() -> Result<CliArgs> {
     Ok(CliArgs {
         headless,
         once,
+        ipc_only,
         music_dir,
         db_path,
         plugins_dir,
@@ -80,8 +84,7 @@ fn parse_args() -> Result<CliArgs> {
     })
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
 
     let cli = parse_args()?;
@@ -115,7 +118,10 @@ async fn main() -> Result<()> {
         LiveAmarokApp::new(library, manifest, 1.0, cli.plugins_dir.as_deref())
     };
 
-    app.refresh_context_panels().await;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(app.refresh_context_panels());
     let pixmap = app.ui.render_offscreen()?;
 
     info!(
@@ -129,7 +135,14 @@ async fn main() -> Result<()> {
         "app-amarok live runtime initialized"
     );
 
-    if cli.once {
+    if cli.headless || cli.once {
+        return Ok(());
+    }
+
+    if !cli.ipc_only {
+        drop(runtime);
+        info!("app-amarok launching Wayland WindowHost");
+        WindowHost::run(app)?;
         return Ok(());
     }
 
@@ -137,23 +150,21 @@ async fn main() -> Result<()> {
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
     let local = tokio::task::LocalSet::new();
-    local
-        .run_until(async move {
-            let server_app = Rc::clone(&app);
-            let socket_path = cli.socket_path.clone();
-            let server_handle = tokio::task::spawn_local(async move {
-                if let Err(err) = serve_ipc_socket(server_app, &socket_path, shutdown_rx).await {
-                    warn!(error = %err, "app-amarok IPC server exited with error");
-                }
-            });
+    runtime.block_on(local.run_until(async move {
+        let server_app = Rc::clone(&app);
+        let socket_path = cli.socket_path.clone();
+        let server_handle = tokio::task::spawn_local(async move {
+            if let Err(err) = serve_ipc_socket(server_app, &socket_path, shutdown_rx).await {
+                warn!(error = %err, "app-amarok IPC server exited with error");
+            }
+        });
 
-            tokio::signal::ctrl_c().await?;
-            info!("shutting down app-amarok");
-            let _ = shutdown_tx.send(true);
-            let _ = server_handle.await;
-            Ok::<(), anyhow::Error>(())
-        })
-        .await?;
+        tokio::signal::ctrl_c().await?;
+        info!("shutting down app-amarok");
+        let _ = shutdown_tx.send(true);
+        let _ = server_handle.await;
+        Ok::<(), anyhow::Error>(())
+    }))?;
 
     Ok(())
 }

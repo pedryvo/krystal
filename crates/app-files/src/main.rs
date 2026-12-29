@@ -3,13 +3,14 @@ use std::sync::Arc;
 
 use anyhow::{bail, Result};
 use app_files::live::{serve_ipc_socket, HeadlessSummary, LiveFileManager};
-use theme_engine::{RenderContext, ThemeManifest};
+use theme_engine::{RenderContext, ThemeManifest, WindowHost};
 use tokio::sync::Mutex;
 use tracing::info;
 
 #[derive(Debug)]
 struct CliArgs {
     headless: bool,
+    ipc_only: bool,
     root: PathBuf,
     ipc_socket: Option<PathBuf>,
     plugins_dir: Option<PathBuf>,
@@ -19,6 +20,7 @@ struct CliArgs {
 impl CliArgs {
     fn parse() -> Result<Self> {
         let mut headless = false;
+        let mut ipc_only = false;
         let mut root = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
@@ -30,6 +32,7 @@ impl CliArgs {
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--headless" => headless = true,
+                "--ipc-only" => ipc_only = true,
                 "--root" => {
                     let val = args.next().ok_or_else(|| anyhow::anyhow!("missing value for --root"))?;
                     root = PathBuf::from(val);
@@ -57,7 +60,7 @@ impl CliArgs {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "Usage: app-files [--headless] [--root PATH] [--ipc-socket PATH] [--plugins-dir PATH] [--scale FACTOR]"
+                        "Usage: app-files [--headless] [--ipc-only] [--root PATH] [--ipc-socket PATH] [--plugins-dir PATH] [--scale FACTOR]"
                     );
                     std::process::exit(0);
                 }
@@ -67,6 +70,7 @@ impl CliArgs {
 
         Ok(Self {
             headless,
+            ipc_only,
             root,
             ipc_socket,
             plugins_dir,
@@ -82,8 +86,7 @@ fn default_ipc_socket_path() -> PathBuf {
     runtime_dir.join("kde35-app-files.sock")
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
     let cli = CliArgs::parse()?;
 
@@ -114,34 +117,48 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let socket_path = cli.ipc_socket.unwrap_or_else(default_ipc_socket_path);
-    let shared = Arc::new(Mutex::new(manager));
-
-    // Poll FsWatcher events periodically in interactive/daemon mode.
-    let watcher_mgr = Arc::clone(&shared);
-    tokio::spawn(async move {
-        let mut interval = tokio::time::interval(std::time::Duration::from_millis(250));
-        loop {
-            interval.tick().await;
-            let mut guard = watcher_mgr.lock().await;
-            let _ = guard.poll_fs_events();
-        }
-    });
-
-    info!(
-        active_path = %cli.root.display(),
-        socket = %socket_path.display(),
-        "app-files interactive controller running"
-    );
-
-    tokio::select! {
-        res = serve_ipc_socket(Arc::clone(&shared), &socket_path) => {
-            res?;
-        }
-        _ = tokio::signal::ctrl_c() => {
-            info!("app-files shutting down on Ctrl-C");
-        }
+    if !cli.ipc_only {
+        info!(
+            active_path = %cli.root.display(),
+            "app-files launching Wayland WindowHost"
+        );
+        WindowHost::run(manager)?;
+        return Ok(());
     }
 
-    Ok(())
+    let socket_path = cli.ipc_socket.unwrap_or_else(default_ipc_socket_path);
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async move {
+        let shared = Arc::new(Mutex::new(manager));
+
+        // Poll FsWatcher events periodically in IPC-only daemon mode.
+        let watcher_mgr = Arc::clone(&shared);
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_millis(250));
+            loop {
+                interval.tick().await;
+                let mut guard = watcher_mgr.lock().await;
+                let _ = guard.poll_fs_events();
+            }
+        });
+
+        info!(
+            active_path = %cli.root.display(),
+            socket = %socket_path.display(),
+            "app-files IPC controller running"
+        );
+
+        tokio::select! {
+            res = serve_ipc_socket(Arc::clone(&shared), &socket_path) => {
+                res?;
+            }
+            _ = tokio::signal::ctrl_c() => {
+                info!("app-files shutting down on Ctrl-C");
+            }
+        }
+
+        Ok::<(), anyhow::Error>(())
+    })
 }

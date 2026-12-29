@@ -12,7 +12,10 @@ use anyhow::{Context, Result};
 use kde35_protocol::ipc::{IpcError, IpcRequest, IpcResponse};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use theme_engine::{RenderContext, RenderRect, ThemeManifest};
+use theme_engine::{
+    RenderContext, RenderRect, ThemeError, ThemeManifest, WindowApp, WindowKeyEvent,
+    WindowKeyState, WindowPointerButton, WindowPointerEvent, WindowPointerKind,
+};
 use tiny_skia::Pixmap;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
@@ -27,8 +30,8 @@ use crate::fs::{
     list_dir, FileEntry, FileOp, FileOpQueue, FsError, FsWatcher, ListOptions, OpHandle, OpProgress,
 };
 use crate::ui::{
-    compute_layout, DragAction, FileItem, FileManagerLayout, FileManagerRenderer, FileManagerState,
-    ToolbarAction, ViewMode,
+    compute_layout, DragAction, DragDropState, FileItem, FileManagerLayout, FileManagerRenderer,
+    FileManagerState, ToolbarAction, ViewMode,
 };
 
 const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
@@ -103,6 +106,7 @@ pub struct LiveFileManager {
     active_modal_id: Option<String>,
     pending_ops: Vec<OpHandle>,
     last_click: Option<(PathBuf, Instant)>,
+    pointer_press_pos: Option<(i32, i32)>,
 }
 
 impl LiveFileManager {
@@ -150,6 +154,7 @@ impl LiveFileManager {
             active_modal_id: None,
             pending_ops: Vec::new(),
             last_click: None,
+            pointer_press_pos: None,
         };
 
         let _ = manager.reload_active_tab();
@@ -968,6 +973,148 @@ impl LiveFileManager {
             }
         }
     }
+
+    fn logical_to_physical(&self, x: f64, y: f64) -> (i32, i32) {
+        let scale = if self.render_ctx.scale_factor.is_finite()
+            && self.render_ctx.scale_factor > 0.0
+        {
+            f64::from(self.render_ctx.scale_factor)
+        } else {
+            1.0
+        };
+        ((x * scale).round() as i32, (y * scale).round() as i32)
+    }
+}
+
+impl WindowApp for LiveFileManager {
+    fn title(&self) -> &str {
+        "Konqueror Files"
+    }
+
+    fn initial_size(&self) -> (u32, u32) {
+        let scale = if self.render_ctx.scale_factor.is_finite()
+            && self.render_ctx.scale_factor > 0.0
+        {
+            self.render_ctx.scale_factor
+        } else {
+            1.0
+        };
+        let w = ((self.render_ctx.physical_width as f32) / scale)
+            .round()
+            .max(1.0) as u32;
+        let h = ((self.render_ctx.physical_height as f32) / scale)
+            .round()
+            .max(1.0) as u32;
+        (w, h)
+    }
+
+    fn render(&mut self, ctx: &RenderContext) -> std::result::Result<Pixmap, ThemeError> {
+        self.render_ctx = *ctx;
+        self.renderer
+            .render_offscreen(&self.state, ctx)
+            .map_err(|err| ThemeError::Render(err.to_string()))
+    }
+
+    fn on_pointer_event(&mut self, event: WindowPointerEvent) -> bool {
+        let (phys_x, phys_y) = self.logical_to_physical(event.x, event.y);
+        match event.kind {
+            WindowPointerKind::Press { button } => {
+                let mapped = match button {
+                    WindowPointerButton::Left => {
+                        self.pointer_press_pos = Some((phys_x, phys_y));
+                        PointerButton::Left
+                    }
+                    WindowPointerButton::Right => PointerButton::Right,
+                    WindowPointerButton::Middle => PointerButton::Middle,
+                    WindowPointerButton::Other(_) => return false,
+                };
+                self.handle_pointer_click(phys_x, phys_y, mapped).is_ok()
+            }
+            WindowPointerKind::Motion => {
+                if matches!(self.state.drag_state, DragDropState::Dragging { .. }) {
+                    self.update_drag(phys_x, phys_y);
+                    return true;
+                }
+                if let Some((ox, oy)) = self.pointer_press_pos
+                    && (phys_x - ox).abs() + (phys_y - oy).abs() > 6
+                    && self.begin_drag(ox, oy, DragAction::Move)
+                {
+                    self.update_drag(phys_x, phys_y);
+                    return true;
+                }
+                false
+            }
+            WindowPointerKind::Release {
+                button: WindowPointerButton::Left,
+            } => {
+                self.pointer_press_pos = None;
+                if matches!(self.state.drag_state, DragDropState::Dragging { .. }) {
+                    let _ = self.end_drag();
+                    return true;
+                }
+                false
+            }
+            WindowPointerKind::Scroll { delta_y, .. } => {
+                if delta_y.abs() <= f64::EPSILON {
+                    return false;
+                }
+                let scale = if self.render_ctx.scale_factor.is_finite()
+                    && self.render_ctx.scale_factor > 0.0
+                {
+                    f64::from(self.render_ctx.scale_factor)
+                } else {
+                    1.0
+                };
+                let step = (delta_y * scale).round() as i32;
+                let tab = self.state.active_tab_mut();
+                let next = (tab.scroll_offset + step).max(0);
+                if next != tab.scroll_offset {
+                    tab.scroll_offset = next;
+                    true
+                } else {
+                    false
+                }
+            }
+            WindowPointerKind::Release { .. }
+            | WindowPointerKind::Enter
+            | WindowPointerKind::Leave => false,
+        }
+    }
+
+    fn on_key_event(&mut self, event: WindowKeyEvent) -> bool {
+        if event.state != WindowKeyState::Pressed {
+            return false;
+        }
+        let key = match event.keysym {
+            0xff08 => KeyCode::Backspace,
+            0xffff => KeyCode::Delete,
+            0xff1b => KeyCode::Escape,
+            0xff0d => KeyCode::Enter,
+            0x0074 | 0x0054 => KeyCode::Char('t'),
+            0x0077 | 0x0057 => KeyCode::Char('w'),
+            _ => match event.utf8.as_deref().and_then(|s| s.chars().next()) {
+                Some(ch) => KeyCode::Char(ch),
+                None => return false,
+            },
+        };
+        let modifiers = KeyModifiers {
+            ctrl: event.modifiers.ctrl,
+            shift: event.modifiers.shift,
+            alt: event.modifiers.alt,
+        };
+        matches!(self.handle_key(key, modifiers), Ok(outcome) if outcome != InputOutcome::None)
+    }
+
+    fn on_resize(&mut self, width: u32, height: u32, scale_factor: f32) {
+        let scale = if scale_factor.is_finite() && scale_factor > 0.0 {
+            scale_factor
+        } else {
+            1.0
+        };
+        let phys_w = ((width.max(1) as f32) * scale).round().max(1.0) as u32;
+        let phys_h = ((height.max(1) as f32) * scale).round().max(1.0) as u32;
+        self.render_ctx = RenderContext::new(scale, phys_w, phys_h);
+    }
 }
 
 /// Serves `app_files.*` JSON-RPC 2.0 requests over a Unix domain socket.
@@ -1427,5 +1574,31 @@ mod tests {
         assert!(good_apply.error.is_none());
         assert!(!src.exists());
         assert!(dst.exists());
+    }
+
+    #[test]
+    fn window_host_render_once_headless_at_1x_and_1_5x() {
+        let dir = TempDirGuard::new("windowhost");
+        std::fs::write(dir.path.join("readme.txt"), b"hello").expect("write file");
+        std::fs::create_dir(dir.path.join("docs")).expect("create dir");
+
+        let mut mgr = LiveFileManager::new(
+            &dir.path,
+            ThemeManifest::plastik_2026(),
+            RenderContext::new(1.0, 1280, 800),
+        )
+        .expect("LiveFileManager::new");
+
+        let px_1x = theme_engine::WindowHost::render_once_headless(&mut mgr, 1280, 800, 1.0)
+            .expect("render 1.0x");
+        assert_eq!(px_1x.width(), 1280);
+        assert_eq!(px_1x.height(), 800);
+        assert!(px_1x.data().chunks_exact(4).any(|rgba| rgba[3] > 0));
+
+        let px_15x = theme_engine::WindowHost::render_once_headless(&mut mgr, 1280, 800, 1.5)
+            .expect("render 1.5x");
+        assert_eq!(px_15x.width(), 1920);
+        assert_eq!(px_15x.height(), 1200);
+        assert!(px_15x.data().chunks_exact(4).any(|rgba| rgba[3] > 0));
     }
 }
