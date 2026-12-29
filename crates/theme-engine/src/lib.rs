@@ -4,6 +4,7 @@ pub mod error;
 pub mod i18n;
 pub mod loader;
 pub mod manifest;
+pub mod motion;
 pub mod renderer;
 pub mod sync;
 pub mod text;
@@ -17,6 +18,10 @@ pub use manifest::{
     BlurConfig, ColorTokens, ElevationLevel, ElevationSpec, ElevationTokens, IconSizeTokens,
     MetricTokens, MotionConfig, MotionCurve, TextConfig, TextHintingMode, ThemeManifest,
     TypeScale, WindowButtonLayout, contrast_ratio, relative_luminance,
+};
+pub use motion::{
+    AnimationTicker, Curve, FocusRingSpec, InertialScrollState, SpringSimulation,
+    TOOLTIP_HOVER_DELAY_MS, TooltipState, Tween,
 };
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,

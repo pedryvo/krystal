@@ -135,6 +135,13 @@ pub trait WindowApp {
 
     /// Notifies the application of a logical size or scale factor change.
     fn on_resize(&mut self, width: u32, height: u32, scale_factor: f32);
+
+    /// Advances time-based animations by `dt_ms` milliseconds.
+    ///
+    /// Returns `true` if the window should be redrawn. Default implementation is a no-op.
+    fn tick(&mut self, _dt_ms: f32) -> bool {
+        false
+    }
 }
 
 /// Wayland `xdg_shell` + `wl_shm` window host and headless test runner.
@@ -186,6 +193,8 @@ impl WindowHost {
             logical_height,
             scale_factor: 1.0,
             first_configure: true,
+            frame_callback_pending: false,
+            last_frame_instant: None,
             exit: false,
             last_render_error: None,
         };
@@ -259,6 +268,8 @@ struct WaylandWindowState<A: WindowApp + 'static> {
     logical_height: u32,
     scale_factor: f32,
     first_configure: bool,
+    frame_callback_pending: bool,
+    last_frame_instant: Option<std::time::Instant>,
     exit: bool,
     last_render_error: Option<ThemeError>,
 }
@@ -274,7 +285,7 @@ impl<A: WindowApp + 'static> WaylandWindowState<A> {
         RenderContext::new(self.scale_factor, physical_w, physical_h)
     }
 
-    fn draw(&mut self) {
+    fn draw(&mut self, qh: &QueueHandle<Self>) {
         let ctx = self.render_context();
         let pixmap = match self.app.render(&ctx) {
             Ok(p) => p,
@@ -327,6 +338,10 @@ impl<A: WindowApp + 'static> WaylandWindowState<A> {
             self.exit = true;
             return;
         }
+        if !self.frame_callback_pending {
+            wl_surface.frame(qh, wl_surface.clone());
+            self.frame_callback_pending = true;
+        }
         wl_surface.commit();
     }
 }
@@ -335,7 +350,7 @@ impl<A: WindowApp + 'static> CompositorHandler for WaylandWindowState<A> {
     fn scale_factor_changed(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         surface: &wl_surface::WlSurface,
         new_factor: i32,
     ) {
@@ -345,7 +360,7 @@ impl<A: WindowApp + 'static> CompositorHandler for WaylandWindowState<A> {
             self.app
                 .on_resize(self.logical_width, self.logical_height, self.scale_factor);
             if !self.first_configure {
-                self.draw();
+                self.draw(qh);
             }
         }
     }
@@ -362,16 +377,25 @@ impl<A: WindowApp + 'static> CompositorHandler for WaylandWindowState<A> {
     fn frame(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         _surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
+        self.frame_callback_pending = false;
+        let now = std::time::Instant::now();
+        let dt_ms = match self.last_frame_instant.replace(now) {
+            Some(prev) => (now.saturating_duration_since(prev).as_secs_f32() * 1000.0).min(100.0),
+            None => 1000.0 / 60.0,
+        };
+        if self.app.tick(dt_ms) && !self.first_configure {
+            self.draw(qh);
+        }
     }
 
     fn surface_enter(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         surface: &wl_surface::WlSurface,
         output: &wl_output::WlOutput,
     ) {
@@ -385,7 +409,7 @@ impl<A: WindowApp + 'static> CompositorHandler for WaylandWindowState<A> {
                 self.app
                     .on_resize(self.logical_width, self.logical_height, self.scale_factor);
                 if !self.first_configure {
-                    self.draw();
+                    self.draw(qh);
                 }
             }
         }
@@ -439,7 +463,7 @@ impl<A: WindowApp + 'static> WindowHandler for WaylandWindowState<A> {
     fn configure(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         _window: &Window,
         configure: WindowConfigure,
         _serial: u32,
@@ -468,9 +492,9 @@ impl<A: WindowApp + 'static> WindowHandler for WaylandWindowState<A> {
 
         if self.first_configure {
             self.first_configure = false;
-            self.draw();
+            self.draw(qh);
         } else if size_changed {
-            self.draw();
+            self.draw(qh);
         }
     }
 }
@@ -529,7 +553,7 @@ impl<A: WindowApp + 'static> PointerHandler for WaylandWindowState<A> {
     fn pointer_frame(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         _pointer: &wl_pointer::WlPointer,
         events: &[PointerEvent],
     ) {
@@ -566,7 +590,7 @@ impl<A: WindowApp + 'static> PointerHandler for WaylandWindowState<A> {
         }
 
         if needs_redraw && !self.first_configure {
-            self.draw();
+            self.draw(qh);
         }
     }
 }
@@ -597,7 +621,7 @@ impl<A: WindowApp + 'static> KeyboardHandler for WaylandWindowState<A> {
     fn press_key(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
         _serial: u32,
         event: KeyEvent,
@@ -610,14 +634,14 @@ impl<A: WindowApp + 'static> KeyboardHandler for WaylandWindowState<A> {
             modifiers: self.modifiers,
         };
         if self.app.on_key_event(mapped) && !self.first_configure {
-            self.draw();
+            self.draw(qh);
         }
     }
 
     fn release_key(
         &mut self,
         _conn: &Connection,
-        _qh: &QueueHandle<Self>,
+        qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
         _serial: u32,
         event: KeyEvent,
@@ -630,7 +654,7 @@ impl<A: WindowApp + 'static> KeyboardHandler for WaylandWindowState<A> {
             modifiers: self.modifiers,
         };
         if self.app.on_key_event(mapped) && !self.first_configure {
-            self.draw();
+            self.draw(qh);
         }
     }
 
@@ -816,5 +840,58 @@ mod tests {
         assert!(app.on_key_event(release.clone()));
 
         assert_eq!(app.key_events, vec![press, release]);
+    }
+
+    #[test]
+    fn window_app_tick_default_and_custom_animation() {
+        let mut default_app = MockWindowApp::new();
+        assert!(!default_app.tick(16.0));
+
+        struct AnimatedApp {
+            ticker: crate::motion::AnimationTicker,
+        }
+
+        impl WindowApp for AnimatedApp {
+            fn title(&self) -> &str {
+                "Animated"
+            }
+
+            fn initial_size(&self) -> (u32, u32) {
+                (320, 240)
+            }
+
+            fn render(&mut self, ctx: &RenderContext) -> Result<Pixmap, ThemeError> {
+                Pixmap::new(ctx.physical_width, ctx.physical_height)
+                    .ok_or_else(|| ThemeError::Render("pixmap alloc failed".to_string()))
+            }
+
+            fn on_pointer_event(&mut self, _event: WindowPointerEvent) -> bool {
+                false
+            }
+
+            fn on_key_event(&mut self, _event: WindowKeyEvent) -> bool {
+                false
+            }
+
+            fn on_resize(&mut self, _width: u32, _height: u32, _scale_factor: f32) {}
+
+            fn tick(&mut self, dt_ms: f32) -> bool {
+                self.ticker.tick(dt_ms)
+            }
+        }
+
+        let mut anim = AnimatedApp {
+            ticker: crate::motion::AnimationTicker::new(),
+        };
+        anim.ticker.insert_tween(
+            "fade",
+            crate::motion::Tween::new(0.0, 1.0, 100.0, crate::motion::Curve::Linear),
+        );
+
+        assert!(anim.tick(50.0));
+        assert!((anim.ticker.tween_value("fade").unwrap() - 0.5).abs() < 1e-4);
+        assert!(anim.tick(50.0));
+        assert!((anim.ticker.tween_value("fade").unwrap() - 1.0).abs() < 1e-4);
+        assert!(!anim.tick(16.0));
     }
 }
