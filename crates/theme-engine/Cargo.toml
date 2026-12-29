@@ -13,3 +13,4 @@ notify = { workspace = true }
 cosmic-text = { workspace = true }
 resvg = { workspace = true }
 tiny-skia = { workspace = true }
+smithay-client-toolkit = { workspace = true }

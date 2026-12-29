@@ -7,6 +7,7 @@ pub mod renderer;
 pub mod sync;
 pub mod text;
 pub mod vector;
+pub mod window_kit;
 
 pub use error::ThemeError;
 pub use loader::{ThemeLoader, ThemeReloadEvent, ThemeWatcher};
@@ -22,6 +23,10 @@ pub use text::{RasterizedText, TextEngine, TextMetrics, TextStyle};
 pub use vector::{
     IconCache, VectorThemeRenderer, draw_aero_glass_highlight, draw_aqua_pill, draw_plastik_bevel,
     draw_window_buttons,
+};
+pub use window_kit::{
+    WindowApp, WindowHost, WindowKeyEvent, WindowKeyState, WindowModifiers, WindowPointerButton,
+    WindowPointerEvent, WindowPointerKind,
 };
 
 #[cfg(test)]
