@@ -1663,10 +1663,34 @@ fn handle_input_event(
                 return;
             }
 
-            let surface_under = state.space.element_under(pos).and_then(|(window, loc)| {
-                window
-                    .surface_under(pos - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
-                    .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+            // Hit-test wlr-layer-shell surfaces (`shell-kicker` panel & popup menus on Overlay/Top)
+            // BEFORE regular windows in `state.space` so clicking the K orb or menus always works.
+            let layer_surface_under = state.space.outputs().next().and_then(|out| {
+                let layer_map = smithay::desktop::layer_map_for_output(out);
+                for layer in [
+                    smithay::wayland::shell::wlr_layer::Layer::Overlay,
+                    smithay::wayland::shell::wlr_layer::Layer::Top,
+                    smithay::wayland::shell::wlr_layer::Layer::Bottom,
+                ] {
+                    if let Some(surface) = layer_map.layer_under(layer, pos)
+                        && let Some(geo) = layer_map.layer_geometry(surface)
+                        && let Some((s, s_loc)) = surface.surface_under(
+                            pos - geo.loc.to_f64(),
+                            smithay::desktop::WindowSurfaceType::ALL,
+                        )
+                    {
+                        return Some((s, (s_loc + geo.loc).to_f64()));
+                    }
+                }
+                None
+            });
+
+            let surface_under = layer_surface_under.or_else(|| {
+                state.space.element_under(pos).and_then(|(window, loc)| {
+                    window
+                        .surface_under(pos - loc.to_f64(), smithay::desktop::WindowSurfaceType::ALL)
+                        .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+                })
             });
 
             if let Some(pointer) = state.pointer.clone() {
