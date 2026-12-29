@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--14-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--15-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -23,6 +23,7 @@
   <a href="#-why-krystal">Why Krystal?</a> •
   <a href="#-themes--aero-materiality">Themes</a> •
   <a href="#-everything-built-in">Built-In Apps</a> •
+  <a href="#-keybindings--customization">Keybindings</a> •
   <a href="#-ai-hub-voice--omarchy-cli">AI & Voice</a> •
   <a href="#-multi-distro-packages">Packages</a> •
   <a href="#-architecture">Architecture</a>
@@ -110,6 +111,38 @@ Switching themes (`kde35 theme set frutiger-aero`) hot-reloads the compositor, s
 
 ---
 
+## ⌨️ Keybindings & Customization
+
+All compositor and shell shortcuts are **non-hardcoded** and user-customizable via **`~/.config/krystal/bindings.toml`** (auto-generated on first run by `kde35 init`) or Hyprland-style **`~/.config/krystal/bindings.conf`** (system defaults are also shipped in `/usr/share/kde35-rs/config/`).
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Super+Return` | Launch terminal (`ghostty` / `kitty` / `$TERMINAL`) |
+| `Alt+F2` / `Super+Space` | Open **KRunner AI** command & MCP launcher |
+| `Super+Alt+Space` | Open **Power User Menu** |
+| `Super+D` | Toggle **Superwhisper** voice dictation |
+| `Super+Q` | Close active window |
+| `Super+T` / `Super+F` / `Super+Shift+F` | Toggle workspace tiling / fullscreen / floating |
+| `Super+Arrows` / `Super+Shift+Arrows` | Focus / move windows across tiling slots |
+| `Alt+Tab` | Open **Window Switcher** |
+| `Super+1..8` / `Super+Shift+1..8` | Switch to / move window to Virtual Desktop `1..8` |
+| `Ctrl+Alt+Left` / `Right` | Cycle previous / next Virtual Desktop |
+| `Super+L` | Lock session (`ext-session-lock-v1`) |
+| `Print` / `Shift+Print` | Area / full-screen screenshot (`kde35 shot`) |
+| `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Adjust master volume / mute |
+| `XF86AudioPlay` / `Next` / `Prev` | Media playback controls (MPRIS2) |
+
+Example `~/.config/krystal/bindings.conf` (Hyprland-style):
+```ini
+bind = SUPER, Return, exec, ghostty
+bind = SUPER, Q, close_window
+bind = ALT, F2, krunner
+bind = SUPER, Space, krunner
+bind = SUPER ALT, Space, power_menu
+```
+
+---
+
 ## 🤖 AI Hub, Voice & Omarchy CLI
 
 - **KRunner AI (`Alt+F2` / `Super+Space`):** Sub-50ms launcher routing apps, `calc-convert` / `quick-notes` / `system-toggle`, and multi-step natural language commands via **MCP (Model Context Protocol)**.
@@ -180,6 +213,7 @@ krystal/
 | **Phase 12 — Audio EQ, Displays, Voice & Repos** | PipeWire 10-band EQ (`kde35-audio`), HyprMon displays (`kde35-displays`), Superwhisper & Arch/Deb/RPM repos | ✅ Completed |
 | **Phase 13 — 10 Mini-Apps & Virtual Desktops** | `kde35-apps` (7 utilities + 3 games) + multi-monitor virtual desktops with 5 selectable animations | ✅ Completed |
 | **Phase 14 — Krystal Control Center (`KControl`)** | Unified KDE 3.5-style Settings & System Control Center (`kde35-control`, `kde35 control`) | ✅ Completed |
+| **Phase 15 — Configurable Keybindings** | Hyprland-style `~/.config/krystal/bindings.toml` & `bindings.conf`, `kde35 init` generation, Control Center reference & package config | ✅ Completed |
 
 ---
 

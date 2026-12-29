@@ -1199,9 +1199,30 @@ impl ControlCenterApp {
                     cfg.keyboard_layout.as_str(),
                     ControlAction::CycleKeyboardLayout,
                 ),
-                SettingRow::info("K-Menu / Launcher", "Super / Alt+F1"),
-                SettingRow::info("Voice & AI Hub", "Super+D"),
-                SettingRow::info("Switch Virtual Desktop", "Ctrl+Alt+Left / Right"),
+                SettingRow::info(
+                    "Keybindings Config",
+                    "~/.config/krystal/bindings.toml / bindings.conf",
+                ),
+                SettingRow::info(
+                    "Terminal & Launcher",
+                    "Super+Return Terminal | Alt+F2 / Super+Space KRunner",
+                ),
+                SettingRow::info(
+                    "Window Management",
+                    "Super+Q Close | Super+T/F/Arrows Tiling | Alt+Tab Switcher",
+                ),
+                SettingRow::info(
+                    "Virtual Desktops",
+                    "Super+1..8 Switch | Ctrl+Alt+Arrows Prev/Next",
+                ),
+                SettingRow::info(
+                    "Session & System",
+                    "Super+Alt+Space Power Menu | Super+L Lock | Print Screenshot",
+                ),
+                SettingRow::info(
+                    "Voice & Media",
+                    "Super+D Superwhisper | XF86Audio* Volume/Media",
+                ),
             ],
             ControlCategory::Session => vec![
                 SettingRow::interactive(
@@ -1827,5 +1848,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn input_category_displays_keybindings_path_and_summary() {
+        let path = temp_config_path("input-keybinds");
+        let app = ControlCenterApp::with_config_path(ThemeManifest::plastik_2026(), path.clone());
+        let rows = app.build_category_rows(ControlCategory::Input);
+        let summary: String = rows
+            .iter()
+            .map(|r| format!("{}: {}", r.label, r.value))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        for expected in [
+            "~/.config/krystal/bindings.toml",
+            "bindings.conf",
+            "Super+Return",
+            "Super+Q",
+            "Super+1..8",
+            "Super+T/F/Arrows",
+            "Alt+Tab",
+            "Alt+F2",
+            "Super+Space",
+            "Super+Alt+Space",
+            "Super+D",
+            "Super+L",
+            "Print",
+            "XF86Audio*",
+        ] {
+            assert!(
+                summary.contains(expected),
+                "Input category missing '{expected}' in:\n{summary}"
+            );
+        }
+
+        let _ = fs::remove_file(&path);
     }
 }

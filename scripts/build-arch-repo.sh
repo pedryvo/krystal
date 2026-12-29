@@ -155,6 +155,12 @@ install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/themes"
 install -Dm644 "${REPO_ROOT}/themes/"*.toml "${STAGE_DIR}/usr/share/kde35-rs/themes/"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/plugins"
 cp -a "${REPO_ROOT}/plugins/." "${STAGE_DIR}/usr/share/kde35-rs/plugins/"
+install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/config"
+for cfg in bindings.toml bindings.conf; do
+    if [[ -f "${REPO_ROOT}/config/${cfg}" ]]; then
+        install -Dm644 "${REPO_ROOT}/config/${cfg}" "${STAGE_DIR}/usr/share/kde35-rs/config/${cfg}"
+    fi
+done
 install -Dm644 "${REPO_ROOT}/LICENSE" \
     "${STAGE_DIR}/usr/share/licenses/${PKG_NAME}/LICENSE"
 

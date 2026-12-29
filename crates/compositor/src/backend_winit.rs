@@ -42,6 +42,7 @@ use crate::{
         PointerOutcome, SsdWindowTarget, XwaylandLaunchReason,
     },
     ipc::{IpcServer, parse_hex_color},
+    keybinds::KeybindAction,
     render_pipeline::{
         CompositorRenderPipeline, CursorBuffer, CursorThemeManager, KawasePassScheduler,
         cursor_shape_from_hit_target, cursor_shape_from_resize_edge,
@@ -81,6 +82,8 @@ pub enum LiveKeyOutcome {
     GlobalShortcut(GlobalShortcut),
     /// Tiling/window-management action dispatched via [`InputRouter`] -> [`crate::tiling::TilingEngine`].
     Tiling(ActionOutcome),
+    /// Configurable keybinding action dispatched via [`crate::keybinds::KeybindRegistry`].
+    KeybindAction(KeybindAction),
     /// Key event was not consumed by the compositor and should be forwarded to the focused client.
     ForwardToClient,
 }
@@ -550,6 +553,13 @@ impl LiveCompositorRuntime {
                 self.apply_tiling_outcome(state, &outcome);
                 LiveKeyOutcome::Tiling(outcome)
             }
+            KeyDispatchOutcome::Action(KeybindAction::SwitcherNext) => {
+                self.handle_alt_tab(state, false, now)
+            }
+            KeyDispatchOutcome::Action(KeybindAction::SwitcherPrev) => {
+                self.handle_alt_tab(state, true, now)
+            }
+            KeyDispatchOutcome::Action(action) => LiveKeyOutcome::KeybindAction(action),
             KeyDispatchOutcome::Unhandled => LiveKeyOutcome::ForwardToClient,
         }
     }
@@ -1185,12 +1195,62 @@ fn keysym_to_input_key(sym: Keysym) -> InputKey {
         Keysym::Right => InputKey::Right,
         Keysym::Up => InputKey::Up,
         Keysym::Down => InputKey::Down,
+        Keysym::Return | Keysym::KP_Enter => InputKey::Return,
+        Keysym::Escape => InputKey::Escape,
+        Keysym::Tab | Keysym::ISO_Left_Tab => InputKey::Tab,
+        Keysym::space => InputKey::Space,
+        Keysym::Print | Keysym::Sys_Req => InputKey::Print,
+        Keysym::BackSpace => InputKey::BackSpace,
+        Keysym::Delete => InputKey::Delete,
+        Keysym::F1 => InputKey::F1,
+        Keysym::F2 => InputKey::F2,
+        Keysym::F3 => InputKey::F3,
+        Keysym::F4 => InputKey::F4,
+        Keysym::F5 => InputKey::F5,
+        Keysym::F6 => InputKey::F6,
+        Keysym::F7 => InputKey::F7,
+        Keysym::F8 => InputKey::F8,
+        Keysym::F9 => InputKey::F9,
+        Keysym::F10 => InputKey::F10,
+        Keysym::F11 => InputKey::F11,
+        Keysym::F12 => InputKey::F12,
         Keysym::t | Keysym::T => InputKey::KeyT,
         Keysym::f | Keysym::F => InputKey::KeyF,
         Keysym::d | Keysym::D => InputKey::KeyD,
-        Keysym::F2 => InputKey::F2,
-        Keysym::space => InputKey::Space,
-        other => InputKey::Other(other.raw()),
+        Keysym::q | Keysym::Q => InputKey::KeyQ,
+        Keysym::e | Keysym::E => InputKey::KeyE,
+        Keysym::c | Keysym::C => InputKey::KeyC,
+        Keysym::m | Keysym::M => InputKey::KeyM,
+        Keysym::l | Keysym::L => InputKey::KeyL,
+        Keysym::s | Keysym::S => InputKey::KeyS,
+        Keysym::r | Keysym::R => InputKey::KeyR,
+        Keysym::_0 => InputKey::Digit(0),
+        Keysym::_1 => InputKey::Digit(1),
+        Keysym::_2 => InputKey::Digit(2),
+        Keysym::_3 => InputKey::Digit(3),
+        Keysym::_4 => InputKey::Digit(4),
+        Keysym::_5 => InputKey::Digit(5),
+        Keysym::_6 => InputKey::Digit(6),
+        Keysym::_7 => InputKey::Digit(7),
+        Keysym::_8 => InputKey::Digit(8),
+        Keysym::_9 => InputKey::Digit(9),
+        Keysym::XF86_AudioRaiseVolume => InputKey::XF86AudioRaiseVolume,
+        Keysym::XF86_AudioLowerVolume => InputKey::XF86AudioLowerVolume,
+        Keysym::XF86_AudioMute => InputKey::XF86AudioMute,
+        Keysym::XF86_AudioPlay => InputKey::XF86AudioPlay,
+        Keysym::XF86_AudioNext => InputKey::XF86AudioNext,
+        Keysym::XF86_AudioPrev => InputKey::XF86AudioPrev,
+        Keysym::XF86_MonBrightnessUp => InputKey::XF86MonBrightnessUp,
+        Keysym::XF86_MonBrightnessDown => InputKey::XF86MonBrightnessDown,
+        other => {
+            if let Some(ch) = other.key_char()
+                && ch.is_ascii_alphabetic()
+            {
+                InputKey::Char(ch.to_ascii_lowercase())
+            } else {
+                InputKey::Other(other.raw())
+            }
+        }
     }
 }
 

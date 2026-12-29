@@ -102,6 +102,14 @@ package() {
   install -dm755 "${pkgdir}/usr/share/kde35-rs/plugins"
   cp -a plugins/. "${pkgdir}/usr/share/kde35-rs/plugins/"
 
+  # Default keybindings configuration
+  install -dm755 "${pkgdir}/usr/share/kde35-rs/config"
+  for cfg in config/bindings.toml config/bindings.conf; do
+    if [[ -f "${cfg}" ]]; then
+      install -Dm644 "${cfg}" "${pkgdir}/usr/share/kde35-rs/${cfg}"
+    fi
+  done
+
   # License
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

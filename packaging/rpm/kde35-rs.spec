@@ -69,9 +69,15 @@ install -Dm644 %{_sourcedir}/payload/packaging/kde35-rs.desktop %{buildroot}%{_d
 install -Dm644 %{_sourcedir}/payload/packaging/portals.conf %{buildroot}%{_datadir}/xdg-desktop-portal/kde35-rs-portals.conf
 install -Dm644 %{_sourcedir}/payload/packaging/applications/*.desktop %{buildroot}%{_datadir}/applications/
 
-# Themes & built-in plugins
+# Themes, built-in plugins & default keybindings config
 install -Dm644 %{_sourcedir}/payload/themes/*.toml %{buildroot}%{_datadir}/kde35-rs/themes/
 cp -a %{_sourcedir}/payload/plugins/. %{buildroot}%{_datadir}/kde35-rs/plugins/
+install -dm755 %{buildroot}%{_datadir}/kde35-rs/config
+for cfg in bindings.toml bindings.conf; do
+    if [ -f "%{_sourcedir}/payload/config/${cfg}" ]; then
+        install -Dm644 "%{_sourcedir}/payload/config/${cfg}" "%{buildroot}%{_datadir}/kde35-rs/config/${cfg}"
+    fi
+done
 
 # Build dynamic file manifest so optional Phase 10-12 binaries are included when present
 : > %{_builddir}/kde35-rs.files

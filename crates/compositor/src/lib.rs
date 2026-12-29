@@ -7,6 +7,7 @@ pub mod compat;
 pub mod displays;
 pub mod input_router;
 pub mod ipc;
+pub mod keybinds;
 pub mod render_pipeline;
 pub mod session_lock;
 pub mod ssd;
