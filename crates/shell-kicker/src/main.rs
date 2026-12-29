@@ -340,6 +340,8 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
         toast_renderer,
         popup_overlay: None,
         toast_overlay: None,
+        quick_settings_open: false,
+        quick_settings_state: shell_kicker::quick_settings::QuickSettingsState::default(),
         _daemons: daemons,
         first_configure: true,
         exit: false,
@@ -418,6 +420,7 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
 enum ActivePopupKind {
     CascadeMenu,
     PowerUserMenu,
+    QuickSettings,
 }
 
 struct OverlaySurface {
@@ -445,6 +448,8 @@ struct WaylandKickerApp {
     toast_renderer: NotificationToastRenderer,
     popup_overlay: Option<(ActivePopupKind, OverlaySurface)>,
     toast_overlay: Option<OverlaySurface>,
+    quick_settings_open: bool,
+    quick_settings_state: shell_kicker::quick_settings::QuickSettingsState,
     _daemons: BackgroundDaemonsHandle,
     first_configure: bool,
     exit: bool,
@@ -475,11 +480,16 @@ fn dispatch_shell_action(action: &ShellActionEvent) {
     }
 }
 
-fn desired_popup(controller: &KickerShellController) -> Option<ActivePopupKind> {
+fn desired_popup(
+    controller: &KickerShellController,
+    quick_settings_open: bool,
+) -> Option<ActivePopupKind> {
     if controller.power_menu().is_open() {
         Some(ActivePopupKind::PowerUserMenu)
     } else if controller.cascade_menu().is_open() {
         Some(ActivePopupKind::CascadeMenu)
+    } else if quick_settings_open {
+        Some(ActivePopupKind::QuickSettings)
     } else {
         None
     }
@@ -488,6 +498,7 @@ fn desired_popup(controller: &KickerShellController) -> Option<ActivePopupKind> 
 fn render_popup_pixmap(
     controller: &mut KickerShellController,
     kind: ActivePopupKind,
+    quick_settings_state: &shell_kicker::quick_settings::QuickSettingsState,
 ) -> Result<Option<Pixmap>> {
     match kind {
         ActivePopupKind::CascadeMenu => {
@@ -495,6 +506,9 @@ fn render_popup_pixmap(
             controller.render_menu_style_offscreen(menu_cfg.menu_shell_style)
         }
         ActivePopupKind::PowerUserMenu => controller.render_power_menu_offscreen(),
+        ActivePopupKind::QuickSettings => controller
+            .render_quick_settings_offscreen(quick_settings_state)
+            .map(Some),
     }
 }
 
@@ -616,14 +630,15 @@ impl WaylandKickerApp {
         if !overlay.configured {
             return;
         }
-        let pixmap = match render_popup_pixmap(&mut self.controller, kind) {
-            Ok(Some(p)) => p,
-            Ok(None) => return,
-            Err(err) => {
-                warn!(error = %err, ?kind, "failed to render popup overlay");
-                return;
-            }
-        };
+        let pixmap =
+            match render_popup_pixmap(&mut self.controller, kind, &self.quick_settings_state) {
+                Ok(Some(p)) => p,
+                Ok(None) => return,
+                Err(err) => {
+                    warn!(error = %err, ?kind, "failed to render popup overlay");
+                    return;
+                }
+            };
         attach_pixmap_to_surface(
             &mut self.pool,
             overlay.layer.wl_surface(),
@@ -634,7 +649,7 @@ impl WaylandKickerApp {
     }
 
     fn sync_popup_overlay(&mut self, qh: &QueueHandle<Self>) {
-        let Some(kind) = desired_popup(&self.controller) else {
+        let Some(kind) = desired_popup(&self.controller, self.quick_settings_open) else {
             self.popup_overlay = None;
             return;
         };
@@ -642,17 +657,18 @@ impl WaylandKickerApp {
         let needs_create = !matches!(self.popup_overlay, Some((active, _)) if active == kind);
         if needs_create {
             let scale = self.controller.panel().scale_factor().max(0.1);
-            let pixmap = match render_popup_pixmap(&mut self.controller, kind) {
-                Ok(Some(p)) => p,
-                Ok(None) => {
-                    self.popup_overlay = None;
-                    return;
-                }
-                Err(err) => {
-                    warn!(error = %err, ?kind, "failed to render popup overlay");
-                    return;
-                }
-            };
+            let pixmap =
+                match render_popup_pixmap(&mut self.controller, kind, &self.quick_settings_state) {
+                    Ok(Some(p)) => p,
+                    Ok(None) => {
+                        self.popup_overlay = None;
+                        return;
+                    }
+                    Err(err) => {
+                        warn!(error = %err, ?kind, "failed to render popup overlay");
+                        return;
+                    }
+                };
             let logical_w = ((pixmap.width() as f32) / scale).round().max(1.0) as u32;
             let logical_h = ((pixmap.height() as f32) / scale).round().max(1.0) as u32;
 
@@ -690,6 +706,14 @@ impl WaylandKickerApp {
                         "krystal-kicker-power-menu",
                         Anchor::empty(),
                         KeyboardInteractivity::Exclusive,
+                        0,
+                        0,
+                        0,
+                    ),
+                    ActivePopupKind::QuickSettings => (
+                        "krystal-kicker-quick-settings",
+                        Anchor::BOTTOM | Anchor::RIGHT,
+                        KeyboardInteractivity::OnDemand,
                         0,
                         0,
                         0,
@@ -1035,17 +1059,42 @@ impl PointerHandler for WaylandKickerApp {
             if is_popup_surface {
                 if let PointerEventKind::Press { button, .. } = event.kind
                     && button == BTN_LEFT
-                    && let Some(action) = self
+                {
+                    if matches!(
+                        self.popup_overlay,
+                        Some((ActivePopupKind::QuickSettings, _))
+                    ) {
+                        if let Some(qs_action) =
+                            shell_kicker::quick_settings::handle_quick_settings_click(
+                                &mut self.quick_settings_state,
+                                event.position.0,
+                                event.position.1,
+                            )
+                        {
+                            if qs_action
+                                == shell_kicker::quick_settings::QuickSettingsClickAction::OpenControlCenter
+                            {
+                                let _ = std::process::Command::new("krystal-control")
+                                    .stdin(std::process::Stdio::null())
+                                    .stdout(std::process::Stdio::null())
+                                    .stderr(std::process::Stdio::null())
+                                    .spawn();
+                                self.quick_settings_open = false;
+                            }
+                            sync_popup = true;
+                        }
+                    } else if let Some(action) = self
                         .controller
                         .handle_popup_pointer_click(event.position.0, event.position.1)
-                {
-                    debug!(?action, "popup overlay action");
-                    if matches!(action, ShellActionEvent::ThemeSwitched { .. }) {
-                        self.toast_renderer
-                            .set_theme(self.controller.panel().manifest().clone());
+                    {
+                        debug!(?action, "popup overlay action");
+                        if matches!(action, ShellActionEvent::ThemeSwitched { .. }) {
+                            self.toast_renderer
+                                .set_theme(self.controller.panel().manifest().clone());
+                        }
+                        sync_popup = true;
+                        needs_redraw = true;
                     }
-                    sync_popup = true;
-                    needs_redraw = true;
                 }
                 continue;
             }
@@ -1073,17 +1122,36 @@ impl PointerHandler for WaylandKickerApp {
                     }
                 }
                 PointerEventKind::Press { button, .. } if button == BTN_LEFT => {
+                    let panel_w = (self.controller.panel().logical_width() as f64).max(1.0);
+                    let clicked_tray_area = event.position.0 >= (panel_w - 220.0);
                     if let Some(action) = self
                         .controller
                         .handle_pointer_click(event.position.0, event.position.1)
                     {
                         debug!(?action, "kicker slot action");
-                        dispatch_shell_action(&action);
+                        if matches!(action, ShellActionEvent::TrayItemClicked { .. }) {
+                            self.quick_settings_open = !self.quick_settings_open;
+                            if self.quick_settings_open {
+                                self.quick_settings_state =
+                                    shell_kicker::quick_settings::QuickSettingsState::probe_system(
+                                    );
+                            }
+                        } else {
+                            self.quick_settings_open = false;
+                            dispatch_shell_action(&action);
+                        }
                         let cfg = self.controller.panel().layer_config();
                         self.layer
                             .set_keyboard_interactivity(cfg.keyboard_interactivity);
                         sync_popup = true;
                         needs_redraw = true;
+                    } else if clicked_tray_area {
+                        self.quick_settings_open = !self.quick_settings_open;
+                        if self.quick_settings_open {
+                            self.quick_settings_state =
+                                shell_kicker::quick_settings::QuickSettingsState::probe_system();
+                        }
+                        sync_popup = true;
                     }
                 }
                 _ => {}
@@ -1237,7 +1305,17 @@ mod tests {
         )
         .expect("controller init");
 
-        assert!(desired_popup(&ctrl).is_none());
+        let qs = shell_kicker::quick_settings::QuickSettingsState::default();
+        assert!(desired_popup(&ctrl, false).is_none());
+        assert_eq!(
+            desired_popup(&ctrl, true),
+            Some(ActivePopupKind::QuickSettings)
+        );
+        let qs_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::QuickSettings, &qs)
+            .expect("quick settings render")
+            .expect("quick settings pixmap should be Some when open");
+        assert!(qs_pixmap.width() > 0 && qs_pixmap.height() > 0);
+        assert!(qs_pixmap.data().iter().any(|&b| b != 0));
 
         // Click K-button to open CascadeMenu.
         let ctx = ctrl.panel().render_context();
@@ -1246,8 +1324,11 @@ mod tests {
         let ky = (layout.k_button.y as f64 + 4.0) / 1.5;
         ctrl.handle_pointer_click(kx, ky);
 
-        assert_eq!(desired_popup(&ctrl), Some(ActivePopupKind::CascadeMenu));
-        let cascade_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::CascadeMenu)
+        assert_eq!(
+            desired_popup(&ctrl, false),
+            Some(ActivePopupKind::CascadeMenu)
+        );
+        let cascade_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::CascadeMenu, &qs)
             .expect("cascade render")
             .expect("cascade pixmap should be Some when open");
         assert!(cascade_pixmap.width() > 0 && cascade_pixmap.height() > 0);
@@ -1255,8 +1336,11 @@ mod tests {
 
         // Super+Alt+Space opens PowerUserMenu and closes CascadeMenu.
         ctrl.handle_key_press(&ShellKeyEvent::super_alt_space());
-        assert_eq!(desired_popup(&ctrl), Some(ActivePopupKind::PowerUserMenu));
-        let power_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::PowerUserMenu)
+        assert_eq!(
+            desired_popup(&ctrl, false),
+            Some(ActivePopupKind::PowerUserMenu)
+        );
+        let power_pixmap = render_popup_pixmap(&mut ctrl, ActivePopupKind::PowerUserMenu, &qs)
             .expect("power render")
             .expect("power pixmap should be Some when open");
         assert!(power_pixmap.width() > 0 && power_pixmap.height() > 0);

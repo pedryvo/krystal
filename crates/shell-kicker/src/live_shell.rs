@@ -827,6 +827,21 @@ impl KickerShellController {
         Some(event)
     }
 
+    /// Renders the Windows 11-style Quick Settings popover offscreen.
+    pub fn render_quick_settings_offscreen(
+        &mut self,
+        state: &crate::quick_settings::QuickSettingsState,
+    ) -> Result<Pixmap> {
+        let scale = self.panel.scale_factor();
+        let manifest = self.panel.manifest().clone();
+        crate::quick_settings::render_quick_settings_pixmap(
+            state,
+            &manifest,
+            &mut self.text_engine,
+            scale,
+        )
+    }
+
     /// Renders the currently configured [`theme_engine::MenuShellStyle`] offscreen.
     /// Returns `Ok(None)` when the menu is closed.
     pub fn render_menu_style_offscreen(

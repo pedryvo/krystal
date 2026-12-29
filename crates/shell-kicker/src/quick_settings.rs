@@ -240,6 +240,93 @@ fn draw_text(
     }
 }
 
+/// Action emitted when clicking a control inside the Quick Settings popover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickSettingsClickAction {
+    StateChanged,
+    OpenControlCenter,
+    Screenshot,
+}
+
+/// Logical-coordinate hit-testing for toggles, sliders, and footer inside Quick Settings.
+pub fn handle_quick_settings_click(
+    state: &mut QuickSettingsState,
+    lx: f64,
+    ly: f64,
+) -> Option<QuickSettingsClickAction> {
+    let (lw, lh) = QUICK_SETTINGS_LOGICAL_SIZE;
+    let pad = 10.0;
+    let inner_x = pad + 14.0;
+    let inner_y = pad + 14.0;
+    let inner_w = lw as f64 - inner_x * 2.0;
+    let gap = 10.0;
+    let tile_w = (inner_w - gap * 2.0) / 3.0;
+    let tile_h = 62.0;
+
+    // 2×3 toggle grid.
+    for i in 0..6usize {
+        let col = (i % 3) as f64;
+        let row = (i / 3) as f64;
+        let tx = inner_x + col * (tile_w + gap);
+        let ty = inner_y + row * (tile_h + gap);
+        if lx >= tx && lx <= tx + tile_w && ly >= ty && ly <= ty + tile_h {
+            return match i {
+                0 => {
+                    state.toggle_wifi();
+                    Some(QuickSettingsClickAction::StateChanged)
+                }
+                1 => {
+                    state.toggle_bluetooth();
+                    Some(QuickSettingsClickAction::StateChanged)
+                }
+                2 => {
+                    state.dnd_enabled = !state.dnd_enabled;
+                    Some(QuickSettingsClickAction::StateChanged)
+                }
+                3 => {
+                    state.night_light_enabled = !state.night_light_enabled;
+                    Some(QuickSettingsClickAction::StateChanged)
+                }
+                4 => {
+                    state.cycle_power_profile();
+                    Some(QuickSettingsClickAction::StateChanged)
+                }
+                _ => {
+                    state.launch_screenshot();
+                    Some(QuickSettingsClickAction::Screenshot)
+                }
+            };
+        }
+    }
+
+    // Sliders: Volume & Brightness.
+    let sliders_y = inner_y + (tile_h + gap) * 2.0 + 18.0;
+    let track_x = inner_x + 26.0;
+    let track_w = inner_w - 64.0;
+    for i in 0..2usize {
+        let sy = sliders_y + (i as f64) * 52.0;
+        if lx >= track_x && lx <= track_x + track_w && ly >= sy + 6.0 && ly <= sy + 32.0 {
+            let pct = (((lx - track_x) / track_w) * 100.0)
+                .round()
+                .clamp(0.0, 100.0) as u8;
+            if i == 0 {
+                state.set_volume(pct);
+            } else {
+                state.set_brightness(pct);
+            }
+            return Some(QuickSettingsClickAction::StateChanged);
+        }
+    }
+
+    // Footer gear button ("Open Control Center").
+    let footer_y = lh as f64 - pad - 42.0;
+    if lx >= inner_x + inner_w - 40.0 && lx <= inner_x + inner_w && ly >= footer_y {
+        return Some(QuickSettingsClickAction::OpenControlCenter);
+    }
+
+    None
+}
+
 /// Renders the Windows 11-style Quick Settings popover adapted to Aero or Metro tokens.
 pub fn render_quick_settings_pixmap(
     state: &QuickSettingsState,
