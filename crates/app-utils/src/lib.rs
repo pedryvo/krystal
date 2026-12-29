@@ -11,6 +11,7 @@ pub mod notes;
 pub mod registry;
 pub mod shot;
 pub mod sysmon;
+pub mod terminal;
 pub mod timer;
 mod ui_helpers;
 pub mod view;

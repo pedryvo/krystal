@@ -8,9 +8,15 @@ license.workspace = true
 name = "kde35-apps"
 path = "src/main.rs"
 
+[[bin]]
+name = "kde35-terminal"
+path = "src/bin/kde35-terminal.rs"
+
 [dependencies]
 theme-engine = { path = "../theme-engine" }
 kde35-protocol = { path = "../kde35-protocol" }
+
+libc = "0.2"
 
 tiny-skia = { workspace = true }
 resvg = { workspace = true }

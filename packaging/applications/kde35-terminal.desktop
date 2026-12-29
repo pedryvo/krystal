@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Krystal Konsole
+GenericName=Terminal Emulator
+Comment=Konsole 3.5-inspired Wayland terminal emulator for kde35-rs
+Exec=kde35-terminal
+TryExec=kde35-terminal
+Icon=konsole
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;konsole;pty;
+StartupNotify=true
