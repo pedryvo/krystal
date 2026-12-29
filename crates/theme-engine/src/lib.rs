@@ -3,6 +3,7 @@
 pub mod error;
 pub mod manifest;
 pub mod renderer;
+pub mod vector;
 
 pub use error::ThemeError;
 pub use manifest::{
@@ -11,6 +12,10 @@ pub use manifest::{
 };
 pub use renderer::{
     RenderContext, RenderRect, ScaledMetrics, SemanticSurface, SemanticWidget, ThemeRenderer,
+};
+pub use vector::{
+    IconCache, VectorThemeRenderer, draw_aero_glass_highlight, draw_aqua_pill, draw_plastik_bevel,
+    draw_window_buttons,
 };
 
 #[cfg(test)]
