@@ -84,6 +84,7 @@ CORE_BINS=(
 OPTIONAL_BINS=(
     "kde35-audio"
     "kde35-displays"
+    "kde35-apps"
     "dictation-superwhisper"
     "volume-mixer"
 )
@@ -124,7 +125,7 @@ trap 'rm -rf "${TOPDIR}"' EXIT
 
 mkdir -p "${TOPDIR}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 PAYLOAD_DIR="${TOPDIR}/SOURCES/payload"
-mkdir -p "${PAYLOAD_DIR}/binaries" "${PAYLOAD_DIR}/packaging" "${PAYLOAD_DIR}/themes" "${PAYLOAD_DIR}/plugins"
+mkdir -p "${PAYLOAD_DIR}/binaries" "${PAYLOAD_DIR}/packaging/applications" "${PAYLOAD_DIR}/themes" "${PAYLOAD_DIR}/plugins"
 
 for bin in "${CORE_BINS[@]}"; do
     install -Dm755 "${BINARIES_DIR}/${bin}" "${PAYLOAD_DIR}/binaries/${bin}"
@@ -138,6 +139,7 @@ done
 
 cp "${REPO_ROOT}/packaging/kde35-rs.desktop" "${PAYLOAD_DIR}/packaging/"
 cp "${REPO_ROOT}/packaging/portals.conf" "${PAYLOAD_DIR}/packaging/"
+cp "${REPO_ROOT}/packaging/applications/"*.desktop "${PAYLOAD_DIR}/packaging/applications/"
 cp "${REPO_ROOT}/themes/"*.toml "${PAYLOAD_DIR}/themes/"
 cp -a "${REPO_ROOT}/plugins/." "${PAYLOAD_DIR}/plugins/"
 cp "${REPO_ROOT}/LICENSE" "${PAYLOAD_DIR}/LICENSE"

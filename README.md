@@ -70,6 +70,7 @@ kde35-rs/
 │   ├── shell-kicker/   # wlr-layer-shell bottom panel (K-Menu, Power User menu, taskbar, clock, SNI systray)
 │   ├── app-files/      # Konqueror File Manager mode (no KHTML): 2-pane tree/grid, tabs, async ops, trash, AI diff
 │   ├── app-amarok/     # Amarok 1.4 music player: 3-pane layout, SQLite + lofty tags, rodio audio, MPRIS
+│   ├── app-utils/      # 10 classic KDE 3.5 mini-utilities & micro-games (`kde35-apps` launcher)
 │   ├── ai-hub/         # Unified AI & MCP daemon, KRunner AI (Alt+F2), global selection actions
 │   └── kde35-cli/      # Opinionated `kde35` CLI (themes, plugins, webapps, screenshots, snapshots, init)
 ├── themes/             # plastik.toml, liquid-glass.toml, aqua-fruit-2000.toml, frutiger-aero.toml
@@ -167,6 +168,23 @@ sudo dnf install ./rpm-repo/Packages/kde35-rs-*.rpm
 - **`kde35-displays` (HyprMonFG-Style Monitor Arrangement):** Run `kde35-displays` to visually arrange monitors, set fractional scaling (`1.0x`–`2.0x`), refresh rates, and primary display layout.
 - **`kde35 dictation` / `Super+D` (Superwhisper):** Press `Super+D` or run `kde35 dictation` to toggle Superwhisper voice-to-text dictation directly into the focused Wayland/Xwayland window.
 
+### 🧰 Mini-Utilities & Micro-Games (`kde35-apps`)
+
+Run `kde35-apps <name>` (or launch directly from K-Menu under **Utilities** and **Games**):
+
+| CLI Name | Title | Category | Crystal Icon | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `calc` | **KCalc** | Utilities | `app/accessories-calculator` | Scientific and desktop calculator |
+| `notes` | **KNotes** | Utilities | `app/kwrite` | Sticky notes and quick Markdown scratchpad |
+| `timer` | **KTimer** | Utilities | `app/clock` | Countdown timer, stopwatch, and Pomodoro |
+| `shot` | **KSnapshot** | Utilities | `app/camera` | Screenshot and region capture utility |
+| `view` | **KView** | Utilities | `mime/image` | Lightweight Crystal image viewer |
+| `sysmon` | **KSysGuard** | Utilities | `app/ksysguard` | System CPU, memory, and process monitor |
+| `colors` | **KColorChooser** | Utilities | `app/colors` | Color picker, palette, and hex/RGB inspector |
+| `mines` | **KMines** | Games | `app/clanbomber` | Classic KDE 3.5 Minesweeper |
+| `blocks` | **KBlocks** | Games | `app/package_games_arcade` | Classic falling-blocks puzzle game |
+| `memory` | **KMemory** | Games | `app/package_games_card` | Crystal card-matching memory game |
+
 ### 1. System Dependencies (Arch Linux / Omarchy)
 
 ```bash
@@ -221,6 +239,7 @@ kde35-session --backend drm --theme plastik --dry-run
 | **Phase 9 — Hardening & Packaging (V2)** | Wayland session lock, plugin/IPC sandboxing, i18n & accessibility, GitHub Actions CI & Arch/Omarchy `PKGBUILD` | 🚧 In Progress |
 | **Phase 11 — Session Runner (`kde35-session`)** | `kde35-session` supervisor (`--backend winit\|drm`, `--theme`, `--dry-run`, `--wayland-display`), universal toolkit env, SDDM `.desktop` & `PKGBUILD` integration | ✅ Completed |
 | **Phase 12 — Multi-Distro Packaging & Repos** | Arch (`PKGBUILD` + `repo-add`), Debian/Ubuntu (`dpkg-deb` + `apt-ftparchive`), Fedora (`rpmbuild` + `createrepo_c`), GitHub Actions `release-repos.yml` | ✅ Completed |
+| **Phase 13 — Mini-Utilities & Games (`kde35-apps`)** | 10 KDE 3.5-inspired mini-apps (`calc`, `notes`, `timer`, `shot`, `view`, `sysmon`, `colors`, `mines`, `blocks`, `memory`), `kde35-apps` CLI launcher, `.desktop` entries & packaging | ✅ Completed |
 
 ---
 

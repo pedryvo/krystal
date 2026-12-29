@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KView
+GenericName=Image Viewer
+Comment=Lightweight Crystal image viewer for kde35-rs
+Exec=kde35-apps view
+TryExec=kde35-apps
+Icon=mime/image
+Categories=Utility;
+Keywords=image;viewer;photo;picture;svg;png;
+StartupNotify=true

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KBlocks
+GenericName=Falling Blocks Puzzle
+Comment=Classic falling-blocks puzzle game for kde35-rs
+Exec=kde35-apps blocks
+TryExec=kde35-apps
+Icon=app/package_games_arcade
+Categories=Game;ArcadeGame;
+Keywords=blocks;tetris;arcade;puzzle;game;
+StartupNotify=true

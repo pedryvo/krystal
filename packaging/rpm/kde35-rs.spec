@@ -46,6 +46,7 @@ rm -rf %{buildroot}
 install -dm755 %{buildroot}%{_bindir}
 install -dm755 %{buildroot}%{_datadir}/wayland-sessions
 install -dm755 %{buildroot}%{_datadir}/xdg-desktop-portal
+install -dm755 %{buildroot}%{_datadir}/applications
 install -dm755 %{buildroot}%{_datadir}/kde35-rs/themes
 install -dm755 %{buildroot}%{_datadir}/kde35-rs/plugins
 
@@ -56,8 +57,8 @@ for bin in shell-kicker app-files app-amarok ai-hub kde35-cli kde35-session; do
 done
 ln -s kde35-cli %{buildroot}%{_bindir}/kde35
 
-# Optional / Phase 10-12 binaries
-for extra_bin in kde35-audio kde35-displays dictation-superwhisper volume-mixer; do
+# Optional / Phase 10-13 binaries
+for extra_bin in kde35-audio kde35-displays kde35-apps dictation-superwhisper volume-mixer; do
     if [ -f "%{_sourcedir}/payload/binaries/${extra_bin}" ]; then
         install -Dm755 "%{_sourcedir}/payload/binaries/${extra_bin}" "%{buildroot}%{_bindir}/${extra_bin}"
     fi
@@ -66,6 +67,7 @@ done
 # Wayland session & xdg-desktop-portal config
 install -Dm644 %{_sourcedir}/payload/packaging/kde35-rs.desktop %{buildroot}%{_datadir}/wayland-sessions/kde35-rs.desktop
 install -Dm644 %{_sourcedir}/payload/packaging/portals.conf %{buildroot}%{_datadir}/xdg-desktop-portal/kde35-rs-portals.conf
+install -Dm644 %{_sourcedir}/payload/packaging/applications/*.desktop %{buildroot}%{_datadir}/applications/
 
 # Themes & built-in plugins
 install -Dm644 %{_sourcedir}/payload/themes/*.toml %{buildroot}%{_datadir}/kde35-rs/themes/
@@ -81,6 +83,7 @@ done
 %license %{_sourcedir}/payload/LICENSE
 %{_datadir}/wayland-sessions/kde35-rs.desktop
 %{_datadir}/xdg-desktop-portal/kde35-rs-portals.conf
+%{_datadir}/applications/*.desktop
 %{_datadir}/kde35-rs/
 
 %changelog

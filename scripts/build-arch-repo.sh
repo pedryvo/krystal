@@ -88,6 +88,7 @@ CORE_BINS=(
 OPTIONAL_BINS=(
     "kde35-audio"
     "kde35-displays"
+    "kde35-apps"
     "dictation-superwhisper"
     "volume-mixer"
 )
@@ -146,6 +147,9 @@ install -Dm644 "${REPO_ROOT}/packaging/kde35-rs.desktop" \
     "${STAGE_DIR}/usr/share/wayland-sessions/kde35-rs.desktop"
 install -Dm644 "${REPO_ROOT}/packaging/portals.conf" \
     "${STAGE_DIR}/usr/share/xdg-desktop-portal/kde35-rs-portals.conf"
+install -dm755 "${STAGE_DIR}/usr/share/applications"
+install -Dm644 "${REPO_ROOT}/packaging/applications/"*.desktop \
+    "${STAGE_DIR}/usr/share/applications/"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/themes"
 install -Dm644 "${REPO_ROOT}/themes/"*.toml "${STAGE_DIR}/usr/share/kde35-rs/themes/"
 install -dm755 "${STAGE_DIR}/usr/share/kde35-rs/plugins"

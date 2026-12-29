@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KTimer
+GenericName=Timer & Stopwatch
+Comment=Countdown timer, stopwatch, and Pomodoro for kde35-rs
+Exec=kde35-apps timer
+TryExec=kde35-apps
+Icon=app/clock
+Categories=Utility;Clock;
+Keywords=timer;stopwatch;pomodoro;countdown;clock;
+StartupNotify=true

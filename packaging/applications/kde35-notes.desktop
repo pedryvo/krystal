@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KNotes
+GenericName=Sticky Notes
+Comment=Sticky notes and quick Markdown scratchpad for kde35-rs
+Exec=kde35-apps notes
+TryExec=kde35-apps
+Icon=app/kwrite
+Categories=Utility;TextEditor;
+Keywords=notes;sticky;markdown;scratchpad;
+StartupNotify=true

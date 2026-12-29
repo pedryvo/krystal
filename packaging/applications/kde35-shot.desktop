@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KSnapshot
+GenericName=Screenshot Utility
+Comment=Screenshot and region capture utility for kde35-rs
+Exec=kde35-apps shot
+TryExec=kde35-apps
+Icon=app/camera
+Categories=Utility;
+Keywords=screenshot;snapshot;capture;grim;slurp;
+StartupNotify=true

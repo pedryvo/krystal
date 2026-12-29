@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KMemory
+GenericName=Card Matching Game
+Comment=Crystal card-matching memory game for kde35-rs
+Exec=kde35-apps memory
+TryExec=kde35-apps
+Icon=app/package_games_card
+Categories=Game;CardGame;
+Keywords=memory;cards;matching;puzzle;game;
+StartupNotify=true

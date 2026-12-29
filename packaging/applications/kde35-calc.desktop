@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KCalc
+GenericName=Scientific Calculator
+Comment=Scientific and desktop calculator for kde35-rs
+Exec=kde35-apps calc
+TryExec=kde35-apps
+Icon=app/accessories-calculator
+Categories=Utility;Calculator;
+Keywords=calculator;math;scientific;calc;
+StartupNotify=true

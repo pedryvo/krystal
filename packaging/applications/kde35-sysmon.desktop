@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KSysGuard
+GenericName=System Monitor
+Comment=System CPU, memory, and process monitor for kde35-rs
+Exec=kde35-apps sysmon
+TryExec=kde35-apps
+Icon=app/ksysguard
+Categories=Utility;
+Keywords=system;monitor;cpu;memory;processes;sysguard;
+StartupNotify=true
