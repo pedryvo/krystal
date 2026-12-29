@@ -9,6 +9,7 @@ pub mod input_router;
 pub mod ipc;
 pub mod keybinds;
 pub mod render_pipeline;
+pub mod rules;
 pub mod session_lock;
 pub mod ssd;
 pub mod state;
