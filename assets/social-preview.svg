@@ -142,8 +142,8 @@
   <!-- Right: Typography & Pills -->
   <g transform="translate(490, 175)">
     <text x="0" y="64" font-family="Noto Sans, Inter, sans-serif" font-weight="800" font-size="84" fill="#FFFFFF" filter="url(#textDrop)" letter-spacing="-1">Krystal</text>
-    <text x="4" y="114" font-family="Noto Sans, Inter, sans-serif" font-weight="500" font-size="25" fill="#E0F7FA" opacity="0.95">Frutiger Aero &amp; Plastik Desktop Environment in Rust + Wayland</text>
-    <text x="4" y="148" font-family="Noto Sans, Inter, sans-serif" font-weight="400" font-size="18" fill="#B2EBF2" opacity="0.90">Reimagined 2005–2008 tactile craft at razor-sharp native 4K HiDPI</text>
+    <text x="4" y="114" font-family="Noto Sans, Inter, sans-serif" font-weight="600" font-size="24" fill="#E0F7FA" opacity="0.96">Frutiger Aero &amp; Plastik desktop in Rust + Wayland</text>
+    <text x="4" y="148" font-family="Noto Sans, Inter, sans-serif" font-weight="400" font-size="18" fill="#B2EBF2" opacity="0.92">Reimagined 2005–2008 tactile craft at native 4K HiDPI</text>
 
     <!-- Feature Glass Pills Row 1 -->
     <g transform="translate(0, 192)">

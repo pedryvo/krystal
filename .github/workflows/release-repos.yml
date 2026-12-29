@@ -238,6 +238,7 @@ jobs:
           cp -r public-src/rpm-repo/. public/rpm/
           cp docs/pages/index.html public/index.html
           cp assets/krystal-logo.svg public/krystal-logo.svg
+          cp assets/social-preview.png public/social-preview.png
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
