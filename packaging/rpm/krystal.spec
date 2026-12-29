@@ -69,7 +69,6 @@ install -Dm644 %{_sourcedir}/payload/packaging/krystal.desktop %{buildroot}%{_da
 install -Dm644 %{_sourcedir}/payload/packaging/portals.conf %{buildroot}%{_datadir}/xdg-desktop-portal/krystal-portals.conf
 install -Dm644 %{_sourcedir}/payload/packaging/applications/*.desktop %{buildroot}%{_datadir}/applications/
 install -Dm644 %{_sourcedir}/payload/assets/krystal-logo.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/krystal.svg
-%{_datadir}/icons/Krystal/
 install -dm755 %{buildroot}%{_datadir}/krystal/assets/icons/krystal
 install -Dm644 %{_sourcedir}/payload/assets/manifest.json %{buildroot}%{_datadir}/krystal/assets/manifest.json
 cp -a %{_sourcedir}/payload/assets/icons/krystal/. %{buildroot}%{_datadir}/krystal/assets/icons/krystal/

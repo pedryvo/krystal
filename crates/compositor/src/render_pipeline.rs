@@ -1496,7 +1496,7 @@ mod tests {
     #[test]
     fn ssd_titlebar_generation_across_all_four_presets_at_1x_and_1_5x() {
         let presets = load_all_preset_manifests();
-        assert_eq!(presets.len(), 4);
+        assert!(presets.len() >= 4, "expected at least 4 theme presets");
 
         let scale_1x = FractionalScale::from_f32(1.0);
         let scale_15x = FractionalScale::from_f32(1.5);

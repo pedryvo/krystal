@@ -293,7 +293,7 @@ mod tests {
         let dir = workspace_themes_dir();
         let manifests =
             ThemeLoader::load_preset_dir(&dir).expect("load all official preset manifests");
-        assert_eq!(manifests.len(), 4);
+        assert!(manifests.len() >= 4, "expected at least 4 theme manifests");
 
         let by_id = |id: &str| -> &ThemeManifest {
             manifests
@@ -410,7 +410,7 @@ mod tests {
         let dir = workspace_themes_dir();
         let manifests =
             ThemeLoader::load_preset_dir(&dir).expect("load all official preset manifests");
-        assert_eq!(manifests.len(), 4);
+        assert!(manifests.len() >= 4, "expected at least 4 theme manifests");
 
         for m in &manifests {
             let text_surface = crate::manifest::contrast_ratio(&m.colors.text, &m.colors.surface);

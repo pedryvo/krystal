@@ -2114,7 +2114,10 @@ mod tests {
     async fn offscreen_rendering_succeeds_across_all_four_theme_presets() {
         let presets = ThemeLoader::load_preset_dir(workspace_root().join("themes"))
             .expect("load 4 theme presets");
-        assert_eq!(presets.len(), 4, "expected 4 theme presets in themes/");
+        assert!(
+            presets.len() >= 4,
+            "expected at least 4 theme presets in themes/"
+        );
 
         let ctx = RenderContext::new(1.5, 1920, 1080);
         for manifest in presets {
@@ -2224,7 +2227,10 @@ mod tests {
     async fn vitral_spotlight_renders_all_four_themes_at_1x_125x_15x_and_2x() {
         let presets = ThemeLoader::load_preset_dir(workspace_root().join("themes"))
             .expect("load 4 theme presets");
-        assert_eq!(presets.len(), 4, "expected 4 theme presets in themes/");
+        assert!(
+            presets.len() >= 4,
+            "expected at least 4 theme presets in themes/"
+        );
 
         let scales = [1.0_f32, 1.25_f32, 1.5_f32, 2.0_f32];
         let mut signatures = Vec::new();

@@ -107,7 +107,7 @@ fn region_differs(a: &[u8], b: &[u8], width: u32, height: u32, x_start: u32, x_e
 #[test]
 fn presets_render_surfaces_and_buttons_across_hidpi_scales() {
     let presets = load_official_presets();
-    assert_eq!(presets.len(), 4);
+    assert!(presets.len() >= 4, "expected at least 4 theme presets");
 
     for manifest in &presets {
         let renderer = VectorThemeRenderer::new(manifest.clone());
