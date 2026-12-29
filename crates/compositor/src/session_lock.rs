@@ -13,6 +13,7 @@ use theme_engine::{
     TextStyle, ThemeError, ThemeManifest, VectorThemeRenderer, vector::parse_hex_color,
 };
 
+use crate::protocols::IdleInhibitTracker;
 use crate::render_pipeline::composite_straight_text_onto_premul_pixmap;
 use crate::ssd::FractionalScale;
 
@@ -102,7 +103,30 @@ impl IdleNotifier {
 
     /// Advances idle evaluation to `now` and emits [`IdleEvent::Idled`] for any
     /// notification whose timeout has elapsed since the last activity.
-    pub fn tick(&mut self, now: Instant) -> Vec<IdleEvent> {
+    ///
+    /// When `inhibit_tracker` has an active inhibitor (e.g. fullscreen video or
+    /// voice/video call), idle timeouts are suppressed and `last_activity` is
+    /// advanced to `now` so the countdown resumes cleanly once all inhibitors
+    /// are released.
+    pub fn tick(
+        &mut self,
+        now: Instant,
+        inhibit_tracker: Option<&IdleInhibitTracker>,
+    ) -> Vec<IdleEvent> {
+        if inhibit_tracker.is_some_and(IdleInhibitTracker::is_inhibited) {
+            if now > self.last_activity {
+                self.last_activity = now;
+            }
+            let mut events = Vec::new();
+            for entry in &mut self.notifications {
+                if entry.is_idle {
+                    entry.is_idle = false;
+                    events.push(IdleEvent::Resumed { id: entry.id });
+                }
+            }
+            return events;
+        }
+
         let elapsed = now.saturating_duration_since(self.last_activity);
         let mut events = Vec::new();
         for entry in &mut self.notifications {
@@ -1086,24 +1110,24 @@ mod tests {
         let long_id = notifier.register_notification(Duration::from_secs(30));
 
         assert_eq!(notifier.notification_count(), 2);
-        assert!(notifier.tick(t0 + Duration::from_secs(4)).is_empty());
+        assert!(notifier.tick(t0 + Duration::from_secs(4), None).is_empty());
 
-        let idled_at_5 = notifier.tick(t0 + Duration::from_secs(5));
+        let idled_at_5 = notifier.tick(t0 + Duration::from_secs(5), None);
         assert_eq!(idled_at_5, vec![IdleEvent::Idled { id: short_id }]);
         assert_eq!(notifier.is_idled(short_id), Some(true));
         assert_eq!(notifier.is_idled(long_id), Some(false));
 
         // Duplicate tick must not re-emit `Idled`.
-        assert!(notifier.tick(t0 + Duration::from_secs(6)).is_empty());
+        assert!(notifier.tick(t0 + Duration::from_secs(6), None).is_empty());
 
         let resumed = notifier.record_activity(t0 + Duration::from_secs(7));
         assert_eq!(resumed, vec![IdleEvent::Resumed { id: short_id }]);
         assert_eq!(notifier.is_idled(short_id), Some(false));
 
         // Timeout starts over from `t0 + 7s`.
-        assert!(notifier.tick(t0 + Duration::from_secs(11)).is_empty());
+        assert!(notifier.tick(t0 + Duration::from_secs(11), None).is_empty());
         assert_eq!(
-            notifier.tick(t0 + Duration::from_secs(12)),
+            notifier.tick(t0 + Duration::from_secs(12), None),
             vec![IdleEvent::Idled { id: short_id }]
         );
     }
@@ -1121,12 +1145,12 @@ mod tests {
         assert_eq!(lock_mgr.input_policy(), LockInputPolicy::AllowNormalShell);
 
         // Before idle timeout, session remains unlocked.
-        let early_events = notifier.tick(t0 + Duration::from_secs(299));
+        let early_events = notifier.tick(t0 + Duration::from_secs(299), None);
         assert!(!lock_mgr.handle_idle_events(&early_events, lock_id));
         assert_eq!(lock_mgr.state(), LockState::Unlocked);
 
         // Reaching idle timeout transitions session to `Locked` and suppresses shell I/O.
-        let timeout_events = notifier.tick(t0 + Duration::from_secs(300));
+        let timeout_events = notifier.tick(t0 + Duration::from_secs(300), None);
         assert!(lock_mgr.handle_idle_events(&timeout_events, lock_id));
         assert_eq!(lock_mgr.state(), LockState::Locked);
         assert!(lock_mgr.is_locked());
@@ -1136,6 +1160,42 @@ mod tests {
             lock_mgr.input_policy(),
             LockInputPolicy::SuppressToLockScreen
         );
+    }
+
+    #[test]
+    fn idle_inhibit_tracker_prevents_lock_and_resumes_after_release() {
+        use crate::protocols::IdleInhibitReason;
+
+        let t0 = Instant::now();
+        let mut notifier = IdleNotifier::new(t0);
+        let lock_id = notifier.register_notification(Duration::from_secs(300));
+        let mut lock_mgr = SessionLockManager::new();
+        let mut inhibitor = IdleInhibitTracker::new();
+
+        let video_token = inhibitor.acquire("video:mpv", IdleInhibitReason::VideoPlayback);
+        assert!(inhibitor.is_inhibited());
+
+        // Even well past the 300s timeout, active video inhibitor prevents locking.
+        let inhibited_events = notifier.tick(t0 + Duration::from_secs(600), Some(&inhibitor));
+        assert!(inhibited_events.is_empty());
+        assert!(!lock_mgr.handle_idle_events(&inhibited_events, lock_id));
+        assert_eq!(lock_mgr.state(), LockState::Unlocked);
+
+        // Releasing the inhibitor resumes the countdown from t0 + 600s.
+        assert!(inhibitor.release(video_token));
+        assert!(!inhibitor.is_inhibited());
+
+        // 299s after release (t0 + 899s): still unlocked.
+        let pre_lock = notifier.tick(t0 + Duration::from_secs(899), Some(&inhibitor));
+        assert!(pre_lock.is_empty());
+        assert!(!lock_mgr.handle_idle_events(&pre_lock, lock_id));
+        assert_eq!(lock_mgr.state(), LockState::Unlocked);
+
+        // 300s after release (t0 + 900s): locks cleanly.
+        let post_lock = notifier.tick(t0 + Duration::from_secs(900), Some(&inhibitor));
+        assert_eq!(post_lock, vec![IdleEvent::Idled { id: lock_id }]);
+        assert!(lock_mgr.handle_idle_events(&post_lock, lock_id));
+        assert_eq!(lock_mgr.state(), LockState::Locked);
     }
 
     #[test]

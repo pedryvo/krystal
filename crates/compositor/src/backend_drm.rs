@@ -31,6 +31,8 @@ pub struct DrmSessionConfig {
     pub drm_device_override: Option<PathBuf>,
     /// Fallback refresh rate in millihertz when a connector reports `0`.
     pub default_refresh_mhz: i32,
+    /// Global default VRR (Variable Refresh Rate / Adaptive Sync) setting for auto-discovered connectors.
+    pub vrr_enabled: bool,
     /// Initial multi-monitor layout configuration.
     pub outputs: Vec<OutputConfig>,
 }
@@ -41,6 +43,7 @@ impl Default for DrmSessionConfig {
             seat_name: std::env::var("XDG_SEAT").unwrap_or_else(|_| "seat0".to_string()),
             drm_device_override: None,
             default_refresh_mhz: 60_000,
+            vrr_enabled: false,
             outputs: Vec::new(),
         }
     }
@@ -71,6 +74,8 @@ pub struct OutputConfig {
     pub scale_factor: f64,
     /// Logical placement strategy.
     pub placement: OutputPlacement,
+    /// Whether Variable Refresh Rate (VRR / Adaptive Sync) is enabled on this output.
+    pub vrr_enabled: bool,
 }
 
 impl OutputConfig {
@@ -88,7 +93,15 @@ impl OutputConfig {
             refresh_mhz,
             scale_factor,
             placement: OutputPlacement::AutoHorizontal,
+            vrr_enabled: false,
         }
+    }
+
+    /// Sets [`OutputConfig::vrr_enabled`] using builder-style chaining.
+    #[must_use]
+    pub const fn with_vrr(mut self, enabled: bool) -> Self {
+        self.vrr_enabled = enabled;
+        self
     }
 }
 
@@ -107,6 +120,8 @@ pub struct PlacedOutput {
     pub refresh_mhz: i32,
     /// Fractional scale factor.
     pub scale_factor: f64,
+    /// Whether Variable Refresh Rate (VRR / Adaptive Sync) is enabled.
+    pub vrr_enabled: bool,
 }
 
 impl PlacedOutput {
@@ -177,6 +192,7 @@ fn compute_placed_outputs(configs: &[OutputConfig]) -> Result<Vec<PlacedOutput>>
             logical_position,
             refresh_mhz: cfg.refresh_mhz,
             scale_factor: cfg.scale_factor,
+            vrr_enabled: cfg.vrr_enabled,
         });
     }
 
@@ -232,6 +248,27 @@ impl OutputLayout {
     #[must_use]
     pub fn outputs(&self) -> &[PlacedOutput] {
         &self.outputs
+    }
+
+    /// Updates `vrr_enabled` for the output matching `name`, returning `true` if found.
+    pub fn set_output_vrr(&mut self, name: &str, enabled: bool) -> bool {
+        let Some(cfg) = self.configs.iter_mut().find(|c| c.name == name) else {
+            return false;
+        };
+        cfg.vrr_enabled = enabled;
+        if let Some(placed) = self.outputs.iter_mut().find(|o| o.name == name) {
+            placed.vrr_enabled = enabled;
+        }
+        true
+    }
+
+    /// Returns whether VRR is enabled for the output matching `name`.
+    #[must_use]
+    pub fn is_vrr_enabled(&self, name: &str) -> bool {
+        self.outputs
+            .iter()
+            .find(|o| o.name == name)
+            .is_some_and(|o| o.vrr_enabled)
     }
 
     /// Returns the combined bounding box covering all outputs in logical space.
@@ -676,9 +713,54 @@ pub fn run_drm_with_config(
         loop_handle: LoopHandle<'static, DrmLoopData>,
     }
 
+    fn apply_connector_vrr_property(drm: &DrmDevice, connector_name: &str, enabled: bool) {
+        let Ok(res_handles) = drm.resource_handles() else {
+            return;
+        };
+        for &conn_handle in res_handles.connectors() {
+            let Ok(info) = drm.get_connector(conn_handle, false) else {
+                continue;
+            };
+            let name = format!("{:?}-{}", info.interface(), info.interface_id());
+            if name != connector_name {
+                continue;
+            }
+            let Some(encoder_handle) = info.current_encoder() else {
+                continue;
+            };
+            let Ok(encoder) = drm.get_encoder(encoder_handle) else {
+                continue;
+            };
+            let Some(crtc) = encoder.crtc() else {
+                continue;
+            };
+            let Ok(props) = drm.get_properties(crtc) else {
+                continue;
+            };
+            for (&prop_handle, _) in props.iter() {
+                let Ok(prop_info) = drm.get_property(prop_handle) else {
+                    continue;
+                };
+                if prop_info.name().to_str() == Ok("VRR_ENABLED") {
+                    if let Err(err) = drm.set_property(crtc, prop_handle, u64::from(enabled)) {
+                        warn!(
+                            output = connector_name,
+                            enabled,
+                            ?err,
+                            "failed to apply DRM VRR_ENABLED property"
+                        );
+                    } else {
+                        info!(output = connector_name, enabled, "applied DRM VRR_ENABLED property");
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
     fn scan_drm_connectors(
         drm: &DrmDevice,
-        default_refresh_mhz: i32,
+        config: &DrmSessionConfig,
     ) -> Vec<OutputConfig> {
         let Ok(res_handles) = drm.resource_handles() else {
             return Vec::new();
@@ -700,26 +782,38 @@ pub fn run_drm_with_config(
             let refresh_mhz = if vrefresh > 0 {
                 vrefresh * 1000
             } else {
-                default_refresh_mhz
+                config.default_refresh_mhz
             };
-            discovered.push(OutputConfig::new(
-                name,
-                Size::from((i32::from(w), i32::from(h))),
-                refresh_mhz,
-                1.0,
-            ));
+            let vrr_enabled = config
+                .outputs
+                .iter()
+                .find(|o| o.name == name)
+                .map_or(config.vrr_enabled, |o| o.vrr_enabled);
+            discovered.push(
+                OutputConfig::new(
+                    name,
+                    Size::from((i32::from(w), i32::from(h))),
+                    refresh_mhz,
+                    1.0,
+                )
+                .with_vrr(vrr_enabled),
+            );
         }
         discovered
     }
 
     fn sync_gpu_outputs(data: &mut DrmLoopData, device_id: u64) {
         let discovered = if let Some(gpu) = data.gpus.get(&device_id) {
-            scan_drm_connectors(&gpu.drm, data.config.default_refresh_mhz)
+            scan_drm_connectors(&gpu.drm, &data.config)
         } else {
             return;
         };
 
         let mut new_names = Vec::with_capacity(discovered.len());
+        let vrr_targets: Vec<(String, bool)> = discovered
+            .iter()
+            .map(|c| (c.name.clone(), c.vrr_enabled))
+            .collect();
         for cfg in discovered {
             new_names.push(cfg.name.clone());
             if let Err(err) = data.layout.add_or_update_output(cfg) {
@@ -728,6 +822,9 @@ pub fn run_drm_with_config(
         }
 
         if let Some(gpu) = data.gpus.get_mut(&device_id) {
+            for (name, enabled) in vrr_targets {
+                apply_connector_vrr_property(&gpu.drm, &name, enabled);
+            }
             let old_names = std::mem::replace(&mut gpu.connector_names, new_names.clone());
             for old in old_names {
                 if !new_names.contains(&old) {
@@ -1181,5 +1278,28 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("drm-kms"));
         assert!(msg.contains("libseat"));
+    }
+
+    #[test]
+    fn output_layout_tracks_vrr_enabled_state() {
+        let mut layout = OutputLayout::from_configs(&[
+            OutputConfig::new("DP-1", Size::from((2560, 1440)), 144_000, 1.0).with_vrr(true),
+            OutputConfig::new("HDMI-A-1", Size::from((1920, 1080)), 60_000, 1.0),
+        ])
+        .expect("valid layout");
+
+        assert!(layout.is_vrr_enabled("DP-1"));
+        assert!(!layout.is_vrr_enabled("HDMI-A-1"));
+        assert!(!layout.is_vrr_enabled("UNKNOWN"));
+
+        assert!(layout.set_output_vrr("HDMI-A-1", true));
+        assert!(layout.is_vrr_enabled("HDMI-A-1"));
+        assert!(!layout.set_output_vrr("MISSING", true));
+
+        let session_cfg = DrmSessionConfig {
+            vrr_enabled: true,
+            ..DrmSessionConfig::default()
+        };
+        assert!(session_cfg.vrr_enabled);
     }
 }
