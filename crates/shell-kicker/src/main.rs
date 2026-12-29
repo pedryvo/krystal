@@ -459,16 +459,46 @@ struct WaylandKickerApp {
     hover_animating: bool,
 }
 
+fn spawn_krystal_app(cmd: &str) {
+    let candidates: &[&str] = match cmd {
+        "krate" => &["krate"],
+        "kadenza" => &["kadenza"],
+        "krystal-control" => &["krystal-control"],
+        "terminal" => &["ghostty", "kitty", "alacritty", "foot", "xterm"],
+        other => {
+            let _ = std::process::Command::new(other)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+            return;
+        }
+    };
+    for bin in candidates {
+        match std::process::Command::new(bin)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            Ok(child) => {
+                info!(app = %bin, pid = child.id(), "launched app from shell-kicker");
+                return;
+            }
+            Err(err) => {
+                debug!(app = %bin, error = %err, "candidate app failed to spawn");
+            }
+        }
+    }
+    warn!(cmd = %cmd, "no executable found to launch");
+}
+
 fn dispatch_shell_action(action: &ShellActionEvent) {
     match action {
         ShellActionEvent::PowerMenuAction(shell_kicker::menu::PowerMenuAction::OpenSetup {
             target: _,
         }) => {
-            let _ = std::process::Command::new("krystal-control")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .spawn();
+            spawn_krystal_app("krystal-control");
         }
         ShellActionEvent::TaskbarAction(task_action) => {
             debug!(?task_action, "taskbar action dispatched");
@@ -697,9 +727,9 @@ impl WaylandKickerApp {
                             "krystal-kicker-cascade-menu",
                             Anchor::BOTTOM | Anchor::LEFT,
                             KeyboardInteractivity::OnDemand,
-                            0,
+                            38,
                             2,
-                            0,
+                            -1,
                         ),
                     },
                     ActivePopupKind::PowerUserMenu => (
@@ -714,9 +744,9 @@ impl WaylandKickerApp {
                         "krystal-kicker-quick-settings",
                         Anchor::BOTTOM | Anchor::RIGHT,
                         KeyboardInteractivity::OnDemand,
+                        38,
                         0,
-                        0,
-                        0,
+                        -1,
                     ),
                 };
             let layer = self.layer_shell.create_layer_surface(
@@ -1071,17 +1101,56 @@ impl PointerHandler for WaylandKickerApp {
                                 event.position.1,
                             )
                         {
+                            info!(?qs_action, "quick settings click");
                             if qs_action
                                 == shell_kicker::quick_settings::QuickSettingsClickAction::OpenControlCenter
                             {
-                                let _ = std::process::Command::new("krystal-control")
-                                    .stdin(std::process::Stdio::null())
-                                    .stdout(std::process::Stdio::null())
-                                    .stderr(std::process::Stdio::null())
-                                    .spawn();
+                                spawn_krystal_app("krystal-control");
                                 self.quick_settings_open = false;
                             }
                             sync_popup = true;
+                        }
+                    } else if matches!(self.popup_overlay, Some((ActivePopupKind::CascadeMenu, _)))
+                    {
+                        let menu_cfg = shell_kicker::menu_styles::load_shell_menu_config();
+                        if let Some(menu_action) =
+                            shell_kicker::menu_styles::handle_menu_style_click(
+                                menu_cfg.menu_shell_style,
+                                event.position.0,
+                                event.position.1,
+                            )
+                        {
+                            info!(
+                                ?menu_action,
+                                x = event.position.0,
+                                y = event.position.1,
+                                "start menu click"
+                            );
+                            match menu_action {
+                                shell_kicker::menu_styles::MenuStyleAction::LaunchCommand(cmd) => {
+                                    spawn_krystal_app(cmd);
+                                    self.controller.handle_key_press(&ShellKeyEvent {
+                                        keysym: 0xff1b,
+                                        utf8: None,
+                                        modifiers: KeyModifiers::default(),
+                                    });
+                                    sync_popup = true;
+                                    needs_redraw = true;
+                                }
+                                shell_kicker::menu_styles::MenuStyleAction::OpenPowerMenu => {
+                                    self.controller
+                                        .handle_key_press(&ShellKeyEvent::super_alt_space());
+                                    sync_popup = true;
+                                    needs_redraw = true;
+                                }
+                            }
+                        } else {
+                            info!(
+                                x = event.position.0,
+                                y = event.position.1,
+                                style = ?menu_cfg.menu_shell_style,
+                                "unhandled click inside start menu"
+                            );
                         }
                     } else if let Some(action) = self
                         .controller
@@ -1124,11 +1193,38 @@ impl PointerHandler for WaylandKickerApp {
                 PointerEventKind::Press { button, .. } if button == BTN_LEFT => {
                     let panel_w = (self.controller.panel().logical_width() as f64).max(1.0);
                     let clicked_tray_area = event.position.0 >= (panel_w - 220.0);
-                    if let Some(action) = self
+                    // Handle clicks on the 4 pinned Quick Launch SVG icons when taskbar is empty.
+                    let ql_hit = if self.controller.panel().tasks().is_empty() {
+                        let scale = self.controller.panel().scale_factor().max(0.1) as f64;
+                        let ctx = self.controller.panel().render_context();
+                        let layout = self.controller.panel().compute_layout(&ctx);
+                        let tb_x = (layout.taskbar.x as f64) / scale;
+                        let lx = event.position.0 - tb_x;
+                        if (0.0..160.0).contains(&lx) {
+                            let idx = ((lx - 6.0) / 36.0).floor() as isize;
+                            match idx {
+                                0 => Some("krate"),
+                                1 => Some("kadenza"),
+                                2 => Some("terminal"),
+                                3 => Some("krystal-control"),
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(cmd) = ql_hit {
+                        info!(app = %cmd, "quick launch click");
+                        self.quick_settings_open = false;
+                        spawn_krystal_app(cmd);
+                        sync_popup = true;
+                    } else if let Some(action) = self
                         .controller
                         .handle_pointer_click(event.position.0, event.position.1)
                     {
-                        debug!(?action, "kicker slot action");
+                        info!(?action, "kicker slot action");
                         if matches!(action, ShellActionEvent::TrayItemClicked { .. }) {
                             self.quick_settings_open = !self.quick_settings_open;
                             if self.quick_settings_open {
@@ -1146,6 +1242,7 @@ impl PointerHandler for WaylandKickerApp {
                         sync_popup = true;
                         needs_redraw = true;
                     } else if clicked_tray_area {
+                        info!("tray area click toggling Quick Settings");
                         self.quick_settings_open = !self.quick_settings_open;
                         if self.quick_settings_open {
                             self.quick_settings_state =

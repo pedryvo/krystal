@@ -229,6 +229,10 @@ impl KickerPanelState {
     }
 
     /// Replaces the active taskbar window items.
+    pub fn tasks(&self) -> &[TaskbarItem] {
+        &self.tasks
+    }
+
     pub fn set_tasks(&mut self, tasks: Vec<TaskbarItem>) {
         self.tasks = tasks;
     }

@@ -301,6 +301,122 @@ const PLACE_ROWS: [(&str, IconGlyph); 6] = [
     ("Network", IconGlyph::Network),
 ];
 
+/// Action triggered when clicking an item inside any of the 6 menu/dock styles.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuStyleAction {
+    LaunchCommand(&'static str),
+    OpenPowerMenu,
+}
+
+fn spawn_command_for_app_index(idx: usize) -> Option<MenuStyleAction> {
+    match idx {
+        0 => Some(MenuStyleAction::LaunchCommand("krate")),
+        1 => Some(MenuStyleAction::LaunchCommand("kadenza")),
+        2 => Some(MenuStyleAction::LaunchCommand("terminal")),
+        3 => Some(MenuStyleAction::LaunchCommand("krystal-control")),
+        4 => Some(MenuStyleAction::LaunchCommand("kadenza")),
+        5 => Some(MenuStyleAction::LaunchCommand("krystal-control")),
+        _ => None,
+    }
+}
+
+/// Logical-coordinate hit-testing matching the rendered geometry of all 6 menu/dock styles.
+pub fn handle_menu_style_click(style: MenuShellStyle, lx: f64, ly: f64) -> Option<MenuStyleAction> {
+    let (lw, lh) = menu_logical_size(style);
+    let w = lw as f64;
+    let h = lh as f64;
+
+    match style {
+        MenuShellStyle::WinVista | MenuShellStyle::KrystalKicker => {
+            let frame_y = 26.0;
+            let frame_h = h - frame_y;
+            let left_col_x = 9.0;
+            let left_col_y = frame_y + 10.0;
+            let left_col_w = w * 0.625;
+            let row_h = 52.0;
+
+            if lx >= left_col_x && lx <= left_col_x + left_col_w {
+                for i in 0..APP_ROWS.len() {
+                    let ry = left_col_y + 8.0 + (i as f64) * row_h;
+                    if ly >= ry && ly <= ry + 48.0 {
+                        return spawn_command_for_app_index(i);
+                    }
+                }
+            }
+
+            let right_x = left_col_x + left_col_w + 10.0;
+            let search_y = frame_y + frame_h - 42.0;
+            if lx >= right_x && lx <= w - 8.0 && ly >= search_y - 4.0 && ly <= search_y + 36.0 {
+                return Some(MenuStyleAction::OpenPowerMenu);
+            }
+            if lx >= right_x && lx <= w - 8.0 {
+                for i in 0..PLACE_ROWS.len() {
+                    let py = frame_y + 62.0 + (i as f64) * 44.0;
+                    if ly >= py - 6.0 && ly <= py + 32.0 {
+                        return match i {
+                            4 => Some(MenuStyleAction::LaunchCommand("krystal-control")),
+                            _ => Some(MenuStyleAction::LaunchCommand("krate")),
+                        };
+                    }
+                }
+            }
+            None
+        }
+        MenuShellStyle::Win95 => {
+            for i in 0..APP_ROWS.len() {
+                let ry = 14.0 + (i as f64) * 48.0;
+                if lx >= 38.0 && lx <= w - 8.0 && ly >= ry - 4.0 && ly <= ry + 40.0 {
+                    return spawn_command_for_app_index(i);
+                }
+            }
+            if ly >= h - 48.0 && lx >= 38.0 {
+                return Some(MenuStyleAction::OpenPowerMenu);
+            }
+            None
+        }
+        MenuShellStyle::WinXp => {
+            let body_y = 69.0;
+            if lx >= 3.0 && lx <= w * 0.56 {
+                for i in 0..APP_ROWS.len() {
+                    let ry = body_y + 12.0 + (i as f64) * 52.0;
+                    if ly >= ry - 4.0 && ly <= ry + 44.0 {
+                        return spawn_command_for_app_index(i);
+                    }
+                }
+            }
+            if ly >= h - 44.0 && lx >= w - 200.0 {
+                return Some(MenuStyleAction::OpenPowerMenu);
+            }
+            None
+        }
+        MenuShellStyle::Win8Start => {
+            let tiles = [
+                (0, 34.0, 82.0, 188.0, 174.0),
+                (1, 238.0, 82.0, 348.0, 174.0),
+                (2, 34.0, 274.0, 188.0, 174.0),
+                (3, 238.0, 274.0, 348.0, 174.0),
+                (5, 602.0, 274.0, 204.0, 174.0),
+            ];
+            for (idx, tx, ty, tw, th) in tiles {
+                if lx >= tx && lx <= tx + tw && ly >= ty && ly <= ty + th {
+                    return spawn_command_for_app_index(idx);
+                }
+            }
+            None
+        }
+        MenuShellStyle::MacOsDock => {
+            let step = (w - 96.0) / 6.0;
+            for i in 0..6usize {
+                let cx = 48.0 + (i as f64 + 0.5) * step;
+                if (lx - cx).abs() <= step * 0.5 && ly >= 18.0 && ly <= h {
+                    return spawn_command_for_app_index(i);
+                }
+            }
+            None
+        }
+    }
+}
+
 /// Renders the selected [`MenuShellStyle`] into a crisp RGBA8 [`Pixmap`].
 pub fn render_menu_style_pixmap(
     style: MenuShellStyle,
