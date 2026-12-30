@@ -1676,9 +1676,64 @@ pub(crate) fn build_output_render_elements(
 
     // 3. Per window (front-to-back): Popups -> Client surface -> SSD titlebar & frame
     for win in state.space.elements().rev() {
+        let managed_id = state
+            .windows
+            .iter()
+            .find(|m| m.window.as_ref() == Some(win))
+            .map(|m| m.id);
+
+        // Compute spring-mass wobbly trailing displacement & active effect opacity.
+        let (wobble_dx, wobble_dy, eff_alpha) = if let Some(id) = managed_id {
+            let (mut dx, mut dy) = (0.0_f64, 0.0_f64);
+            if let Some(mesh) = runtime.wobbly_manager.mesh_for(id)
+                && let Some(loc) = state.space.element_location(win)
+            {
+                // Average the spring-mesh offset relative to the target logical top-left.
+                let mut sum_dx = 0.0_f32;
+                let mut sum_dy = 0.0_f32;
+                let nodes = mesh.control_points();
+                let count = nodes.len() as f32;
+                let rect_w = mesh.rect().w.max(1.0);
+                let rect_h = mesh.rect().h.max(1.0);
+                for (idx, node) in nodes.iter().enumerate() {
+                    let gx = (idx % crate::wobbly::WOBBLY_GRID_COLS) as f32
+                        / (crate::wobbly::WOBBLY_GRID_COLS - 1) as f32;
+                    let gy = (idx / crate::wobbly::WOBBLY_GRID_COLS) as f32
+                        / (crate::wobbly::WOBBLY_GRID_ROWS - 1) as f32;
+                    let rest_x = loc.x as f32 + gx * rect_w;
+                    let rest_y = loc.y as f32 + gy * rect_h;
+                    sum_dx += node.pos_x - rest_x;
+                    sum_dy += node.pos_y - rest_y;
+                }
+                dx = ((sum_dx / count) as f64 * output_scale_f64).clamp(-96.0, 96.0);
+                dy = ((sum_dy / count) as f64 * output_scale_f64).clamp(-96.0, 96.0);
+            }
+            let alpha = runtime
+                .wobbly_manager
+                .active_effect(id)
+                .map(|eff| {
+                    if let Some(zf) = eff.zoom_fade() {
+                        zf.opacity
+                    } else if let Some(bd) = eff.burn_dissolve() {
+                        bd.opacity
+                    } else if let Some(ml) = eff.magic_lamp() {
+                        ml.opacity
+                    } else {
+                        1.0
+                    }
+                })
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0);
+            (dx, dy, alpha)
+        } else {
+            (0.0, 0.0, 1.0)
+        };
+
         if let Some(loc) = state.space.element_location(win) {
             let rel_loc = loc - output_loc;
-            let phys_loc = rel_loc.to_physical_precise_round(scale);
+            let mut phys_loc = rel_loc.to_physical_precise_round(scale);
+            phys_loc.x += wobble_dx.round() as i32;
+            phys_loc.y += wobble_dy.round() as i32;
 
             // Render active xdg_popups (menus, dropdowns, Electron/Antigravity context menus)
             // strictly IN FRONT OF their parent window.
@@ -1686,15 +1741,17 @@ pub(crate) fn build_output_render_elements(
                 for (popup, popup_offset) in
                     smithay::desktop::PopupManager::popups_for_surface(&wl_surf)
                 {
-                    let popup_phys = (rel_loc + popup_offset - popup.geometry().loc)
+                    let mut popup_phys = (rel_loc + popup_offset - popup.geometry().loc)
                         .to_physical_precise_round(scale);
+                    popup_phys.x += wobble_dx.round() as i32;
+                    popup_phys.y += wobble_dy.round() as i32;
                     ordered.extend(
                         smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
                             renderer,
                             popup.wl_surface(),
                             popup_phys,
                             scale,
-                            1.0,
+                            eff_alpha,
                             Kind::Unspecified,
                         ),
                     );
@@ -1704,18 +1761,14 @@ pub(crate) fn build_output_render_elements(
             // Client surface IN FRONT OF its own SSD frame.
             ordered.extend(
                 smithay::backend::renderer::element::AsRenderElements::render_elements(
-                    win, renderer, phys_loc, scale, 1.0,
+                    win, renderer, phys_loc, scale, eff_alpha,
                 ),
             );
         }
 
         // SSD titlebar & frame strictly BEHIND client pixels, with explicit logical size to
         // prevent HiDPI double-scaling on 1.5x/2x outputs.
-        if let Some(managed_id) = state
-            .windows
-            .iter()
-            .find(|m| m.window.as_ref() == Some(win))
-            .map(|m| m.id)
+        if let Some(managed_id) = managed_id
             && let Some(info) = ssd_infos.iter().find(|s| s.window_id == managed_id)
         {
             let tb_logical_size = Some(Size::from((
@@ -1734,10 +1787,10 @@ pub(crate) fn build_output_render_elements(
                     .round()
                     .max(1.0) as i32,
             )));
-            let tb_x = (info.titlebar_origin.0 - output_origin_phys.x) as f64;
-            let tb_y = (info.titlebar_origin.1 - output_origin_phys.y) as f64;
-            let fr_x = (info.frame_origin.0 - output_origin_phys.x) as f64;
-            let fr_y = (info.frame_origin.1 - output_origin_phys.y) as f64;
+            let tb_x = (info.titlebar_origin.0 - output_origin_phys.x) as f64 + wobble_dx;
+            let tb_y = (info.titlebar_origin.1 - output_origin_phys.y) as f64 + wobble_dy;
+            let fr_x = (info.frame_origin.0 - output_origin_phys.x) as f64 + wobble_dx;
+            let fr_y = (info.frame_origin.1 - output_origin_phys.y) as f64 + wobble_dy;
             if let Ok(tb_elem) = MemoryRenderBufferRenderElement::from_buffer(
                 renderer,
                 Point::from((tb_x, tb_y)),

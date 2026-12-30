@@ -846,18 +846,60 @@ pub fn draw_window_buttons(
 
     match manifest.window_button_style {
         WindowButtonStyle::PlastikBevel => {
-            let glyph_color = if active { text } else { with_alpha(text, 0.55) };
+            let btn_stroke = (stroke_w * 1.35).max(1.5);
+            let close_top = parse_hex_color("#EB5757")?;
+            let close_bot = parse_hex_color("#C0322B")?;
+            let close_border = parse_hex_color("#8C1D18")?;
             for (idx, kind) in kinds.iter().enumerate() {
                 let bx = start_x + idx as f32 * step_x;
                 let btn_rect = RenderRect {
                     x: bx.round() as i32,
                     y: y_top.round() as i32,
-                    width: btn_size.round().max(4.0) as u32,
-                    height: btn_size.round().max(4.0) as u32,
+                    width: btn_size.round().max(6.0) as u32,
+                    height: btn_size.round().max(6.0) as u32,
                 };
-                draw_plastik_bevel(pixmap, btn_rect, manifest, ctx, false)?;
-                if let Some(glyph_rect) = Rect::from_xywh(bx, y_top, btn_size, btn_size) {
-                    draw_window_btn_glyph(pixmap, *kind, glyph_rect, glyph_color, stroke_w);
+                let is_close = matches!(kind, WindowBtnKind::Close);
+                if is_close && active {
+                    if let Some(rect) = Rect::from_xywh(bx, y_top, btn_size, btn_size) {
+                        fill_rounded_rect_with_border(
+                            pixmap,
+                            rect,
+                            ctx.scale_px(3.0).max(2.0),
+                            blend_color(close_top, close_bot, 0.35),
+                            close_border,
+                            1.2,
+                        );
+                        if let Some(gloss) = Rect::from_xywh(
+                            bx + 1.0,
+                            y_top + 1.0,
+                            (btn_size - 2.0).max(1.0),
+                            (btn_size * 0.45).max(1.0),
+                        ) {
+                            fill_rounded_rect_with_border(
+                                pixmap,
+                                gloss,
+                                ctx.scale_px(2.0).max(1.0),
+                                with_alpha(highlight, 0.38),
+                                Color::TRANSPARENT,
+                                0.0,
+                            );
+                        }
+                        draw_window_btn_glyph(pixmap, *kind, rect, Color::WHITE, btn_stroke);
+                    }
+                } else {
+                    draw_plastik_bevel(pixmap, btn_rect, manifest, ctx, false)?;
+                    if let Some(rect) = Rect::from_xywh(bx, y_top, btn_size, btn_size) {
+                        fill_rounded_rect_with_border(
+                            pixmap,
+                            rect,
+                            ctx.scale_px(2.5).max(1.5),
+                            with_alpha(surface, if active { 0.35 } else { 0.18 }),
+                            with_alpha(shadow, if active { 0.58 } else { 0.32 }),
+                            1.0,
+                        );
+                        let glyph_color = if active { text } else { with_alpha(text, 0.55) };
+                        draw_window_btn_glyph(pixmap, *kind, rect, glyph_color, btn_stroke);
+                    }
                 }
             }
         }

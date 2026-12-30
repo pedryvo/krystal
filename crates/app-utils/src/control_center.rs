@@ -440,6 +440,48 @@ fn default_wobbly_preset() -> String {
     "classic_compiz".to_string()
 }
 
+fn default_wobbly_intensity() -> u8 {
+    50
+}
+
+/// Maps a `0..=100` intensity percentage into `(stiffness, friction, max_offset_px)`.
+///
+/// Higher intensity lowers spring stiffness & friction while raising max offset, making
+/// the wobbly effect looser and more pronounced.
+pub fn wobbly_intensity_params(intensity: u8) -> (f32, f32, f32) {
+    let t = (intensity.clamp(1, 100) as f32) / 100.0;
+    let stiffness = 460.0 - t * 365.0; // 460 (firm) -> 95 (extreme jelly)
+    let friction = 22.0 - t * 17.8; // 22.0 (damped) -> 4.2 (bouncy)
+    let max_offset = 16.0 + t * 164.0; // 16px (subtle) -> 180px (extreme)
+    (stiffness, friction, max_offset)
+}
+
+fn wobbly_intensity_label(intensity: u8) -> &'static str {
+    match intensity {
+        0 => "Off",
+        1..=35 => "Light",
+        36..=62 => "Classic Compiz",
+        63..=87 => "Super Jelly",
+        _ => "Extreme",
+    }
+}
+
+fn preset_to_intensity(preset: &str) -> u8 {
+    match preset {
+        "subtle" => 25,
+        "super_jelly" => 75,
+        _ => 50,
+    }
+}
+
+fn intensity_to_preset(intensity: u8) -> &'static str {
+    match intensity {
+        0..=35 => "subtle",
+        36..=62 => "classic_compiz",
+        _ => "super_jelly",
+    }
+}
+
 fn window_drag_effect_label(value: &str) -> &'static str {
     match value {
         "wobbly" => "Wobbly",
@@ -510,6 +552,8 @@ pub struct ControlCenterConfig {
     pub window_open_close_effect: String,
     #[serde(default = "default_wobbly_preset")]
     pub wobbly_preset: String,
+    #[serde(default = "default_wobbly_intensity")]
+    pub wobbly_intensity: u8,
     // Sound
     pub master_volume: u8,
     pub muted: bool,
@@ -552,6 +596,7 @@ impl Default for ControlCenterConfig {
             window_drag_effect: default_window_drag_effect(),
             window_open_close_effect: default_window_open_close_effect(),
             wobbly_preset: default_wobbly_preset(),
+            wobbly_intensity: default_wobbly_intensity(),
             master_volume: 75,
             muted: false,
             eq_preset: EqPreset::Flat,
@@ -941,15 +986,27 @@ pub fn send_effects_ipc(config: &ControlCenterConfig, socket_path: &Path) -> Res
     let _ = stream.set_read_timeout(timeout);
     let _ = stream.set_write_timeout(timeout);
 
+    let (stiffness, friction, max_offset_px) = wobbly_intensity_params(config.wobbly_intensity);
+    let effect = if !config.wobbly_enabled || config.wobbly_intensity == 0 {
+        "none"
+    } else {
+        config.window_drag_effect.as_str()
+    };
     let payload = serde_json::json!({
         "jsonrpc": "2.0",
         "id": 1,
         "method": "compositor.effects.set",
         "params": {
-            "wobbly_enabled": config.wobbly_enabled,
+            "effect": effect,
+            "preset": "custom",
+            "stiffness": stiffness,
+            "friction": friction,
+            "max_offset_px": max_offset_px,
+            "wobbly_enabled": config.wobbly_enabled && config.wobbly_intensity > 0,
             "window_drag_effect": config.window_drag_effect,
             "window_open_close_effect": config.window_open_close_effect,
             "wobbly_preset": config.wobbly_preset,
+            "wobbly_intensity": config.wobbly_intensity,
         }
     });
     let encoded = serde_json::to_string(&payload)
@@ -996,6 +1053,7 @@ pub enum ControlAction {
     CycleWindowDragEffect,
     CycleWindowOpenCloseEffect,
     CycleWobblyPreset,
+    SetWobblyIntensity(u8),
     LaunchDisplays,
     CycleMasterVolume,
     ToggleMute,
@@ -1329,7 +1387,17 @@ impl ControlCenterApp {
             ControlAction::CycleWobblyPreset => {
                 self.config.wobbly_preset =
                     next_font_in_list(&self.config.wobbly_preset, &WOBBLY_PRESETS);
+                self.config.wobbly_intensity = preset_to_intensity(&self.config.wobbly_preset);
                 self.mark_modified();
+                let _ = send_effects_ipc(&self.config, &default_compositor_socket_path());
+            }
+            ControlAction::SetWobblyIntensity(level) => {
+                let clamped = level.min(100);
+                self.config.wobbly_intensity = clamped;
+                self.config.wobbly_enabled = clamped > 0;
+                self.config.wobbly_preset = intensity_to_preset(clamped).to_string();
+                self.mark_modified();
+                let _ = send_effects_ipc(&self.config, &default_compositor_socket_path());
             }
             ControlAction::LaunchDisplays => {
                 self.launch_helper_binary("krystal-displays");
@@ -1716,6 +1784,18 @@ impl ControlCenterApp {
             )?;
         }
 
+        // Wayflex Wobbly Intensity Slider & 5 Level Pills
+        if cat == ControlCategory::Desktops {
+            cur_y = self.render_wobbly_intensity_controls(
+                pixmap,
+                ctx,
+                inner_x,
+                cur_y,
+                inner_w,
+                footer_y - pad,
+            )?;
+        }
+
         let row_h = (metrics.base_font_px * 2.45).round().max(28.0) as i32;
         let row_gap = (pad / 2).max(4);
 
@@ -1752,6 +1832,210 @@ impl ControlCenterApp {
             footer_h as u32,
         )?;
         Ok(())
+    }
+
+    /// Renders the interactive Wobbly Windows intensity slider and 5 level pills (`wayflex`).
+    #[allow(clippy::too_many_arguments)]
+    fn render_wobbly_intensity_controls(
+        &mut self,
+        pixmap: &mut Pixmap,
+        ctx: &RenderContext,
+        x: i32,
+        mut y: i32,
+        w: u32,
+        max_y: i32,
+    ) -> Result<i32, ThemeError> {
+        let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+        let block_h = ctx.scale_px_rounded(88.0) as i32;
+        if y + block_h > max_y {
+            return Ok(y);
+        }
+
+        let small_style = TextStyle::from_manifest(&self.manifest).with_size_multiplier(0.86);
+        let text_rgba = parse_rgba_bytes(&self.manifest.colors.text)?;
+        let muted_rgba = parse_rgba_bytes(&self.manifest.colors.text_muted)?;
+        let active_level = if self.config.wobbly_enabled {
+            self.config.wobbly_intensity.min(100)
+        } else {
+            0
+        };
+        let (stiffness, friction, max_offset) = wobbly_intensity_params(active_level);
+
+        let header = format!(
+            "Wobbly Intensity: {}% ({})  ·  stiffness {:.0} / friction {:.1} / offset {:.0}px",
+            active_level,
+            wobbly_intensity_label(active_level),
+            stiffness,
+            friction,
+            max_offset
+        );
+        draw_text(
+            pixmap,
+            &mut self.text_engine,
+            &header,
+            &small_style,
+            ctx.scale_factor,
+            text_rgba,
+            x,
+            y,
+        );
+        y += ctx.scale_px_rounded(22.0) as i32;
+
+        // Visual progress track + draggable-step hitboxes (10 clickable segments 0..100%)
+        let track_h = ctx.scale_px_rounded(12.0).max(8) as f32;
+        let track_r = if is_metro { 0.0 } else { track_h * 0.5 };
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            pixmap,
+            x as f32,
+            y as f32,
+            w as f32,
+            track_h,
+            track_r,
+            Color::from_rgba8(180, 204, 224, 150),
+            Color::from_rgba8(152, 180, 204, 170),
+            Some((Color::from_rgba8(120, 154, 186, 200), 1.0)),
+        );
+        let fill_w = (w as f32 * (active_level as f32 / 100.0)).max(if active_level > 0 {
+            track_h
+        } else {
+            0.0
+        });
+        if fill_w > 0.5 {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                pixmap,
+                x as f32,
+                y as f32,
+                fill_w,
+                track_h,
+                track_r,
+                Color::from_rgba8(56, 189, 248, 255),
+                Color::from_rgba8(0, 110, 201, 255),
+                None,
+            );
+        }
+        // Thumb knob
+        let thumb_d = ctx.scale_px_rounded(18.0) as f32;
+        let thumb_x =
+            (x as f32 + fill_w - thumb_d * 0.5).clamp(x as f32, x as f32 + w as f32 - thumb_d);
+        let thumb_y = y as f32 + (track_h - thumb_d) * 0.5;
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            pixmap,
+            thumb_x,
+            thumb_y,
+            thumb_d,
+            thumb_d,
+            if is_metro { 0.0 } else { thumb_d * 0.5 },
+            Color::from_rgba8(255, 255, 255, 255),
+            Color::from_rgba8(224, 240, 255, 255),
+            Some((Color::from_rgba8(0, 110, 201, 235), 1.5)),
+        );
+
+        let steps = 10u32;
+        let step_w = (w / steps).max(1);
+        for i in 0..steps {
+            let level = ((i + 1) * 10).min(100) as u8;
+            self.hitboxes.push(Hitbox {
+                rect: RenderRect {
+                    x: x + (i * step_w) as i32,
+                    y: y - ctx.scale_px_rounded(4.0) as i32,
+                    width: step_w,
+                    height: track_h as u32 + ctx.scale_px_rounded(10.0),
+                },
+                action: ControlAction::SetWobblyIntensity(level),
+            });
+        }
+        y += track_h as i32 + ctx.scale_px_rounded(14.0) as i32;
+
+        // 5 preset intensity pills laid out with `wayflex` pure Flexbox
+        use theme_engine::wayflex::prelude as wf;
+        let scale = ctx.scale_factor.max(0.5);
+        let levels: [(u8, &str); 5] = [
+            (0, "Off (0%)"),
+            (25, "Light (25%)"),
+            (50, "Classic (50%)"),
+            (75, "Jelly (75%)"),
+            (100, "Extreme (100%)"),
+        ];
+        let pill_row: wf::Node = wf::row()
+            .tw("w-full flex-wrap content-start")
+            .gap(6.0)
+            .children(levels.iter().map(|(lvl, _)| {
+                wf::div()
+                    .id(format!("wobbly_lvl_{lvl}"))
+                    .tw("flex-1 min-w-[82px]")
+                    .h(wf::Dim::Px(28.0))
+            }));
+        let layout = wf::compute_layout(&pill_row, (w as f32 / scale).max(1.0), 120.0, scale);
+        let mut max_bottom = y;
+
+        for (lvl, label) in levels {
+            let Some(node) = layout.find_by_id(&format!("wobbly_lvl_{lvl}")) else {
+                continue;
+            };
+            let mut rect =
+                theme_engine::wayflex_ui::physical_to_render_rect(layout.physical_rect(node.rect));
+            rect.x += x;
+            rect.y += y;
+            max_bottom = max_bottom.max(rect.y + rect.height as i32);
+
+            let selected = active_level == lvl;
+            let hit_idx = self.hitboxes.len();
+            self.hitboxes.push(Hitbox {
+                rect,
+                action: ControlAction::SetWobblyIntensity(lvl),
+            });
+            let hovered = self.hovered_idx == Some(hit_idx);
+            let r = if is_metro {
+                0.0
+            } else {
+                6.0 * ctx.scale_factor
+            };
+            let (top_c, bot_c, border_c, fg) = if selected {
+                (
+                    Color::from_rgba8(56, 189, 248, 255),
+                    Color::from_rgba8(0, 110, 201, 255),
+                    Color::from_rgba8(0, 78, 148, 240),
+                    [255, 255, 255, 255],
+                )
+            } else if hovered {
+                (
+                    Color::from_rgba8(224, 242, 254, 245),
+                    Color::from_rgba8(190, 224, 248, 245),
+                    Color::from_rgba8(56, 189, 248, 220),
+                    text_rgba,
+                )
+            } else {
+                (
+                    Color::from_rgba8(255, 255, 255, 210),
+                    Color::from_rgba8(228, 238, 248, 210),
+                    Color::from_rgba8(152, 184, 214, 190),
+                    muted_rgba,
+                )
+            };
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                pixmap,
+                rect.x as f32,
+                rect.y as f32,
+                rect.width as f32,
+                rect.height as f32,
+                r,
+                top_c,
+                bot_c,
+                Some((border_c, 1.0)),
+            );
+            draw_text(
+                pixmap,
+                &mut self.text_engine,
+                label,
+                &small_style,
+                ctx.scale_factor,
+                fg,
+                rect.x + ctx.scale_px_rounded(8.0) as i32,
+                rect.y + ctx.scale_px_rounded(6.0) as i32,
+            );
+        }
+
+        Ok(max_bottom + ctx.scale_px_rounded(12.0) as i32)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1835,18 +2119,38 @@ impl ControlCenterApp {
                     Color::from_rgba8(0, 110, 201, 255),
                 ),
             ];
-            let count = themes.len() as i32;
-            let card_w = ((w as i32 - gap * (count - 1)) / count).max(40) as u32;
+            // Pure-Flexbox wrapping gallery powered by `wayflex` (3×2 or 2×3 automatically,
+            // zero CSS Grid and zero squeezed labels).
+            use theme_engine::wayflex::prelude as wf;
+            let scale = ctx.scale_factor.max(0.5);
+            let logical_w = (w as f32 / scale).max(1.0);
+            let logical_gap = (gap as f32 / scale).max(6.0);
+            let logical_card_h = 56.0_f32;
+            let card_row: wf::Node = wf::row()
+                .tw("w-full flex-wrap content-start")
+                .gap(logical_gap)
+                .children(themes.iter().enumerate().map(|(idx, _)| {
+                    wf::div()
+                        .id(format!("theme_card_{idx}"))
+                        .tw("w-[138px] grow")
+                        .h(wf::Dim::Px(logical_card_h))
+                }));
+            let cards_layout = wf::compute_layout(&card_row, logical_w, 400.0, scale);
+            let mut max_bottom_y = y;
+
             for (idx, (preset, label, top_col, bot_col, badge_col)) in
                 themes.into_iter().enumerate()
             {
-                let cx = x + (idx as i32) * (card_w as i32 + gap);
-                let rect = RenderRect {
-                    x: cx,
-                    y,
-                    width: card_w,
-                    height: card_h as u32,
+                let Some(card_node) = cards_layout.find_by_id(&format!("theme_card_{idx}")) else {
+                    continue;
                 };
+                let mut rect = theme_engine::wayflex_ui::physical_to_render_rect(
+                    cards_layout.physical_rect(card_node.rect),
+                );
+                rect.x += x;
+                rect.y += y;
+                max_bottom_y = max_bottom_y.max(rect.y + rect.height as i32);
+
                 let hit_idx = self.hitboxes.len();
                 self.hitboxes.push(Hitbox {
                     rect,
@@ -1884,9 +2188,9 @@ impl ControlCenterApp {
                 let swatch_h = ctx.scale_px_rounded(8.0) as f32;
                 theme_engine::aero_kit::fill_vertical_gradient_rect(
                     pixmap,
-                    rect.x as f32 + 6.0 * ctx.scale_factor,
-                    rect.y as f32 + 7.0 * ctx.scale_factor,
-                    (rect.width as f32 * 0.42).max(12.0),
+                    rect.x as f32 + 8.0 * ctx.scale_factor,
+                    rect.y as f32 + 8.0 * ctx.scale_factor,
+                    (rect.width as f32 * 0.42).max(16.0),
                     swatch_h,
                     if preset == ThemePreset::Metro {
                         0.0
@@ -1909,11 +2213,11 @@ impl ControlCenterApp {
                     &small_style,
                     ctx.scale_factor,
                     [255, 255, 255, 255],
-                    rect.x + ctx.scale_px_rounded(6.0) as i32,
-                    rect.y + card_h - ctx.scale_px_rounded(22.0) as i32,
+                    rect.x + ctx.scale_px_rounded(8.0) as i32,
+                    rect.y + rect.height as i32 - ctx.scale_px_rounded(22.0) as i32,
                 );
             }
-            y += card_h + ctx.scale_px_rounded(10.0) as i32;
+            y = max_bottom_y + ctx.scale_px_rounded(12.0) as i32;
         }
 
         // 2. Menu / Dock Era Pills
@@ -3052,6 +3356,7 @@ mod tests {
         assert_eq!(app.config().wobbly_preset, "subtle");
         app.trigger_action(ControlAction::CycleWobblyPreset);
         assert_eq!(app.config().wobbly_preset, "classic_compiz");
+        assert_eq!(app.config().wobbly_intensity, 50);
 
         // Set non-default values, Apply, and verify TOML round-trip.
         app.trigger_action(ControlAction::CycleWindowDragEffect);
@@ -3065,6 +3370,20 @@ mod tests {
         assert_eq!(reloaded.window_drag_effect, "jelly_bounce");
         assert_eq!(reloaded.window_open_close_effect, "zoom_fade");
         assert_eq!(reloaded.wobbly_preset, "super_jelly");
+
+        // Intensity slider levels update enabled flag, preset, and physics monotonically.
+        app.trigger_action(ControlAction::SetWobblyIntensity(0));
+        assert!(!app.config().wobbly_enabled);
+        assert_eq!(app.config().wobbly_intensity, 0);
+
+        app.trigger_action(ControlAction::SetWobblyIntensity(100));
+        assert!(app.config().wobbly_enabled);
+        assert_eq!(app.config().wobbly_intensity, 100);
+        let (stiff_low, fric_low, off_low) = wobbly_intensity_params(25);
+        let (stiff_high, fric_high, off_high) = wobbly_intensity_params(100);
+        assert!(stiff_high < stiff_low);
+        assert!(fric_high < fric_low);
+        assert!(off_high > off_low);
 
         // Backwards-compatibility: older TOML without effect fields uses defaults.
         let legacy_path = temp_config_path("compiz-legacy");
