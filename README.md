@@ -294,22 +294,42 @@ Contributions are very welcome — whether you want to polish a Frutiger Aero sh
 - **System dev libraries** (Arch/Omarchy: run `./scripts/check-arch-deps.sh --install`):
   `pkg-config`, `wayland`, `libxkbcommon`, `pixman`, `mesa`/`libegl`/`libgles`, `libgbm`, `libdrm`, `libseat`, `libinput`, `udev`, `alsa-lib`, `sqlite`, `dbus`, `fontconfig`.
 
-### 2. Run a Live Nested Dev Session (`winit`)
+### 2. Contribution Workflow (Fork & Pull Request)
+1. **Fork** [`pedryvo/krystal`](https://github.com/pedryvo/krystal) to your own GitHub account (`YOUR_USERNAME/krystal`).
+2. **Clone your fork**, add this repository as `upstream`, and create a feature branch:
 ```bash
-git clone https://github.com/pedryvo/krystal.git
+git clone https://github.com/YOUR_USERNAME/krystal.git
 cd krystal
-
+git remote add upstream https://github.com/pedryvo/krystal.git
+git checkout -b feat/my-change
+```
+3. **Run the live nested dev session (`winit`)** while iterating:
+```bash
 # Builds compositor (+drm-kms), shell-kicker, ai-hub, krystal-cli & apps, then launches nested Wayland
 ./scripts/dev-live.sh start
 
 # Live logs (compositor, shell, apps)
 tail -f ~/.local/state/krystal/logs/compositor.log
 ```
-
 To build and test the **bare-metal DRM/KMS** session (launchable from a TTY or SDDM):
 ```bash
 ./scripts/dev-live.sh build-drm
 ./scripts/dev-live.sh install-greeter-dev   # optional: adds "Krystal (Dev Live — DRM)" to SDDM
+```
+4. **Commit with Conventional Commits, push to your fork, and open a Pull Request** targeting `pedryvo/krystal` → `main`:
+```bash
+git add -A
+git commit -m "feat(scope): describe your change"
+git push -u origin feat/my-change
+```
+Then click **Compare & pull request** on GitHub (`YOUR_USERNAME:feat/my-change` → `pedryvo/krystal:main`).
+
+To keep your fork up to date later:
+```bash
+git fetch upstream
+git checkout main
+git merge upstream/main
+git push origin main
 ```
 
 ### 3. UI Layout Guidelines (`wayflex` — 100% Pure Flexbox)
