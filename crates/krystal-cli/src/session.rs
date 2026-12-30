@@ -412,6 +412,23 @@ impl SessionSupervisor {
             "ELECTRON_OZONE_PLATFORM_HINT".to_string(),
             "auto".to_string(),
         );
+        env.insert("NIXOS_OZONE_WL".to_string(), "1".to_string());
+        // Prepend the sibling binary directory (e.g. `target/debug`) to PATH so dev sessions
+        // automatically launch matching local builds of `krate`, `kadenza`, and `krystal-control`.
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            let existing = std::env::var("PATH").unwrap_or_default();
+            let dir_str = dir.to_string_lossy();
+            if !existing.split(':').any(|p| p == dir_str.as_ref()) {
+                let merged = if existing.is_empty() {
+                    dir_str.into_owned()
+                } else {
+                    format!("{dir_str}:{existing}")
+                };
+                env.insert("PATH".to_string(), merged);
+            }
+        }
         env.insert("SDL_VIDEODRIVER".to_string(), "wayland".to_string());
         env.insert("XDG_CURRENT_DESKTOP".to_string(), "KRYSTAL".to_string());
         env.insert("XDG_SESSION_TYPE".to_string(), "wayland".to_string());

@@ -21,7 +21,7 @@ use tiny_skia::{Color, Pixmap};
 use crate::ui_helpers::{
     KEYSYM_BACKSPACE, KEYSYM_DOWN, KEYSYM_ESCAPE, KEYSYM_KP_ENTER, KEYSYM_RETURN, KEYSYM_UP,
     composite_pixmap, draw_rounded_box, draw_text, parse_rgba_bytes, rect_contains,
-    render_themed_button, render_window_chrome,
+    render_themed_button,
 };
 
 /// The 8 classic Krystal KControl categories.
@@ -977,6 +977,9 @@ pub enum ControlAction {
     CycleMenuAnimationStyle,
     CycleIconTheme,
     CycleCursorTheme,
+    SelectThemePreset(ThemePreset),
+    SelectMenuShellStyle(MenuShellStyle),
+    SelectWallpaperFit(WallpaperFitMode),
     CycleCursorPreset,
     CycleCursorMaterial,
     CycleCursorSize,
@@ -1208,6 +1211,20 @@ impl ControlCenterApp {
             }
             ControlAction::CycleThemePreset => {
                 self.config.theme_preset = self.config.theme_preset.next();
+                self.mark_modified();
+            }
+            ControlAction::SelectThemePreset(preset) => {
+                self.config.theme_preset = preset;
+                self.manifest = ThemeManifest::builtin_preset(preset.as_str());
+                self.apply_fonts_to_manifest();
+                self.mark_modified();
+            }
+            ControlAction::SelectMenuShellStyle(style) => {
+                self.config.menu_shell_style = style;
+                self.mark_modified();
+            }
+            ControlAction::SelectWallpaperFit(fit) => {
+                self.config.wallpaper_fit = fit;
                 self.mark_modified();
             }
             ControlAction::CycleWindowButtonStyle => {
@@ -1585,12 +1602,53 @@ impl ControlCenterApp {
         metrics: &ScaledMetrics,
         pane_rect: RenderRect,
     ) -> Result<(), ThemeError> {
-        let panel_px =
-            self.renderer
-                .render_surface_to_pixmap(ctx, SemanticSurface::Panel, pane_rect)?;
-        composite_pixmap(pixmap, &panel_px, pane_rect.x, pane_rect.y);
+        let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+        let is_dark = is_metro || self.manifest.preset.contains("dark");
+        let r = if is_metro {
+            0.0
+        } else {
+            10.0 * ctx.scale_factor
+        };
+        if is_metro {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                pixmap,
+                pane_rect.x as f32,
+                pane_rect.y as f32,
+                pane_rect.width as f32,
+                pane_rect.height as f32,
+                0.0,
+                Color::from_rgba8(32, 32, 32, 252),
+                Color::from_rgba8(24, 24, 24, 252),
+                Some((Color::from_rgba8(62, 62, 62, 255), 1.0)),
+            );
+        } else if is_dark {
+            theme_engine::aero_kit::draw_aero_frame(
+                pixmap,
+                pane_rect.x as f32,
+                pane_rect.y as f32,
+                pane_rect.width as f32,
+                pane_rect.height as f32,
+                r,
+                Color::from_rgba8(18, 40, 66, 242),
+                Color::from_rgba8(10, 24, 42, 248),
+                ctx.scale_factor,
+                40,
+            );
+        } else {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                pixmap,
+                pane_rect.x as f32,
+                pane_rect.y as f32,
+                pane_rect.width as f32,
+                pane_rect.height as f32,
+                r,
+                Color::from_rgba8(248, 252, 255, 252),
+                Color::from_rgba8(232, 243, 252, 252),
+                Some((Color::from_rgba8(168, 206, 236, 220), 1.0)),
+            );
+        }
 
-        let pad = metrics.padding.round().max(6.0) as i32;
+        let pad = metrics.padding.round().max(8.0) as i32;
         let inner_x = pane_rect.x + pad;
         let inner_w = (pane_rect.width as i32 - pad * 2).max(1) as u32;
         let cat = self.selected_category;
@@ -1644,11 +1702,33 @@ impl ControlCenterApp {
         let footer_y = pane_rect.y + pane_rect.height as i32 - pad - footer_h;
         let mut cur_y =
             header_y + (metrics.icon_medium.max(metrics.base_font_px * 2.8)).round() as i32 + pad;
-        let row_h = (metrics.base_font_px * 2.6).round().max(30.0) as i32;
+
+        // KDS Visual Appearance Gallery: 6 Theme Cards + 6 Menu/Dock Pills + 6 Wallpaper Fit Pills
+        if cat == ControlCategory::Appearance {
+            cur_y = self.render_appearance_visual_gallery(
+                pixmap,
+                ctx,
+                metrics,
+                inner_x,
+                cur_y,
+                inner_w,
+                footer_y - pad,
+            )?;
+        }
+
+        let row_h = (metrics.base_font_px * 2.45).round().max(28.0) as i32;
         let row_gap = (pad / 2).max(4);
 
         let items = self.build_category_rows(cat);
         for item in items {
+            if cat == ControlCategory::Appearance
+                && matches!(
+                    item.label.as_str(),
+                    "Theme Preset" | "Start Menu / Dock Style" | "Wallpaper Fit"
+                )
+            {
+                continue;
+            }
             if cur_y + row_h > footer_y - pad / 2 {
                 break;
             }
@@ -1672,6 +1752,358 @@ impl ControlCenterApp {
             footer_h as u32,
         )?;
         Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_appearance_visual_gallery(
+        &mut self,
+        pixmap: &mut Pixmap,
+        ctx: &RenderContext,
+        metrics: &ScaledMetrics,
+        x: i32,
+        mut y: i32,
+        w: u32,
+        max_y: i32,
+    ) -> Result<i32, ThemeError> {
+        let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+        let text_rgba = parse_rgba_bytes(&self.manifest.colors.text)?;
+        let muted_rgba = parse_rgba_bytes(&self.manifest.colors.text_muted)?;
+        let small_style = TextStyle::from_manifest(&self.manifest).with_size_multiplier(0.84);
+        let gap = ctx.scale_px_rounded(8.0) as i32;
+        let card_r = if is_metro {
+            0.0
+        } else {
+            7.0 * ctx.scale_factor
+        };
+
+        // 1. Theme Preset Cards (6 live cards across full width)
+        let card_h = ctx.scale_px_rounded(66.0) as i32;
+        if y + card_h + ctx.scale_px_rounded(20.0) as i32 <= max_y {
+            draw_text(
+                pixmap,
+                &mut self.text_engine,
+                "Theme Presets (Click to Live Preview)",
+                &small_style,
+                ctx.scale_factor,
+                muted_rgba,
+                x,
+                y,
+            );
+            y += ctx.scale_px_rounded(18.0) as i32;
+
+            let themes: [(ThemePreset, &str, Color, Color, Color); 6] = [
+                (
+                    ThemePreset::FrutigerAero,
+                    "Frutiger Aero",
+                    Color::from_rgba8(48, 174, 240, 255),
+                    Color::from_rgba8(14, 102, 180, 255),
+                    Color::from_rgba8(82, 214, 118, 255),
+                ),
+                (
+                    ThemePreset::DarkAero,
+                    "Dark Aero",
+                    Color::from_rgba8(16, 46, 82, 255),
+                    Color::from_rgba8(6, 18, 36, 255),
+                    Color::from_rgba8(56, 189, 248, 255),
+                ),
+                (
+                    ThemePreset::LiquidGlass,
+                    "Liquid Glass",
+                    Color::from_rgba8(152, 206, 248, 255),
+                    Color::from_rgba8(66, 134, 208, 255),
+                    Color::from_rgba8(232, 246, 255, 255),
+                ),
+                (
+                    ThemePreset::AquaFruit2000,
+                    "Aqua 2000",
+                    Color::from_rgba8(66, 198, 232, 255),
+                    Color::from_rgba8(0, 122, 176, 255),
+                    Color::from_rgba8(255, 96, 88, 255),
+                ),
+                (
+                    ThemePreset::Plastik,
+                    "Plastik",
+                    Color::from_rgba8(98, 152, 212, 255),
+                    Color::from_rgba8(58, 102, 156, 255),
+                    Color::from_rgba8(236, 240, 246, 255),
+                ),
+                (
+                    ThemePreset::Metro,
+                    "Metro",
+                    Color::from_rgba8(32, 32, 32, 255),
+                    Color::from_rgba8(20, 20, 20, 255),
+                    Color::from_rgba8(0, 110, 201, 255),
+                ),
+            ];
+            let count = themes.len() as i32;
+            let card_w = ((w as i32 - gap * (count - 1)) / count).max(40) as u32;
+            for (idx, (preset, label, top_col, bot_col, badge_col)) in
+                themes.into_iter().enumerate()
+            {
+                let cx = x + (idx as i32) * (card_w as i32 + gap);
+                let rect = RenderRect {
+                    x: cx,
+                    y,
+                    width: card_w,
+                    height: card_h as u32,
+                };
+                let hit_idx = self.hitboxes.len();
+                self.hitboxes.push(Hitbox {
+                    rect,
+                    action: ControlAction::SelectThemePreset(preset),
+                });
+                let selected = self.config.theme_preset == preset;
+                let hovered = self.hovered_idx == Some(hit_idx);
+                let r_local = if preset == ThemePreset::Metro {
+                    0.0
+                } else {
+                    card_r
+                };
+                let border = if selected {
+                    Some((Color::from_rgba8(56, 189, 248, 255), 2.5 * ctx.scale_factor))
+                } else if hovered {
+                    Some((
+                        Color::from_rgba8(120, 200, 248, 230),
+                        1.5 * ctx.scale_factor,
+                    ))
+                } else {
+                    Some((Color::from_rgba8(140, 174, 204, 180), 1.0))
+                };
+                theme_engine::aero_kit::fill_vertical_gradient_rect(
+                    pixmap,
+                    rect.x as f32,
+                    rect.y as f32,
+                    rect.width as f32,
+                    rect.height as f32,
+                    r_local,
+                    top_col,
+                    bot_col,
+                    border,
+                );
+                // Mini accent pill inside preview swatch
+                let swatch_h = ctx.scale_px_rounded(8.0) as f32;
+                theme_engine::aero_kit::fill_vertical_gradient_rect(
+                    pixmap,
+                    rect.x as f32 + 6.0 * ctx.scale_factor,
+                    rect.y as f32 + 7.0 * ctx.scale_factor,
+                    (rect.width as f32 * 0.42).max(12.0),
+                    swatch_h,
+                    if preset == ThemePreset::Metro {
+                        0.0
+                    } else {
+                        swatch_h * 0.5
+                    },
+                    badge_col,
+                    badge_col,
+                    None,
+                );
+                let title_str = if selected {
+                    format!("✓ {label}")
+                } else {
+                    label.to_string()
+                };
+                draw_text(
+                    pixmap,
+                    &mut self.text_engine,
+                    &title_str,
+                    &small_style,
+                    ctx.scale_factor,
+                    [255, 255, 255, 255],
+                    rect.x + ctx.scale_px_rounded(6.0) as i32,
+                    rect.y + card_h - ctx.scale_px_rounded(22.0) as i32,
+                );
+            }
+            y += card_h + ctx.scale_px_rounded(10.0) as i32;
+        }
+
+        // 2. Menu / Dock Era Pills
+        let pill_h = ctx.scale_px_rounded(28.0) as i32;
+        if y + pill_h + ctx.scale_px_rounded(20.0) as i32 <= max_y {
+            draw_text(
+                pixmap,
+                &mut self.text_engine,
+                "Start Menu & Dock Era",
+                &small_style,
+                ctx.scale_factor,
+                muted_rgba,
+                x,
+                y,
+            );
+            y += ctx.scale_px_rounded(18.0) as i32;
+
+            let styles = [
+                (MenuShellStyle::WinVista, "Vista/7"),
+                (MenuShellStyle::WinXp, "Win XP"),
+                (MenuShellStyle::Win95, "Win 95"),
+                (MenuShellStyle::Win8Start, "Win 8"),
+                (MenuShellStyle::MacOsDock, "macOS"),
+                (MenuShellStyle::KrystalKicker, "Kicker"),
+            ];
+            let count = styles.len() as i32;
+            let pill_w = ((w as i32 - gap * (count - 1)) / count).max(36) as u32;
+            for (idx, (style, label)) in styles.into_iter().enumerate() {
+                let px = x + (idx as i32) * (pill_w as i32 + gap);
+                let rect = RenderRect {
+                    x: px,
+                    y,
+                    width: pill_w,
+                    height: pill_h as u32,
+                };
+                let hit_idx = self.hitboxes.len();
+                self.hitboxes.push(Hitbox {
+                    rect,
+                    action: ControlAction::SelectMenuShellStyle(style),
+                });
+                let active = self.config.menu_shell_style == style;
+                let hovered = self.hovered_idx == Some(hit_idx);
+                if active {
+                    theme_engine::aero_kit::draw_aero_bevel_button(
+                        pixmap,
+                        rect.x as f32,
+                        rect.y as f32,
+                        rect.width as f32,
+                        rect.height as f32,
+                        card_r,
+                        Color::from_rgba8(64, 178, 246, 250),
+                        Color::from_rgba8(14, 110, 201, 250),
+                        Color::from_rgba8(120, 212, 255, 255),
+                        ctx.scale_factor,
+                    );
+                } else {
+                    theme_engine::aero_kit::fill_vertical_gradient_rect(
+                        pixmap,
+                        rect.x as f32,
+                        rect.y as f32,
+                        rect.width as f32,
+                        rect.height as f32,
+                        card_r,
+                        if hovered {
+                            Color::from_rgba8(190, 224, 250, 220)
+                        } else if is_metro {
+                            Color::from_rgba8(44, 44, 44, 255)
+                        } else {
+                            Color::from_rgba8(236, 246, 254, 235)
+                        },
+                        if is_metro {
+                            Color::from_rgba8(38, 38, 38, 255)
+                        } else {
+                            Color::from_rgba8(216, 234, 248, 235)
+                        },
+                        Some((Color::from_rgba8(148, 186, 218, 200), 1.0)),
+                    );
+                }
+                draw_text(
+                    pixmap,
+                    &mut self.text_engine,
+                    label,
+                    &small_style,
+                    ctx.scale_factor,
+                    if active {
+                        [255, 255, 255, 255]
+                    } else {
+                        text_rgba
+                    },
+                    rect.x + ctx.scale_px_rounded(8.0) as i32,
+                    rect.y + ((pill_h - metrics.base_font_px.round() as i32) / 2).max(2),
+                );
+            }
+            y += pill_h + ctx.scale_px_rounded(10.0) as i32;
+        }
+
+        // 3. Wallpaper Fit Mode Pills
+        if y + pill_h + ctx.scale_px_rounded(20.0) as i32 <= max_y {
+            draw_text(
+                pixmap,
+                &mut self.text_engine,
+                "Wallpaper Fit Mode",
+                &small_style,
+                ctx.scale_factor,
+                muted_rgba,
+                x,
+                y,
+            );
+            y += ctx.scale_px_rounded(18.0) as i32;
+
+            let fits = [
+                (WallpaperFitMode::Cover, "Cover"),
+                (WallpaperFitMode::Contain, "Contain"),
+                (WallpaperFitMode::Stretch, "Stretch"),
+                (WallpaperFitMode::Center, "Center"),
+                (WallpaperFitMode::Tile, "Tile"),
+                (WallpaperFitMode::Zoom, "Zoom"),
+            ];
+            let count = fits.len() as i32;
+            let pill_w = ((w as i32 - gap * (count - 1)) / count).max(36) as u32;
+            for (idx, (fit, label)) in fits.into_iter().enumerate() {
+                let px = x + (idx as i32) * (pill_w as i32 + gap);
+                let rect = RenderRect {
+                    x: px,
+                    y,
+                    width: pill_w,
+                    height: pill_h as u32,
+                };
+                let hit_idx = self.hitboxes.len();
+                self.hitboxes.push(Hitbox {
+                    rect,
+                    action: ControlAction::SelectWallpaperFit(fit),
+                });
+                let active = self.config.wallpaper_fit == fit;
+                let hovered = self.hovered_idx == Some(hit_idx);
+                if active {
+                    theme_engine::aero_kit::draw_aero_bevel_button(
+                        pixmap,
+                        rect.x as f32,
+                        rect.y as f32,
+                        rect.width as f32,
+                        rect.height as f32,
+                        card_r,
+                        Color::from_rgba8(64, 178, 246, 250),
+                        Color::from_rgba8(14, 110, 201, 250),
+                        Color::from_rgba8(120, 212, 255, 255),
+                        ctx.scale_factor,
+                    );
+                } else {
+                    theme_engine::aero_kit::fill_vertical_gradient_rect(
+                        pixmap,
+                        rect.x as f32,
+                        rect.y as f32,
+                        rect.width as f32,
+                        rect.height as f32,
+                        card_r,
+                        if hovered {
+                            Color::from_rgba8(190, 224, 250, 220)
+                        } else if is_metro {
+                            Color::from_rgba8(44, 44, 44, 255)
+                        } else {
+                            Color::from_rgba8(236, 246, 254, 235)
+                        },
+                        if is_metro {
+                            Color::from_rgba8(38, 38, 38, 255)
+                        } else {
+                            Color::from_rgba8(216, 234, 248, 235)
+                        },
+                        Some((Color::from_rgba8(148, 186, 218, 200), 1.0)),
+                    );
+                }
+                draw_text(
+                    pixmap,
+                    &mut self.text_engine,
+                    label,
+                    &small_style,
+                    ctx.scale_factor,
+                    if active {
+                        [255, 255, 255, 255]
+                    } else {
+                        text_rgba
+                    },
+                    rect.x + ctx.scale_px_rounded(8.0) as i32,
+                    rect.y + ((pill_h - metrics.base_font_px.round() as i32) / 2).max(2),
+                );
+            }
+            y += pill_h + ctx.scale_px_rounded(10.0) as i32;
+        }
+
+        Ok(y)
     }
 
     fn build_category_rows(&self, cat: ControlCategory) -> Vec<SettingRow> {
@@ -2152,7 +2584,7 @@ fn load_workspace_icon_cache() -> IconCache {
 
 impl WindowApp for ControlCenterApp {
     fn title(&self) -> &str {
-        "KDE Control Center — KControl"
+        "Krystal Control Center"
     }
 
     fn initial_size(&self) -> (u32, u32) {
@@ -2164,20 +2596,48 @@ impl WindowApp for ControlCenterApp {
             .ok_or_else(|| ThemeError::Render("failed to allocate control center pixmap".into()))?;
         self.hitboxes.clear();
 
-        let title = self.title().to_string();
-        let content = render_window_chrome(
-            &mut pixmap,
-            &self.renderer,
-            &mut self.text_engine,
-            &self.manifest,
-            ctx,
-            &title,
-        )?;
+        // KDS v1.1 Zero-Double-Titlebar rule: compositor draws the real SSD titlebar & buttons.
+        // Paint a full-bleed KDS Aero/Metro surface across 100% of the viewport.
+        let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+        let w = ctx.physical_width as f32;
+        let h = ctx.physical_height as f32;
+        if is_metro {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut pixmap,
+                0.0,
+                0.0,
+                w,
+                h,
+                0.0,
+                tiny_skia::Color::from_rgba8(29, 29, 29, 255),
+                tiny_skia::Color::from_rgba8(22, 22, 22, 255),
+                None,
+            );
+        } else {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut pixmap,
+                0.0,
+                0.0,
+                w,
+                h,
+                0.0,
+                tiny_skia::Color::from_rgba8(240, 248, 255, 255),
+                tiny_skia::Color::from_rgba8(222, 237, 250, 255),
+                None,
+            );
+        }
 
         let metrics = ScaledMetrics::from_manifest(&self.manifest, ctx);
-        let gap = metrics.padding.round().max(4.0) as i32;
-        let left_w = ((content.width as f32 * 0.33).round() as u32)
-            .max(1)
+        let pad = metrics.padding.round().max(8.0) as i32;
+        let content = RenderRect {
+            x: pad,
+            y: pad,
+            width: ctx.physical_width.saturating_sub((pad * 2) as u32).max(1),
+            height: ctx.physical_height.saturating_sub((pad * 2) as u32).max(1),
+        };
+        let gap = metrics.padding.round().max(8.0) as i32;
+        let left_w = ((content.width as f32 * 0.27).round() as u32)
+            .clamp(ctx.scale_px_rounded(200.0), ctx.scale_px_rounded(270.0))
             .min(content.width.saturating_sub(gap as u32 + 1).max(1));
         let right_w = (content.width as i32 - left_w as i32 - gap).max(1) as u32;
 

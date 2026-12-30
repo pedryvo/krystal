@@ -21,9 +21,44 @@ use smithay::{
 
 use crate::{
     backend_winit::{LiveCompositorRuntime, LiveKeyOutcome, keysym_to_input_key},
+    input_router::{
+        ButtonState as RouterButtonState, PointerButton as RouterPointerButton, PointerOutcome,
+    },
     state::CompositorState,
     tiling::KeyModifiers,
 };
+
+/// Special compositor-level key action returned by [`LibinputEventBridge::handle_keyboard_key`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrmKeyAction {
+    /// Normal key event handled or forwarded to the focused Wayland client.
+    None,
+    /// User pressed `Ctrl+Alt+F1..F12` (`XF86_Switch_VT_1..12`); switch virtual terminal.
+    SwitchVt(i32),
+    /// User pressed emergency exit (`Ctrl+Alt+Backspace`); exit session cleanly.
+    ExitSession,
+}
+
+/// Maps `XF86_Switch_VT_1..=12` keysyms to virtual terminal numbers `1..=12`.
+#[must_use]
+pub fn keysym_to_vt(sym: smithay::input::keyboard::Keysym) -> Option<i32> {
+    use smithay::input::keyboard::Keysym;
+    match sym {
+        Keysym::XF86_Switch_VT_1 => Some(1),
+        Keysym::XF86_Switch_VT_2 => Some(2),
+        Keysym::XF86_Switch_VT_3 => Some(3),
+        Keysym::XF86_Switch_VT_4 => Some(4),
+        Keysym::XF86_Switch_VT_5 => Some(5),
+        Keysym::XF86_Switch_VT_6 => Some(6),
+        Keysym::XF86_Switch_VT_7 => Some(7),
+        Keysym::XF86_Switch_VT_8 => Some(8),
+        Keysym::XF86_Switch_VT_9 => Some(9),
+        Keysym::XF86_Switch_VT_10 => Some(10),
+        Keysym::XF86_Switch_VT_11 => Some(11),
+        Keysym::XF86_Switch_VT_12 => Some(12),
+        _ => None,
+    }
+}
 
 /// VESA/DRM DPMS (Display Power Management Signaling) state for a physical connector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -610,8 +645,110 @@ impl LibinputEventBridge {
         }
     }
 
+    /// Forwards a relative pointer motion event to [`CompositorState`] and [`LiveCompositorRuntime`],
+    /// keeping cursor position, SSD hover/drag/resize, and layer-shell focus synchronized.
+    pub fn handle_relative_motion_with_runtime(
+        &mut self,
+        state: &mut CompositorState,
+        runtime: &mut LiveCompositorRuntime,
+        dx: f64,
+        dy: f64,
+        time_msec: u32,
+    ) {
+        let pos = self.apply_relative_motion(dx, dy);
+        self.dispatch_pointer_motion_with_runtime(state, Some(runtime), pos, time_msec);
+    }
+
+    /// Forwards an absolute pointer motion event to [`CompositorState`] and [`LiveCompositorRuntime`].
+    pub fn handle_absolute_motion_with_runtime(
+        &mut self,
+        state: &mut CompositorState,
+        runtime: &mut LiveCompositorRuntime,
+        pos: Point<f64, Logical>,
+        time_msec: u32,
+    ) {
+        let clamped = self.layout.clamp_pointer(pos);
+        self.pointer_location = clamped;
+        self.dispatch_pointer_motion_with_runtime(state, Some(runtime), clamped, time_msec);
+    }
+
+    /// Forwards a pointer button press/release event through `wlr-layer-shell`, SSD hitboxes
+    /// (`Close`/`Maximize`/`Minimize`/`Move`/`Resize`), and Wayland client surfaces.
+    pub fn handle_pointer_button_with_runtime(
+        &self,
+        state: &mut CompositorState,
+        runtime: &mut LiveCompositorRuntime,
+        button: u32,
+        button_state: ButtonState,
+        time_msec: u32,
+    ) {
+        let serial = SERIAL_COUNTER.next_serial();
+        let now = Instant::now();
+        let pos = self.pointer_location;
+        let scale = f64::from(runtime.fractional_scale().as_f32().max(0.5));
+        let px = (pos.x * scale).round() as i32;
+        let py = (pos.y * scale).round() as i32;
+
+        let over_top_layer = state.space.outputs().any(|out| {
+            let out_loc = out.current_location().to_f64();
+            let local_pos = pos - out_loc;
+            let layer_map = smithay::desktop::layer_map_for_output(out);
+            [
+                smithay::wayland::shell::wlr_layer::Layer::Overlay,
+                smithay::wayland::shell::wlr_layer::Layer::Top,
+            ]
+            .into_iter()
+            .any(|layer| layer_map.layer_under(layer, local_pos).is_some())
+        });
+
+        if !over_top_layer {
+            let mapped_btn = match button {
+                0x110 => RouterPointerButton::Left,
+                0x111 => RouterPointerButton::Right,
+                0x112 => RouterPointerButton::Middle,
+                other => RouterPointerButton::Other(other),
+            };
+            let mapped_state = match button_state {
+                ButtonState::Pressed => RouterButtonState::Pressed,
+                ButtonState::Released => RouterButtonState::Released,
+            };
+            let outcome =
+                runtime.handle_pointer_button(state, px, py, mapped_btn, mapped_state, now);
+            if matches!(
+                outcome,
+                PointerOutcome::CloseRequested { .. }
+                    | PointerOutcome::MaximizeToggled { .. }
+                    | PointerOutcome::MinimizeRequested { .. }
+                    | PointerOutcome::MoveStarted { .. }
+                    | PointerOutcome::ResizeStarted { .. }
+            ) {
+                return;
+            }
+        } else {
+            runtime.idle_notifier.record_activity(now);
+        }
+
+        if runtime.lock_manager.should_suppress_normal_input() {
+            return;
+        }
+
+        if let Some(pointer) = state.pointer.clone() {
+            pointer.button(
+                state,
+                &ButtonEvent {
+                    serial,
+                    time: time_msec,
+                    button,
+                    state: button_state,
+                },
+            );
+            pointer.frame(state);
+        }
+    }
+
     /// Forwards a keyboard key event through [`LiveCompositorRuntime`] and [`CompositorState`],
-    /// executing compositor keybind actions and global shortcuts.
+    /// executing VT switching (`Ctrl+Alt+F1..F12`), emergency logout (`Ctrl+Alt+Backspace`),
+    /// compositor keybind actions, and global shortcuts.
     pub fn handle_keyboard_key(
         &self,
         state: &mut CompositorState,
@@ -619,7 +756,8 @@ impl LibinputEventBridge {
         key_code: smithay::input::keyboard::Keycode,
         key_state: KeyState,
         time_msec: u32,
-    ) {
+    ) -> DrmKeyAction {
+        let mut drm_action = DrmKeyAction::None;
         if let Some(keyboard) = state.keyboard.clone() {
             let serial = SERIAL_COUNTER.next_serial();
             let pressed = key_state == KeyState::Pressed;
@@ -638,6 +776,22 @@ impl LibinputEventBridge {
                         ctrl: modifiers.ctrl,
                         alt: modifiers.alt,
                     };
+
+                    if pressed && let Some(vt) = keysym_to_vt(sym) {
+                        drm_action = DrmKeyAction::SwitchVt(vt);
+                        return FilterResult::Intercept(());
+                    }
+
+                    if pressed
+                        && mods.ctrl
+                        && mods.alt
+                        && sym == smithay::input::keyboard::Keysym::BackSpace
+                    {
+                        tracing::info!("Ctrl+Alt+Backspace pressed: exiting DRM session cleanly");
+                        comp_state.running = false;
+                        drm_action = DrmKeyAction::ExitSession;
+                        return FilterResult::Intercept(());
+                    }
 
                     if !pressed
                         && (sym == smithay::input::keyboard::Keysym::Alt_L
@@ -678,6 +832,7 @@ impl LibinputEventBridge {
                 },
             );
         }
+        drm_action
     }
 
     fn dispatch_pointer_motion(
@@ -686,10 +841,59 @@ impl LibinputEventBridge {
         pos: Point<f64, Logical>,
         time_msec: u32,
     ) {
-        let surface_under = state.space.element_under(pos).and_then(|(window, loc)| {
-            window
-                .surface_under(pos - loc.to_f64(), WindowSurfaceType::ALL)
-                .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+        self.dispatch_pointer_motion_with_runtime(state, None, pos, time_msec);
+    }
+
+    fn dispatch_pointer_motion_with_runtime(
+        &self,
+        state: &mut CompositorState,
+        runtime: Option<&mut LiveCompositorRuntime>,
+        pos: Point<f64, Logical>,
+        time_msec: u32,
+    ) {
+        let layer_surface_under = state.space.outputs().find_map(|out| {
+            let out_loc = out.current_location().to_f64();
+            let local_pos = pos - out_loc;
+            let layer_map = smithay::desktop::layer_map_for_output(out);
+            for layer in [
+                smithay::wayland::shell::wlr_layer::Layer::Overlay,
+                smithay::wayland::shell::wlr_layer::Layer::Top,
+                smithay::wayland::shell::wlr_layer::Layer::Bottom,
+            ] {
+                if let Some(surface) = layer_map.layer_under(layer, local_pos)
+                    && let Some(geo) = layer_map.layer_geometry(surface)
+                    && let Some((s, s_loc)) =
+                        surface.surface_under(local_pos - geo.loc.to_f64(), WindowSurfaceType::ALL)
+                {
+                    return Some((s, (s_loc + geo.loc).to_f64() + out_loc));
+                }
+            }
+            None
+        });
+
+        if let Some(rt) = runtime {
+            let now = Instant::now();
+            let scale = f64::from(rt.fractional_scale().as_f32().max(0.5));
+            let px = (pos.x * scale).round() as i32;
+            let py = (pos.y * scale).round() as i32;
+            if layer_surface_under.is_some() {
+                rt.idle_notifier.record_activity(now);
+                rt.pointer_pos_physical = (px, py);
+                rt.current_cursor_shape = smithay::input::pointer::CursorIcon::Default;
+            } else {
+                let _ = rt.handle_pointer_motion(state, px, py, now);
+            }
+            if rt.lock_manager.should_suppress_normal_input() {
+                return;
+            }
+        }
+
+        let surface_under = layer_surface_under.or_else(|| {
+            state.space.element_under(pos).and_then(|(window, loc)| {
+                window
+                    .surface_under(pos - loc.to_f64(), WindowSurfaceType::ALL)
+                    .map(|(s, s_loc)| (s, (s_loc + loc).to_f64()))
+            })
         });
 
         if let Some(pointer) = state.pointer.clone() {
@@ -707,7 +911,8 @@ impl LibinputEventBridge {
         }
     }
 
-    /// Dispatches a raw Smithay `libinput` [`InputEvent`] when compiled with `drm-kms`.
+    /// Dispatches a raw Smithay `libinput` [`InputEvent`] when compiled with `drm-kms`,
+    /// returning any compositor-level [`DrmKeyAction`] (such as VT switch or session exit).
     #[cfg(feature = "drm-kms")]
     pub fn handle_libinput_event(
         &mut self,
@@ -716,61 +921,69 @@ impl LibinputEventBridge {
         event: smithay::backend::input::InputEvent<
             smithay::backend::libinput::LibinputInputBackend,
         >,
-    ) {
+    ) -> DrmKeyAction {
         use smithay::backend::input::{
             AbsolutePositionEvent, Event as InputEventTrait, InputEvent, KeyboardKeyEvent,
             PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
         };
 
         match event {
-            InputEvent::Keyboard { event } => {
-                self.handle_keyboard_key(
-                    state,
-                    runtime,
-                    event.key_code(),
-                    event.state(),
-                    InputEventTrait::time_msec(&event),
-                );
-            }
+            InputEvent::Keyboard { event } => self.handle_keyboard_key(
+                state,
+                runtime,
+                event.key_code(),
+                event.state(),
+                InputEventTrait::time_msec(&event),
+            ),
             InputEvent::PointerMotion { event } => {
                 let delta = event.delta();
-                self.handle_relative_motion(
+                self.handle_relative_motion_with_runtime(
                     state,
+                    runtime,
                     delta.x,
                     delta.y,
                     InputEventTrait::time_msec(&event),
                 );
+                DrmKeyAction::None
             }
             InputEvent::PointerMotionAbsolute { event } => {
                 let bounds = self.layout.total_logical_bounds();
                 let pos = event.position_transformed(bounds.size);
-                self.handle_absolute_motion(
+                self.handle_absolute_motion_with_runtime(
                     state,
+                    runtime,
                     Point::from((
                         f64::from(bounds.loc.x) + pos.x,
                         f64::from(bounds.loc.y) + pos.y,
                     )),
                     InputEventTrait::time_msec(&event),
                 );
+                DrmKeyAction::None
             }
             InputEvent::PointerButton { event } => {
-                self.handle_pointer_button(
+                self.handle_pointer_button_with_runtime(
                     state,
+                    runtime,
                     event.button_code(),
                     event.state(),
                     InputEventTrait::time_msec(&event),
                 );
+                DrmKeyAction::None
             }
             InputEvent::PointerAxis { event } => {
-                self.handle_pointer_axis(
-                    state,
-                    event.source(),
-                    event.amount(Axis::Horizontal),
-                    event.amount(Axis::Vertical),
-                    InputEventTrait::time_msec(&event),
-                );
+                runtime.idle_notifier.record_activity(Instant::now());
+                if !runtime.lock_manager.should_suppress_normal_input() {
+                    self.handle_pointer_axis(
+                        state,
+                        event.source(),
+                        event.amount(Axis::Horizontal),
+                        event.amount(Axis::Vertical),
+                        InputEventTrait::time_msec(&event),
+                    );
+                }
+                DrmKeyAction::None
             }
-            _ => {}
+            _ => DrmKeyAction::None,
         }
     }
 }
@@ -827,7 +1040,8 @@ pub fn run_drm_with_config(
     ipc_socket_path: Option<PathBuf>,
 ) -> Result<()> {
     use std::{
-        collections::HashMap,
+        collections::{HashMap, HashSet},
+        os::unix::fs::MetadataExt,
         path::Path,
         sync::Arc,
         time::{Duration, Instant},
@@ -843,26 +1057,31 @@ pub fn run_drm_with_config(
             drm::{DrmDevice, DrmDeviceFd, DrmEvent, GbmBufferedSurface},
             egl::{EGLContext, EGLDisplay},
             libinput::{LibinputInputBackend, LibinputSessionInterface},
-            renderer::{Bind, Frame, Renderer, gles::GlesRenderer},
+            renderer::{Bind, Color32F, damage::OutputDamageTracker, gles::GlesRenderer},
             session::{Event as SessionEvent, Session, libseat::LibSeatSession},
             udev::{UdevBackend, UdevEvent, primary_gpu},
         },
         reexports::{
             calloop::{EventLoop, LoopHandle},
-            drm::control::{Device as ControlDevice, connector::State as ConnectorState, crtc},
+            drm::control::{
+                Device as ControlDevice, ModeTypeFlags, connector::State as ConnectorState, crtc,
+            },
             input::Libinput,
             rustix::fs::OFlags,
             wayland_server::Display,
         },
         utils::{DeviceFd, Transform},
     };
+    use theme_engine::ThemeManifest;
     use tracing::{info, warn};
 
     struct DrmScanoutSlot {
         crtc: crtc::Handle,
-        size: Size<i32, Physical>,
         surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>,
+        damage_tracker: OutputDamageTracker,
         plan: DrmScanoutPlan,
+        waiting_vblank: bool,
+        last_flip: Instant,
     }
 
     struct DrmGpuDevice {
@@ -884,7 +1103,7 @@ pub fn run_drm_with_config(
             apply_connector_dpms_property(&self.drm, connector_name, state)
         }
 
-        fn ensure_scanout_surfaces(&mut self, config: &DrmSessionConfig) {
+        fn ensure_scanout_surfaces(&mut self, config: &DrmSessionConfig, layout: &OutputLayout) {
             let Some(ref renderer) = self.renderer else {
                 warn!(
                     path = %self.path.display(),
@@ -902,6 +1121,12 @@ pub fn run_drm_with_config(
             let Ok(res_handles) = self.drm.resource_handles() else {
                 return;
             };
+            let mut used_crtcs: HashSet<crtc::Handle> = self
+                .scanout_surfaces
+                .values()
+                .map(|slot| slot.crtc)
+                .collect();
+
             for &conn_handle in res_handles.connectors() {
                 let Ok(info) = self.drm.get_connector(conn_handle, false) else {
                     continue;
@@ -913,7 +1138,13 @@ pub fn run_drm_with_config(
                 if self.scanout_surfaces.contains_key(&name) {
                     continue;
                 }
-                let Some(mode) = info.modes().first().copied() else {
+                let Some(mode) = info
+                    .modes()
+                    .iter()
+                    .find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED))
+                    .or_else(|| info.modes().first())
+                    .copied()
+                else {
                     continue;
                 };
                 let Some(encoder_handle) = info
@@ -927,8 +1158,15 @@ pub fn run_drm_with_config(
                 };
                 let Some(crtc) = encoder
                     .crtc()
-                    .or_else(|| res_handles.crtcs().first().copied())
+                    .filter(|c| !used_crtcs.contains(c))
+                    .or_else(|| {
+                        res_handles
+                            .filter_crtcs(encoder.possible_crtcs())
+                            .into_iter()
+                            .find(|c| !used_crtcs.contains(c))
+                    })
                 else {
+                    warn!(output = %name, "no free CRTC available for DRM connector");
                     continue;
                 };
                 let Ok(drm_surface) = self.drm.create_surface(crtc, mode, &[conn_handle]) else {
@@ -957,6 +1195,7 @@ pub fn run_drm_with_config(
                     }
                 };
                 let (w, h) = mode.size();
+                let phys_size = Size::from((i32::from(w), i32::from(h)));
                 let vrefresh = i32::try_from(mode.vrefresh()).unwrap_or(0);
                 let refresh_mhz = if vrefresh > 0 {
                     vrefresh * 1000
@@ -971,27 +1210,45 @@ pub fn run_drm_with_config(
                     .copied()
                     .unwrap_or(DpmsState::On);
                 plan.set_dpms(dpms);
+                let out_scale = layout
+                    .outputs()
+                    .iter()
+                    .find(|o| o.name == name)
+                    .map(|o| o.scale_factor)
+                    .unwrap_or(1.0);
+                let damage_tracker =
+                    OutputDamageTracker::new(phys_size, out_scale, Transform::Normal);
+                used_crtcs.insert(crtc);
                 info!(
                     output = %name,
                     path = %self.path.display(),
                     width = w,
                     height = h,
                     refresh_mhz,
-                    "created GPU-agnostic GbmBufferedSurface scanout"
+                    scale = out_scale,
+                    "created GPU-agnostic GbmBufferedSurface scanout with full compositor damage tracker"
                 );
                 self.scanout_surfaces.insert(
                     name,
                     DrmScanoutSlot {
                         crtc,
-                        size: Size::from((i32::from(w), i32::from(h))),
                         surface: gbm_surface,
+                        damage_tracker,
                         plan,
+                        waiting_vblank: false,
+                        last_flip: Instant::now() - Duration::from_secs(1),
                     },
                 );
             }
         }
 
-        fn render_and_flip_all(&mut self, clear_rgba: [f32; 4]) {
+        fn render_and_flip_all(
+            &mut self,
+            state: &CompositorState,
+            runtime: &mut LiveCompositorRuntime,
+            username: &str,
+            clear_color: Color32F,
+        ) {
             let Some(ref mut renderer) = self.renderer else {
                 return;
             };
@@ -999,35 +1256,42 @@ pub fn run_drm_with_config(
                 if slot.plan.dpms != DpmsState::On {
                     continue;
                 }
-                let Ok((dmabuf, _age)) = slot.surface.next_buffer() else {
+                if slot.waiting_vblank && slot.last_flip.elapsed() < Duration::from_millis(250) {
+                    continue;
+                }
+                let Some(output) = state.outputs.iter().find(|o| o.name() == *name) else {
+                    continue;
+                };
+                let Ok((dmabuf, age)) = slot.surface.next_buffer() else {
                     continue;
                 };
                 if renderer.bind(dmabuf).is_err() {
                     warn!(output = %name, "failed to bind DRM scanout dmabuf");
                     continue;
                 }
-                let damage = [Rectangle::from_size(slot.size)];
-                match renderer.render(slot.size, Transform::Normal) {
-                    Ok(mut frame) => {
-                        if let Err(err) = frame.clear(clear_rgba.into(), &damage) {
-                            warn!(output = %name, ?err, "failed to clear DRM scanout frame");
-                            continue;
-                        }
-                        match frame.finish() {
-                            Ok(sync_point) => {
-                                if let Err(err) =
-                                    slot.surface.queue_buffer(Some(sync_point), None, ())
-                                {
-                                    warn!(output = %name, ?err, "failed to queue DRM scanout buffer");
-                                }
+                let ordered = crate::backend_winit::build_output_render_elements(
+                    renderer, state, runtime, output, username,
+                );
+                match slot.damage_tracker.render_output(
+                    renderer,
+                    usize::from(age),
+                    &ordered,
+                    clear_color,
+                ) {
+                    Ok(res) => {
+                        let damage = res.damage.cloned();
+                        match slot.surface.queue_buffer(Some(res.sync), damage, ()) {
+                            Ok(()) => {
+                                slot.waiting_vblank = true;
+                                slot.last_flip = Instant::now();
                             }
                             Err(err) => {
-                                warn!(output = %name, ?err, "failed to finish DRM scanout frame");
+                                warn!(output = %name, ?err, "failed to queue DRM scanout buffer");
                             }
                         }
                     }
                     Err(err) => {
-                        warn!(output = %name, ?err, "failed to begin DRM scanout render frame");
+                        warn!(output = %name, ?err, "DRM OutputDamageTracker render_output failed");
                     }
                 }
             }
@@ -1148,6 +1412,10 @@ pub fn run_drm_with_config(
         let Ok(res_handles) = drm.resource_handles() else {
             return Vec::new();
         };
+        let env_scale = std::env::var("KRYSTAL_SCALE")
+            .ok()
+            .and_then(|s| s.parse::<f64>().ok())
+            .filter(|&v| v.is_finite() && (0.5..=4.0).contains(&v));
         let mut discovered = Vec::new();
         for &conn_handle in res_handles.connectors() {
             let Ok(info) = drm.get_connector(conn_handle, false) else {
@@ -1156,7 +1424,12 @@ pub fn run_drm_with_config(
             if info.state() != ConnectorState::Connected {
                 continue;
             }
-            let Some(mode) = info.modes().first() else {
+            let Some(mode) = info
+                .modes()
+                .iter()
+                .find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED))
+                .or_else(|| info.modes().first())
+            else {
                 continue;
             };
             let name = format!("{:?}-{}", info.interface(), info.interface_id());
@@ -1172,12 +1445,21 @@ pub fn run_drm_with_config(
                 .iter()
                 .find(|o| o.name == name)
                 .map_or(config.vrr_enabled, |o| o.vrr_enabled);
+            let scale = env_scale
+                .or_else(|| {
+                    config
+                        .outputs
+                        .iter()
+                        .find(|o| o.name == name)
+                        .map(|o| o.scale_factor)
+                })
+                .unwrap_or(1.0);
             discovered.push(
                 OutputConfig::new(
                     name,
                     Size::from((i32::from(w), i32::from(h))),
                     refresh_mhz,
-                    1.0,
+                    scale,
                 )
                 .with_vrr(vrr_enabled),
             );
@@ -1204,8 +1486,19 @@ pub fn run_drm_with_config(
             }
         }
 
+        // Prune the initial synthetic placeholder output once real KMS connectors are discovered.
+        if !new_names.is_empty() && !new_names.iter().any(|n| n == "DP-1") {
+            let owned_by_other = data
+                .gpus
+                .iter()
+                .any(|(&id, g)| id != device_id && g.connector_names.iter().any(|n| n == "DP-1"));
+            if !owned_by_other {
+                data.layout.remove_output("DP-1");
+            }
+        }
+
         if let Some(gpu) = data.gpus.get_mut(&device_id) {
-            gpu.ensure_scanout_surfaces(&data.config);
+            gpu.ensure_scanout_surfaces(&data.config, &data.layout);
             for (name, enabled) in vrr_targets {
                 apply_connector_vrr_property(&gpu.drm, &name, enabled);
                 let dpms = gpu.dpms_states.get(&name).copied().unwrap_or(DpmsState::On);
@@ -1223,6 +1516,16 @@ pub fn run_drm_with_config(
 
         data.layout.sync_to_state(&mut data.state);
         data.input_bridge.set_layout(data.layout.clone());
+        if let Some(primary) = data.layout.outputs().first()
+            && let Err(err) = data
+                .runtime
+                .resize_output(primary.physical_size, primary.scale_factor)
+        {
+            warn!(
+                ?err,
+                "failed to resize LiveCompositorRuntime to primary DRM output"
+            );
+        }
     }
 
     fn add_drm_device(data: &mut DrmLoopData, device_id: u64, path: &Path) {
@@ -1278,6 +1581,19 @@ pub fn run_drm_with_config(
             }
         };
 
+        if data.state.dmabuf_global.is_none()
+            && let Some(ref r) = renderer
+            && let Ok(meta) = std::fs::metadata(path)
+        {
+            let formats: Vec<_> = r
+                .egl_context()
+                .dmabuf_render_formats()
+                .iter()
+                .copied()
+                .collect();
+            data.state.init_dmabuf(meta.rdev(), formats);
+        }
+
         let dev_id_copy = device_id;
         if let Err(err) =
             data.loop_handle
@@ -1285,10 +1601,11 @@ pub fn run_drm_with_config(
                     DrmEvent::VBlank(crtc_handle) => {
                         if let Some(gpu) = state_data.gpus.get_mut(&dev_id_copy) {
                             for slot in gpu.scanout_surfaces.values_mut() {
-                                if slot.crtc == crtc_handle
-                                    && let Err(err) = slot.surface.frame_submitted()
-                                {
-                                    warn!(?err, "DRM frame_submitted error on VBlank");
+                                if slot.crtc == crtc_handle {
+                                    slot.waiting_vblank = false;
+                                    if let Err(err) = slot.surface.frame_submitted() {
+                                        warn!(?err, "DRM frame_submitted error on VBlank");
+                                    }
                                 }
                             }
                         }
@@ -1352,6 +1669,7 @@ pub fn run_drm_with_config(
     let mut display: Display<CompositorState> = Display::new().context("create Wayland display")?;
     let dh = display.handle();
     let mut state = CompositorState::new(&dh);
+    state.set_theme(ThemeManifest::load_active_or_aero());
 
     let layout = OutputLayout::from_configs(&config.outputs)?;
     layout.apply_to_state(&mut state);
@@ -1437,8 +1755,19 @@ pub fn run_drm_with_config(
     loop_handle
         .insert_source(libinput_backend, |event, (), data| {
             if data.active {
-                data.input_bridge
-                    .handle_libinput_event(&mut data.state, &mut data.runtime, event);
+                match data.input_bridge.handle_libinput_event(
+                    &mut data.state,
+                    &mut data.runtime,
+                    event,
+                ) {
+                    DrmKeyAction::SwitchVt(vt) => {
+                        info!(vt, "switching virtual terminal via libseat");
+                        if let Err(err) = data.session.change_vt(vt) {
+                            warn!(vt, ?err, "libseat change_vt failed");
+                        }
+                    }
+                    DrmKeyAction::ExitSession | DrmKeyAction::None => {}
+                }
             }
         })
         .map_err(|err| anyhow!("register LibinputInputBackend: {err:?}"))?;
@@ -1464,9 +1793,12 @@ pub fn run_drm_with_config(
         .map_err(|err| anyhow!("register UdevBackend: {err:?}"))?;
 
     let start_time = Instant::now();
+    let username = std::env::var("USER").unwrap_or_else(|_| "user".to_string());
+    let [cr, cg, cb, _] = crate::ipc::parse_hex_color(&data.state.theme.colors.titlebar_active);
+    let clear_color = Color32F::new(cr * 0.72, cg * 0.72, cb * 0.72, 1.0);
     while data.state.running {
         event_loop
-            .dispatch(Some(Duration::from_millis(16)), &mut data)
+            .dispatch(Some(Duration::from_millis(8)), &mut data)
             .context("dispatch DRM calloop event loop")?;
 
         while let Some(stream) = listener.accept()? {
@@ -1476,16 +1808,17 @@ pub fn run_drm_with_config(
         }
         ipc_server.poll(&mut data.state);
         display.dispatch_clients(&mut data.state)?;
+        for out in &data.state.outputs {
+            let mut layer_map = smithay::desktop::layer_map_for_output(out);
+            layer_map.cleanup();
+        }
         if let Err(err) = tick_drm_runtime(&mut data.runtime, &mut data.state, Instant::now()) {
             warn!(?err, "failed to tick DRM LiveCompositorRuntime");
         }
         let elapsed_ms = start_time.elapsed().as_millis() as u32;
         if data.active {
-            // Present a themed Krystal Aero sky/surface frame on every active DRM connector
-            // so the monitor always displays live output across any kernel KMS driver.
-            let clear_rgba = [0.09, 0.45, 0.70, 1.0];
             for gpu in data.gpus.values_mut() {
-                gpu.render_and_flip_all(clear_rgba);
+                gpu.render_and_flip_all(&data.state, &mut data.runtime, &username, clear_color);
             }
         }
         data.state.fulfill_screencopy_requests(elapsed_ms);
@@ -1785,5 +2118,74 @@ mod tests {
         assert!(plan.set_dpms(DpmsState::Off));
         assert!(!plan.set_dpms(DpmsState::Off));
         assert_eq!(plan.dpms, DpmsState::Off);
+    }
+
+    #[test]
+    fn keysym_to_vt_maps_all_twelve_vts_and_ignores_regular_keys() {
+        use smithay::input::keyboard::Keysym;
+        assert_eq!(keysym_to_vt(Keysym::XF86_Switch_VT_1), Some(1));
+        assert_eq!(keysym_to_vt(Keysym::XF86_Switch_VT_2), Some(2));
+        assert_eq!(keysym_to_vt(Keysym::XF86_Switch_VT_7), Some(7));
+        assert_eq!(keysym_to_vt(Keysym::XF86_Switch_VT_12), Some(12));
+        assert_eq!(keysym_to_vt(Keysym::F2), None);
+        assert_eq!(keysym_to_vt(Keysym::BackSpace), None);
+    }
+
+    #[test]
+    fn drm_pointer_bridge_syncs_cursor_and_closes_window_on_ssd_close_click() {
+        use smithay::reexports::wayland_server::Display;
+
+        let display: Display<CompositorState> = Display::new().expect("wayland display");
+        let dh = display.handle();
+        let mut state = CompositorState::new(&dh);
+        let layout = OutputLayout::from_configs(&[OutputConfig::new(
+            "eDP-1",
+            Size::from((1920, 1080)),
+            60_000,
+            1.0,
+        )])
+        .expect("valid layout");
+        layout.apply_to_state(&mut state);
+        let win_id = state.register_headless_window(
+            "krate",
+            "Krate",
+            Rectangle::new(Point::from((120, 100)), Size::from((800, 600))),
+        );
+        let mut runtime =
+            create_drm_runtime(&state, Size::from((1920, 1080)), 1.0).expect("create DRM runtime");
+        let mut bridge = LibinputEventBridge::new(layout);
+
+        // Compute the exact physical center of the SSD close button for the window.
+        let targets = runtime.collect_ssd_targets(&state);
+        let target = targets
+            .iter()
+            .find(|t| t.window_id == win_id)
+            .expect("SSD target for window");
+        let close_x = target.frame_origin.0
+            + target.geometry.close_button.x
+            + (target.geometry.close_button.width as i32 / 2);
+        let close_y = target.frame_origin.1
+            + target.geometry.close_button.y
+            + (target.geometry.close_button.height as i32 / 2);
+
+        bridge.handle_absolute_motion_with_runtime(
+            &mut state,
+            &mut runtime,
+            Point::from((f64::from(close_x), f64::from(close_y))),
+            10,
+        );
+        assert_eq!(runtime.pointer_pos_physical(), (close_x, close_y));
+
+        bridge.handle_pointer_button_with_runtime(
+            &mut state,
+            &mut runtime,
+            0x110,
+            ButtonState::Pressed,
+            20,
+        );
+        assert!(
+            state.windows.iter().all(|w| w.id != win_id),
+            "clicking SSD X on DRM must close the window"
+        );
     }
 }

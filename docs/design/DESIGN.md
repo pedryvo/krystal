@@ -11,6 +11,11 @@ Official design language specification for the **Krystal** Wayland desktop envir
 3. **One Token Contract, Five Eras**: Never hardcode unrelated palette values inside app crates. Apps query `theme-engine` tokens so hot-reload switches the entire desktop seamlessly.
 4. **Accessible Craft**: Normal body text must maintain WCAG 2.1 AA contrast (≥ 4.5:1); large headings and active icons ≥ 3:1. Monochrome icons tint dynamically based on surface luminance.
 5. **Playful Signature Motion**: `wobbly` spring physics is the **default** window-drag feel for Krystal. Menus carry era-accurate entrance animations while strictly honoring `reduce_motion`.
+6. **Zero Double Titlebars**: Native apps running under Krystal SSD **never** paint internal titlebars or fake window buttons; app content begins directly with an integrated toolbar/header.
+7. **100% Fluid Responsive Layouts**: Every app adapts its sidebar, main canvas, and optional right inspector to `100%` of the negotiated `xdg_toplevel` viewport — no dead gray margins.
+8. **Mandatory Text Truncation & Clipping**: Every grid label, list cell, tab, and button must clamp text to its physical cell width with clean ellipsis (`…`) — zero overlapping text.
+9. **Folio-Inspired File Management (`Krate`)**: 3 views (`Grid Ctrl+1`, `List Ctrl+2`, `Columns Ctrl+3`), Favorites/Drives/Trash sidebar, clickable breadcrumb bar, type-to-filter, and `Space` right Quick-Preview pane dressed in KDS materials.
+10. **Shared Active Theme Contract**: All apps read `~/.config/krystal/control_center.toml` (default `frutiger-aero`) and react cleanly to all themes including `metro`.
 
 ---
 

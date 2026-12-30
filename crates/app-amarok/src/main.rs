@@ -9,13 +9,7 @@ use tokio::sync::{Mutex, watch};
 use tracing::{info, warn};
 
 fn load_default_theme() -> ThemeManifest {
-    let path = Path::new("themes/plastik.toml");
-    if let Ok(raw) = std::fs::read_to_string(path)
-        && let Ok(manifest) = ThemeManifest::from_toml_str(&raw)
-    {
-        return manifest;
-    }
-    ThemeManifest::plastik_2026()
+    ThemeManifest::load_active_or_aero()
 }
 
 struct CliArgs {

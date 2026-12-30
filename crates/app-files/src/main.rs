@@ -90,11 +90,15 @@ fn default_ipc_socket_path() -> PathBuf {
     dir.join("app-files.sock")
 }
 
+fn load_default_manifest() -> ThemeManifest {
+    ThemeManifest::load_active_or_aero()
+}
+
 fn main() -> Result<()> {
     tracing_subscriber::fmt::init();
     let cli = CliArgs::parse()?;
 
-    let manifest = ThemeManifest::plastik_2026();
+    let manifest = load_default_manifest();
     let ctx = RenderContext::new(cli.scale, 1280, 800);
     let mut manager = LiveFileManager::new(&cli.root, manifest, ctx)?;
     if let Some(dir) = cli.plugins_dir {

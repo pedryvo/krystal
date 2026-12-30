@@ -14,7 +14,10 @@ use smithay::{
     delegate_shm, delegate_single_pixel_buffer, delegate_text_input_manager, delegate_viewporter,
     delegate_xdg_activation, delegate_xdg_decoration, delegate_xdg_shell, delegate_xdg_system_bell,
     delegate_xdg_toplevel_icon,
-    desktop::{LayerSurface as DesktopLayerSurface, Space, Window, layer_map_for_output},
+    desktop::{
+        LayerSurface as DesktopLayerSurface, PopupKind, PopupManager, Space, Window,
+        layer_map_for_output,
+    },
     input::{
         Seat, SeatHandler, SeatState,
         keyboard::KeyboardHandle,
@@ -344,6 +347,7 @@ pub struct CompositorState {
     pub session_lock_manager: SessionLockManager,
     pub rule_engine: WindowRuleEngine,
     pub space: Space<Window>,
+    pub popups: PopupManager,
     pub outputs: Vec<Output>,
     pub windows: Vec<ManagedWindow>,
     pub next_window_id: u64,
@@ -448,6 +452,7 @@ impl CompositorState {
             session_lock_manager: SessionLockManager::new(),
             rule_engine: load_default_rule_engine(),
             space: Space::default(),
+            popups: PopupManager::default(),
             outputs: Vec::new(),
             windows: Vec::new(),
             next_window_id: 1,
@@ -669,39 +674,59 @@ impl CompositorState {
         );
 
         let workspace = resolved_rule.desktop.unwrap_or(self.active_workspace);
+        let (out_w, out_h) = self
+            .outputs
+            .first()
+            .and_then(|o| o.current_mode().map(|m| (m.size.w, m.size.h)))
+            .unwrap_or((1920, 1080));
+        let scale = self.primary_scale_factor().max(0.5);
+        let logical_w = (f64::from(out_w) / scale).round().max(640.0) as i32;
+        let logical_h = (f64::from(out_h) / scale).round().max(480.0) as i32;
+        let panel_h = self.theme.metrics.panel_height.round().max(40.0) as i32;
+        let tb_h = self.theme.metrics.titlebar_height.round().max(30.0) as i32;
+        let max_client_w = (logical_w - 48).max(480);
+        let max_client_h = (logical_h - panel_h - tb_h - 32).max(320);
+
+        let default_w = max_client_w.min(1020);
+        let default_h = max_client_h.min(680);
         let size: (i32, i32) = resolved_rule
             .size
-            .map(|(w, h)| (w.max(1) as i32, h.max(1) as i32))
-            .unwrap_or((800, 600));
+            .map(|(w, h)| {
+                (
+                    (w.max(1) as i32).min(max_client_w),
+                    (h.max(1) as i32).min(max_client_h),
+                )
+            })
+            .unwrap_or((default_w, default_h));
+
         let location = if resolved_rule.center {
-            let (out_w, out_h) = self
-                .outputs
-                .first()
-                .and_then(|o| o.current_mode().map(|m| (m.size.w, m.size.h)))
-                .unwrap_or((1920, 1080));
-            let scale = self.primary_scale_factor().max(0.5);
-            let logical_w = (f64::from(out_w) / scale).round() as i32;
-            let logical_h = (f64::from(out_h) / scale).round() as i32;
             Point::from((
-                ((logical_w - size.0) / 2).max(0),
-                ((logical_h - size.1) / 2).max(0),
+                ((logical_w - size.0) / 2).max(12),
+                ((logical_h - panel_h - size.1) / 2).max(tb_h + 8),
             ))
         } else {
-            self.next_window_origin()
+            let raw = self.next_window_origin();
+            let max_x = (logical_w - size.0 - 16).max(12);
+            let max_y = (logical_h - panel_h - size.1 - 12).max(tb_h + 8);
+            Point::from((raw.x.clamp(12, max_x), raw.y.clamp(tb_h + 8, max_y)))
         };
         let geometry = Rectangle::new(location, size.into());
 
-        if let Some(toplevel) = window.toplevel()
-            && resolved_rule.size.is_some()
-        {
+        if let Some(toplevel) = window.toplevel() {
             toplevel.with_pending_state(|state| {
+                state.states.set(xdg_toplevel::State::Activated);
                 state.size = Some(size.into());
             });
-            toplevel.send_pending_configure();
+            toplevel.send_configure();
         }
 
         if workspace == self.active_workspace {
             self.space.map_element(window.clone(), location, true);
+        }
+        if let Some(out) = self.outputs.first()
+            && let Some(wl) = window.wl_surface()
+        {
+            out.enter(&wl);
         }
 
         let target_geom = AnimGeometry::new(
@@ -1092,6 +1117,7 @@ impl CompositorHandler for CompositorState {
 
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        self.popups.commit(surface);
         if let Some(window) = self
             .windows
             .iter()
@@ -1100,6 +1126,15 @@ impl CompositorHandler for CompositorState {
             .cloned()
         {
             window.on_commit();
+            let bbox = window.geometry();
+            if bbox.size.w > 0
+                && bbox.size.h > 0
+                && let Some(managed) = self.windows.iter_mut().find(|m| {
+                    m.window.as_ref().and_then(|w| w.wl_surface()).as_deref() == Some(surface)
+                })
+            {
+                managed.geometry.size = bbox.size;
+            }
         }
         for output in &self.outputs {
             let mut map = layer_map_for_output(output);
@@ -1128,11 +1163,6 @@ impl XdgShellHandler for CompositorState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        surface.with_pending_state(|state| {
-            state.states.set(xdg_toplevel::State::Activated);
-        });
-        surface.send_configure();
-
         let window = Window::new_wayland_window(surface);
         let id = self.register_window(window);
         info!(
@@ -1160,6 +1190,9 @@ impl XdgShellHandler for CompositorState {
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        if let Err(err) = self.popups.track_popup(PopupKind::Xdg(surface.clone())) {
+            warn!(?err, "failed to track xdg popup");
+        }
         if let Err(err) = surface.send_configure() {
             warn!(?err, "failed to configure xdg popup");
         }
@@ -1169,10 +1202,19 @@ impl XdgShellHandler for CompositorState {
 
     fn reposition_request(
         &mut self,
-        _surface: PopupSurface,
-        _positioner: PositionerState,
-        _token: u32,
+        surface: PopupSurface,
+        positioner: PositionerState,
+        token: u32,
     ) {
+        surface.with_pending_state(|state| {
+            let geometry = positioner.get_geometry();
+            state.geometry = geometry;
+            state.positioner = positioner;
+        });
+        surface.send_repositioned(token);
+        if let Err(err) = surface.send_configure() {
+            warn!(?err, "failed to reconfigure repositioned xdg popup");
+        }
     }
 }
 
@@ -1307,6 +1349,7 @@ impl WlrLayerShellHandler for CompositorState {
             .or_else(|| self.outputs.first().cloned());
 
         if let Some(out) = target_output {
+            out.enter(surface.wl_surface());
             let mut map = layer_map_for_output(&out);
             let desktop_layer = DesktopLayerSurface::new(surface.clone(), namespace.clone());
             if let Err(err) = map.map_layer(&desktop_layer) {

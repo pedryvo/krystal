@@ -3,7 +3,8 @@
 //! Used by `shell-kicker` (panel, Start Menu, dock) and desktop applications to share
 //! a consistent 2006–2008 glass design system at 1×, 1.5×, and 2× HiDPI.
 
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 use resvg::{tiny_skia, usvg};
 use tiny_skia::{
@@ -71,9 +72,16 @@ fn svg_options() -> &'static usvg::Options<'static> {
     OPTS.get_or_init(usvg::Options::default)
 }
 
-/// Rasterizes an embedded [`IconGlyph`] to a square RGBA8 [`Pixmap`].
+/// Rasterizes an embedded [`IconGlyph`] to a square RGBA8 [`Pixmap`] (cached by `(glyph, size_px)`).
 pub fn render_icon_glyph(glyph: IconGlyph, size_px: u32) -> Option<Pixmap> {
     let size = size_px.max(4);
+    static CACHE: OnceLock<Mutex<HashMap<(IconGlyph, u32), Pixmap>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(hit) = guard.get(&(glyph, size))
+    {
+        return Some(hit.clone());
+    }
     let tree = usvg::Tree::from_str(glyph.svg_source(), svg_options()).ok()?;
     let mut pixmap = Pixmap::new(size, size)?;
     let tree_size = tree.size();
@@ -87,6 +95,9 @@ pub fn render_icon_glyph(glyph: IconGlyph, size_px: u32) -> Option<Pixmap> {
         Transform::from_scale(scale, scale).post_translate(tx, ty),
         &mut pixmap.as_mut(),
     );
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert((glyph, size), pixmap.clone());
+    }
     Some(pixmap)
 }
 

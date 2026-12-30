@@ -287,7 +287,13 @@ impl LiveFileManager {
             }
         }
 
-        // 4. Directory tree rows
+        // 4. Folio Favorite Places & Directory tree rows
+        for row in &layout.place_rows {
+            if rect_contains(row.bounds, x, y) {
+                self.navigate_to(&row.path)?;
+                return Ok(InputOutcome::Navigated(row.path.clone()));
+            }
+        }
         for row in &layout.tree_rows {
             if rect_contains(row.toggle_rect, x, y) {
                 self.state.tree.toggle_expand(&row.path);
@@ -421,6 +427,24 @@ impl LiveFileManager {
         match key {
             KeyCode::Backspace if !modifiers.ctrl && !modifiers.alt => {
                 self.trigger_toolbar_and_reload(ToolbarAction::Up)
+            }
+            KeyCode::Char('1') if modifiers.ctrl => {
+                self.state.active_tab_mut().view_mode = ViewMode::IconGrid;
+                Ok(InputOutcome::ViewModeToggled(ViewMode::IconGrid))
+            }
+            KeyCode::Char('2') if modifiers.ctrl => {
+                self.state.active_tab_mut().view_mode = ViewMode::DetailList;
+                Ok(InputOutcome::ViewModeToggled(ViewMode::DetailList))
+            }
+            KeyCode::Char('3') if modifiers.ctrl => {
+                self.state.active_tab_mut().view_mode = ViewMode::Columns;
+                Ok(InputOutcome::ViewModeToggled(ViewMode::Columns))
+            }
+            KeyCode::Char(' ') if !modifiers.ctrl && !modifiers.alt => {
+                self.state.show_preview = !self.state.show_preview;
+                Ok(InputOutcome::ViewModeToggled(
+                    self.state.active_tab().view_mode,
+                ))
             }
             KeyCode::Char('t' | 'T') if modifiers.ctrl => {
                 let current_path = self.state.active_tab().current_path.clone();
@@ -956,6 +980,9 @@ impl LiveFileManager {
             ToolbarAction::ToggleViewMode => Ok(InputOutcome::ViewModeToggled(
                 self.state.active_tab().view_mode,
             )),
+            ToolbarAction::TogglePreview => Ok(InputOutcome::ViewModeToggled(
+                self.state.active_tab().view_mode,
+            )),
             ToolbarAction::Reload => {
                 let _ = self.reload_active_tab()?;
                 Ok(InputOutcome::Navigated(after))
@@ -1120,6 +1147,10 @@ impl WindowApp for LiveFileManager {
             0xffff => KeyCode::Delete,
             0xff1b => KeyCode::Escape,
             0xff0d => KeyCode::Enter,
+            0x0020 => KeyCode::Char(' '),
+            0x0031 => KeyCode::Char('1'),
+            0x0032 => KeyCode::Char('2'),
+            0x0033 => KeyCode::Char('3'),
             0x0074 | 0x0054 => KeyCode::Char('t'),
             0x0077 | 0x0057 => KeyCode::Char('w'),
             _ => match event.utf8.as_deref().and_then(|s| s.chars().next()) {

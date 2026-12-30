@@ -19,6 +19,7 @@ use tiny_skia::{
 pub enum ViewMode {
     IconGrid,
     DetailList,
+    Columns,
 }
 
 /// Single file or directory item displayed in the active file pane.
@@ -374,17 +375,19 @@ pub enum ToolbarAction {
     Up,
     Reload,
     ToggleViewMode,
+    TogglePreview,
 }
 
 impl ToolbarAction {
     /// Human-readable short label for toolbar buttons.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Back => "Back",
-            Self::Forward => "Forward",
-            Self::Up => "Up",
-            Self::Reload => "Reload",
+            Self::Back => "‹ Back",
+            Self::Forward => "Fwd ›",
+            Self::Up => "↑ Up",
+            Self::Reload => "↻",
             Self::ToggleViewMode => "View",
+            Self::TogglePreview => "Preview",
         }
     }
 }
@@ -584,7 +587,11 @@ impl DragDropState {
     }
 }
 
-/// Complete state of the Konqueror-inspired 2-pane file manager UI.
+fn default_show_preview() -> bool {
+    true
+}
+
+/// Complete state of the Folio-inspired Krate file manager UI.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileManagerState {
     tabs: Vec<FileTab>,
@@ -593,6 +600,8 @@ pub struct FileManagerState {
     pub tree: DirectoryTree,
     pub address_bar: AddressBarState,
     pub drag_state: DragDropState,
+    #[serde(default = "default_show_preview")]
+    pub show_preview: bool,
 }
 
 impl FileManagerState {
@@ -610,6 +619,7 @@ impl FileManagerState {
             tree,
             address_bar,
             drag_state: DragDropState::Idle,
+            show_preview: true,
         }
     }
 
@@ -701,8 +711,13 @@ impl FileManagerState {
                 let tab = &mut self.tabs[self.active_tab];
                 tab.view_mode = match tab.view_mode {
                     ViewMode::IconGrid => ViewMode::DetailList,
-                    ViewMode::DetailList => ViewMode::IconGrid,
+                    ViewMode::DetailList => ViewMode::Columns,
+                    ViewMode::Columns => ViewMode::IconGrid,
                 };
+                false
+            }
+            ToolbarAction::TogglePreview => {
+                self.show_preview = !self.show_preview;
                 false
             }
         };
@@ -847,7 +862,7 @@ pub struct ItemCellLayout {
     pub label_rect: RenderRect,
 }
 
-/// Complete physical-pixel layout for the Konqueror 2-pane file manager.
+/// Complete physical-pixel layout for the Folio-inspired Krate file manager.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileManagerLayout {
     pub window_bounds: RenderRect,
@@ -862,6 +877,8 @@ pub struct FileManagerLayout {
     pub left_pane_bounds: RenderRect,
     pub splitter_bounds: RenderRect,
     pub right_pane_bounds: RenderRect,
+    pub preview_pane_bounds: Option<RenderRect>,
+    pub place_rows: Vec<TreeRowLayout>,
     pub tree_rows: Vec<TreeRowLayout>,
     pub item_cells: Vec<ItemCellLayout>,
 }
@@ -902,6 +919,7 @@ pub fn compute_layout(
         ToolbarAction::Up,
         ToolbarAction::Reload,
         ToolbarAction::ToggleViewMode,
+        ToolbarAction::TogglePreview,
     ];
     let btn_h = toolbar_bounds.height.saturating_sub(pad_u).max(1);
     let btn_w = (metrics.icon_medium * 3.0).round().max(metrics.icon_medium) as u32;
@@ -1022,20 +1040,78 @@ pub fn compute_layout(
         height: body_h,
     };
     let right_x = splitter_bounds.x + splitter_bounds.width as i32;
-    let right_pane_bounds = RenderRect {
-        x: right_x,
-        y: body_y,
-        width: total_w.saturating_sub(right_x as u32).max(1),
-        height: body_h,
-    };
+    let remaining_w = total_w.saturating_sub(right_x as u32).max(1);
+    let min_preview_total = ctx.scale_px_rounded(600.0);
+    let (right_pane_bounds, preview_pane_bounds) =
+        if state.show_preview && remaining_w >= min_preview_total {
+            let preview_w = ((remaining_w as f32 * 0.28).round() as u32)
+                .clamp(ctx.scale_px_rounded(200.0), ctx.scale_px_rounded(270.0));
+            let center_w = remaining_w.saturating_sub(preview_w).max(1);
+            (
+                RenderRect {
+                    x: right_x,
+                    y: body_y,
+                    width: center_w,
+                    height: body_h,
+                },
+                Some(RenderRect {
+                    x: right_x + center_w as i32,
+                    y: body_y,
+                    width: preview_w,
+                    height: body_h,
+                }),
+            )
+        } else {
+            (
+                RenderRect {
+                    x: right_x,
+                    y: body_y,
+                    width: remaining_w,
+                    height: body_h,
+                },
+                None,
+            )
+        };
 
-    // 5. Left pane directory tree rows
+    // 5. Left pane Folio Favorites + directory tree rows
     let row_h = (metrics.icon_small.max(metrics.base_font_px) + metrics.padding)
         .round()
         .max(1.0) as u32;
     let indent_step = metrics.icon_small.round().max(1.0) as i32;
+    let mut place_rows = Vec::new();
+    let mut ry = left_pane_bounds.y + pad + ctx.scale_px_rounded(18.0) as i32;
+    let places = folio_favorite_places();
+    let toggle_size = metrics.icon_small.round().max(1.0) as u32;
+    for (label, path) in places {
+        if ry + row_h as i32 > left_pane_bounds.y + (left_pane_bounds.height as i32 / 2) {
+            break;
+        }
+        let row_rect = RenderRect {
+            x: left_pane_bounds.x + pad / 2,
+            y: ry,
+            width: left_pane_bounds.width.saturating_sub(pad_u).max(1),
+            height: row_h,
+        };
+        let icon_rect = RenderRect {
+            x: left_pane_bounds.x + pad,
+            y: ry + ((row_h.saturating_sub(toggle_size)) / 2) as i32,
+            width: toggle_size,
+            height: toggle_size,
+        };
+        place_rows.push(TreeRowLayout {
+            path,
+            name: label,
+            depth: 0,
+            expanded: false,
+            has_children: false,
+            bounds: row_rect,
+            toggle_rect: icon_rect,
+        });
+        ry += row_h as i32;
+    }
+
+    ry += ctx.scale_px_rounded(22.0) as i32;
     let mut tree_rows = Vec::new();
-    let mut ry = left_pane_bounds.y + pad;
     for node in state.tree.visible_nodes() {
         if ry + row_h as i32 > left_pane_bounds.y + left_pane_bounds.height as i32 {
             break;
@@ -1047,7 +1123,6 @@ pub fn compute_layout(
             width: left_pane_bounds.width.saturating_sub(pad_u).max(1),
             height: row_h,
         };
-        let toggle_size = metrics.icon_small.round().max(1.0) as u32;
         let toggle_rect = RenderRect {
             x: left_pane_bounds.x + pad + indent,
             y: ry + ((row_h.saturating_sub(toggle_size)) / 2) as i32,
@@ -1126,12 +1201,24 @@ pub fn compute_layout(
                 });
             }
         }
-        ViewMode::DetailList => {
+        ViewMode::DetailList | ViewMode::Columns => {
             let icon_sz = metrics.icon_small.round().max(1.0) as u32;
             let list_row_h = (metrics.icon_small.max(metrics.base_font_px) + metrics.padding)
                 .round()
                 .max(1.0) as u32;
-            let row_w = right_pane_bounds.width.saturating_sub(pad_u * 2).max(1);
+            let col_start_x = if active_tab.view_mode == ViewMode::Columns {
+                right_pane_bounds.x + (right_pane_bounds.width as i32 / 3)
+            } else {
+                right_pane_bounds.x
+            };
+            let col_avail_w = if active_tab.view_mode == ViewMode::Columns {
+                right_pane_bounds
+                    .width
+                    .saturating_sub(right_pane_bounds.width / 3)
+            } else {
+                right_pane_bounds.width
+            };
+            let row_w = col_avail_w.saturating_sub(pad_u * 2).max(1);
             let mut ly = right_pane_bounds.y + pad - active_tab.scroll_offset;
             for item in &active_tab.entries {
                 if ly + list_row_h as i32 <= right_pane_bounds.y {
@@ -1142,7 +1229,7 @@ pub fn compute_layout(
                     break;
                 }
                 let row_rect = RenderRect {
-                    x: right_pane_bounds.x + pad,
+                    x: col_start_x + pad,
                     y: ly,
                     width: row_w,
                     height: list_row_h,
@@ -1190,6 +1277,8 @@ pub fn compute_layout(
         left_pane_bounds,
         splitter_bounds,
         right_pane_bounds,
+        preview_pane_bounds,
+        place_rows,
         tree_rows,
         item_cells,
     }
@@ -1260,36 +1349,101 @@ impl FileManagerRenderer {
         )?;
         composite_pixmap(&mut dst, &frame_pix, 0, 0);
 
-        // 2. Top toolbar + buttons
-        let toolbar_pix = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            layout.toolbar_bounds,
-        )?;
-        composite_pixmap(
-            &mut dst,
-            &toolbar_pix,
-            layout.toolbar_bounds.x,
-            layout.toolbar_bounds.y,
-        );
+        // 2. Top toolbar (Folio Aero sapphire glass / Metro flat header)
+        let is_metro = manifest.preset.eq_ignore_ascii_case("metro");
+        let tb = layout.toolbar_bounds;
+        if is_metro {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                tb.x as f32,
+                tb.y as f32,
+                tb.width as f32,
+                tb.height as f32,
+                0.0,
+                tiny_skia::Color::from_rgba8(24, 24, 24, 255),
+                tiny_skia::Color::from_rgba8(20, 20, 20, 255),
+                None,
+            );
+        } else {
+            theme_engine::aero_kit::draw_aero_frame(
+                &mut dst,
+                tb.x as f32,
+                tb.y as f32,
+                tb.width as f32,
+                tb.height as f32,
+                0.0,
+                tiny_skia::Color::from_rgba8(24, 62, 104, 246),
+                tiny_skia::Color::from_rgba8(14, 38, 68, 250),
+                ctx.scale_factor,
+                56,
+            );
+        }
 
         for (action, rect) in &layout.toolbar_buttons {
-            let btn_pix = self.renderer.render_widget_to_pixmap(
-                ctx,
-                SemanticWidget::Button {
-                    label: action.label().to_string(),
-                    pressed: false,
-                    hovered: false,
-                    focused: false,
+            let label = match action {
+                ToolbarAction::ToggleViewMode => match state.active_tab().view_mode {
+                    ViewMode::IconGrid => "⊞ Grid",
+                    ViewMode::DetailList => "☰ List",
+                    ViewMode::Columns => "⫴ Cols",
                 },
-                *rect,
-            )?;
-            composite_pixmap(&mut dst, &btn_pix, rect.x, rect.y);
+                ToolbarAction::TogglePreview => {
+                    if state.show_preview {
+                        "ⓘ Preview"
+                    } else {
+                        "ⓘ Hidden"
+                    }
+                }
+                _ => action.label(),
+            };
+            let is_active = (*action == ToolbarAction::TogglePreview && state.show_preview)
+                || (*action == ToolbarAction::ToggleViewMode);
+            if is_metro {
+                fill_rounded_rect(
+                    &mut dst,
+                    *rect,
+                    if is_active {
+                        accent_color
+                    } else {
+                        tiny_skia::Color::from_rgba8(44, 44, 44, 255)
+                    },
+                    0.0,
+                );
+            } else if is_active {
+                theme_engine::aero_kit::draw_aero_bevel_button(
+                    &mut dst,
+                    rect.x as f32,
+                    rect.y as f32,
+                    rect.width as f32,
+                    rect.height as f32,
+                    5.0 * ctx.scale_factor,
+                    tiny_skia::Color::from_rgba8(66, 178, 248, 238),
+                    tiny_skia::Color::from_rgba8(20, 112, 198, 242),
+                    tiny_skia::Color::from_rgba8(152, 224, 255, 220),
+                    ctx.scale_factor,
+                );
+            } else {
+                theme_engine::aero_kit::draw_aero_bevel_button(
+                    &mut dst,
+                    rect.x as f32,
+                    rect.y as f32,
+                    rect.width as f32,
+                    rect.height as f32,
+                    5.0 * ctx.scale_factor,
+                    tiny_skia::Color::from_rgba8(54, 102, 152, 200),
+                    tiny_skia::Color::from_rgba8(26, 62, 104, 210),
+                    tiny_skia::Color::from_rgba8(136, 196, 242, 150),
+                    ctx.scale_factor,
+                );
+            }
             let raster = self.text_engine.rasterize_text(
-                action.label(),
-                ctx.scale_factor,
+                &ellipsize_text(
+                    label,
+                    rect.width.saturating_sub(6).max(16),
+                    ctx.scale_factor,
+                ),
+                ctx.scale_factor * 0.92,
                 hinting,
-                text_rgba,
+                [244, 250, 255, 255],
             );
             composite_centered_text(&mut dst, &raster, *rect);
         }
@@ -1395,69 +1549,199 @@ impl FileManagerRenderer {
             composite_centered_text(&mut dst, &raster, *rect);
         }
 
-        // 5. Left pane: expandable directory tree
-        let left_pix = self.renderer.render_surface_to_pixmap(
-            ctx,
-            SemanticSurface::Panel,
-            layout.left_pane_bounds,
-        )?;
-        composite_pixmap(
-            &mut dst,
-            &left_pix,
-            layout.left_pane_bounds.x,
-            layout.left_pane_bounds.y,
-        );
+        // 5. Left pane: Folio-style translucent Aero/Metro sidebar
+        let is_metro = manifest.preset.eq_ignore_ascii_case("metro");
+        let lp = layout.left_pane_bounds;
+        if is_metro {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                lp.x as f32,
+                lp.y as f32,
+                lp.width as f32,
+                lp.height as f32,
+                0.0,
+                tiny_skia::Color::from_rgba8(32, 32, 32, 255),
+                tiny_skia::Color::from_rgba8(24, 24, 24, 255),
+                None,
+            );
+        } else {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                lp.x as f32,
+                lp.y as f32,
+                lp.width as f32,
+                lp.height as f32,
+                0.0,
+                tiny_skia::Color::from_rgba8(232, 244, 254, 252),
+                tiny_skia::Color::from_rgba8(210, 232, 250, 252),
+                None,
+            );
+        }
 
         let active_path = &state.active_tab().current_path;
-        let small_icon_logical = manifest.metrics.icon_sizes.small.round().max(16.0) as u32;
+        let sidebar_text_rgba = if is_metro {
+            [240, 246, 252, 255]
+        } else {
+            [18, 42, 68, 255]
+        };
+        let section_label_rgba = if is_metro {
+            [156, 174, 194, 255]
+        } else {
+            [68, 104, 138, 255]
+        };
+        let fav_hdr = self.text_engine.rasterize_text(
+            "FAVORITES",
+            ctx.scale_factor * 0.78,
+            hinting,
+            section_label_rgba,
+        );
+        composite_left_text(
+            &mut dst,
+            &fav_hdr,
+            RenderRect {
+                x: lp.x + ctx.scale_px_rounded(10.0) as i32,
+                y: lp.y + ctx.scale_px_rounded(6.0) as i32,
+                width: lp.width.saturating_sub(16).max(16),
+                height: ctx.scale_px_rounded(16.0),
+            },
+            0,
+        );
+        for row in &layout.place_rows {
+            let is_selected = &row.path == active_path;
+            if is_selected {
+                if is_metro {
+                    fill_rounded_rect(&mut dst, row.bounds, accent_color, 0.0);
+                } else {
+                    theme_engine::aero_kit::draw_aero_bevel_button(
+                        &mut dst,
+                        row.bounds.x as f32,
+                        row.bounds.y as f32,
+                        row.bounds.width as f32,
+                        row.bounds.height as f32,
+                        5.0 * ctx.scale_factor,
+                        tiny_skia::Color::from_rgba8(186, 226, 255, 240),
+                        tiny_skia::Color::from_rgba8(122, 194, 246, 235),
+                        tiny_skia::Color::from_rgba8(70, 148, 210, 210),
+                        ctx.scale_factor,
+                    );
+                }
+            }
+            let glyph = glyph_for_entry_name(&row.name, true);
+            theme_engine::aero_kit::draw_icon_glyph(
+                &mut dst,
+                glyph,
+                row.toggle_rect.x as f32,
+                row.toggle_rect.y as f32,
+                row.toggle_rect.width.max(12),
+            );
+            let text_x = row.toggle_rect.x
+                + row.toggle_rect.width as i32
+                + (metrics.padding * 0.5).round() as i32;
+            let avail_w = row
+                .bounds
+                .width
+                .saturating_sub((text_x - row.bounds.x) as u32 + 6)
+                .max(16);
+            let raster = self.text_engine.rasterize_text(
+                &ellipsize_text(&row.name, avail_w, ctx.scale_factor),
+                ctx.scale_factor,
+                hinting,
+                if is_selected && is_metro {
+                    [255, 255, 255, 255]
+                } else {
+                    sidebar_text_rgba
+                },
+            );
+            composite_left_text(
+                &mut dst,
+                &raster,
+                RenderRect {
+                    x: text_x,
+                    y: row.bounds.y,
+                    width: avail_w,
+                    height: row.bounds.height,
+                },
+                0,
+            );
+        }
+        if let Some(first_tree) = layout.tree_rows.first() {
+            let folder_hdr = self.text_engine.rasterize_text(
+                "FOLDERS",
+                ctx.scale_factor * 0.78,
+                hinting,
+                section_label_rgba,
+            );
+            composite_left_text(
+                &mut dst,
+                &folder_hdr,
+                RenderRect {
+                    x: lp.x + ctx.scale_px_rounded(10.0) as i32,
+                    y: (first_tree.bounds.y - ctx.scale_px_rounded(18.0) as i32).max(lp.y),
+                    width: lp.width.saturating_sub(16).max(16),
+                    height: ctx.scale_px_rounded(16.0),
+                },
+                0,
+            );
+        }
         for row in &layout.tree_rows {
             let is_selected = &row.path == active_path;
             let is_drop = hovered_drop.is_some_and(|p| p == row.path);
             if is_selected || is_drop {
-                fill_rounded_rect(
-                    &mut dst,
-                    row.bounds,
-                    with_alpha(accent_color, if is_drop { 0.42 } else { 0.25 }),
-                    metrics.corner_radius,
-                );
-                if is_drop {
-                    stroke_rect_outline(
+                if is_metro {
+                    fill_rounded_rect(&mut dst, row.bounds, accent_color, 0.0);
+                } else {
+                    theme_engine::aero_kit::draw_aero_bevel_button(
                         &mut dst,
-                        row.bounds,
-                        accent_color,
-                        metrics.border_width.max(1.0),
-                        metrics.corner_radius,
+                        row.bounds.x as f32,
+                        row.bounds.y as f32,
+                        row.bounds.width as f32,
+                        row.bounds.height as f32,
+                        5.0 * ctx.scale_factor,
+                        tiny_skia::Color::from_rgba8(186, 226, 255, 240),
+                        tiny_skia::Color::from_rgba8(122, 194, 246, 235),
+                        tiny_skia::Color::from_rgba8(70, 148, 210, 210),
+                        ctx.scale_factor,
                     );
                 }
             }
 
-            if let Ok(mut cache) = self.renderer.icon_cache().lock()
-                && let Ok(icon_pix) =
-                    cache.get_or_load_icon("folder", small_icon_logical, ctx.scale_factor)
-            {
-                composite_pixmap(&mut dst, &icon_pix, row.toggle_rect.x, row.toggle_rect.y);
-            }
+            let sidebar_glyph = glyph_for_entry_name(&row.name, true);
+            theme_engine::aero_kit::draw_icon_glyph(
+                &mut dst,
+                sidebar_glyph,
+                row.toggle_rect.x as f32,
+                row.toggle_rect.y as f32,
+                row.toggle_rect.width.max(12),
+            );
 
             let prefix = if row.has_children {
                 if row.expanded { "▾ " } else { "▸ " }
             } else {
                 ""
             };
-            let label = format!("{prefix}{}", row.name);
-            let raster =
-                self.text_engine
-                    .rasterize_text(&label, ctx.scale_factor, hinting, text_rgba);
             let text_x = row.toggle_rect.x
                 + row.toggle_rect.width as i32
                 + (metrics.padding * 0.5).round() as i32;
+            let avail_w = row
+                .bounds
+                .width
+                .saturating_sub((text_x - row.bounds.x) as u32 + 6)
+                .max(16);
+            let label = ellipsize_text(&format!("{prefix}{}", row.name), avail_w, ctx.scale_factor);
+            let raster = self.text_engine.rasterize_text(
+                &label,
+                ctx.scale_factor,
+                hinting,
+                if is_selected && is_metro {
+                    [255, 255, 255, 255]
+                } else {
+                    sidebar_text_rgba
+                },
+            );
             let text_rect = RenderRect {
                 x: text_x,
                 y: row.bounds.y,
-                width: row
-                    .bounds
-                    .width
-                    .saturating_sub((text_x - row.bounds.x) as u32)
-                    .max(1),
+                width: avail_w,
                 height: row.bounds.height,
             };
             composite_left_text(&mut dst, &raster, text_rect, 0);
@@ -1476,8 +1760,75 @@ impl FileManagerRenderer {
             layout.splitter_bounds.y,
         );
 
-        // 7. Right pane: Icon Grid / Detail List (or illustrated empty state)
+        // 7. Right pane: Icon Grid / Detail List / Miller Columns (or illustrated empty state)
         fill_rounded_rect(&mut dst, layout.right_pane_bounds, surface_color, 0.0);
+        if state.active_tab().view_mode == ViewMode::Columns {
+            let col1_w = layout.right_pane_bounds.width / 3;
+            let col1 = RenderRect {
+                x: layout.right_pane_bounds.x,
+                y: layout.right_pane_bounds.y,
+                width: col1_w,
+                height: layout.right_pane_bounds.height,
+            };
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                col1.x as f32,
+                col1.y as f32,
+                col1.width as f32,
+                col1.height as f32,
+                0.0,
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(28, 28, 28, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(240, 248, 255, 255)
+                },
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(24, 24, 24, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(230, 242, 252, 255)
+                },
+                Some((border_color, 1.0)),
+            );
+            if let Some(parent) = state.active_tab().current_path.parent()
+                && let Ok(parent_items) = read_dir_items(parent)
+            {
+                let mut py = col1.y + ctx.scale_px_rounded(8.0) as i32;
+                let pr_h = ctx.scale_px_rounded(24.0) as i32;
+                for p_item in parent_items.iter().take(24) {
+                    if py + pr_h > col1.y + col1.height as i32 - ctx.scale_px_rounded(32.0) as i32 {
+                        break;
+                    }
+                    let is_curr = p_item.path == state.active_tab().current_path;
+                    let r_rect = RenderRect {
+                        x: col1.x + 4,
+                        y: py,
+                        width: col1.width.saturating_sub(8).max(16),
+                        height: pr_h as u32,
+                    };
+                    if is_curr {
+                        fill_rounded_rect(
+                            &mut dst,
+                            r_rect,
+                            with_alpha(accent_color, 0.28),
+                            if is_metro { 0.0 } else { 4.0 },
+                        );
+                    }
+                    let lbl = ellipsize_text(
+                        &p_item.name,
+                        r_rect.width.saturating_sub(12).max(16),
+                        ctx.scale_factor,
+                    );
+                    let r_txt = self.text_engine.rasterize_text(
+                        &lbl,
+                        ctx.scale_factor * 0.92,
+                        hinting,
+                        text_rgba,
+                    );
+                    composite_left_text(&mut dst, &r_txt, r_rect, 6);
+                    py += pr_h + 2;
+                }
+            }
+        }
         if layout.item_cells.is_empty() {
             render_empty_folder_state(
                 &self.renderer,
@@ -1489,51 +1840,78 @@ impl FileManagerRenderer {
             )?;
         }
         let active_tab = state.active_tab();
-        let item_icon_logical = match active_tab.view_mode {
-            ViewMode::IconGrid => manifest.metrics.icon_sizes.large.round().max(16.0) as u32,
-            ViewMode::DetailList => manifest.metrics.icon_sizes.small.round().max(16.0) as u32,
-        };
+        let status_h = ctx.scale_px_rounded(28.0);
 
         for cell in &layout.item_cells {
+            if cell.bounds.y + cell.bounds.height as i32
+                > layout.right_pane_bounds.y + layout.right_pane_bounds.height as i32
+                    - status_h as i32
+            {
+                continue;
+            }
             let is_selected = active_tab.selected_paths.iter().any(|p| p == &cell.path);
             let is_drop = cell.is_dir && hovered_drop.is_some_and(|p| p == cell.path);
             if is_selected || is_drop {
-                fill_rounded_rect(
-                    &mut dst,
-                    cell.bounds,
-                    with_alpha(accent_color, if is_drop { 0.42 } else { 0.25 }),
-                    metrics.corner_radius,
-                );
-                stroke_rect_outline(
-                    &mut dst,
-                    cell.bounds,
-                    accent_color,
-                    metrics.border_width.max(1.0),
-                    metrics.corner_radius,
-                );
+                if is_metro {
+                    fill_rounded_rect(&mut dst, cell.bounds, accent_color, 0.0);
+                } else {
+                    theme_engine::aero_kit::draw_aero_bevel_button(
+                        &mut dst,
+                        cell.bounds.x as f32,
+                        cell.bounds.y as f32,
+                        cell.bounds.width as f32,
+                        cell.bounds.height as f32,
+                        6.0 * ctx.scale_factor,
+                        tiny_skia::Color::from_rgba8(194, 232, 255, 228),
+                        tiny_skia::Color::from_rgba8(136, 204, 248, 220),
+                        tiny_skia::Color::from_rgba8(72, 150, 212, 225),
+                        ctx.scale_factor,
+                    );
+                }
             }
 
-            if let Ok(mut cache) = self.renderer.icon_cache().lock()
-                && let Ok(icon_pix) =
-                    cache.get_or_load_icon(&cell.icon_id, item_icon_logical, ctx.scale_factor)
-            {
-                composite_pixmap(&mut dst, &icon_pix, cell.icon_rect.x, cell.icon_rect.y);
-            }
+            let glyph = glyph_for_entry_name(&cell.name, cell.is_dir);
+            let icon_px = cell.icon_rect.width.min(cell.icon_rect.height).max(16);
+            theme_engine::aero_kit::draw_icon_glyph(
+                &mut dst,
+                glyph,
+                cell.icon_rect.x as f32 + (cell.icon_rect.width as f32 - icon_px as f32) * 0.5,
+                cell.icon_rect.y as f32 + (cell.icon_rect.height as f32 - icon_px as f32) * 0.5,
+                icon_px,
+            );
 
-            let name_raster =
-                self.text_engine
-                    .rasterize_text(&cell.name, ctx.scale_factor, hinting, text_rgba);
+            // KDS v1.1 Mandatory Text Truncation: never allow filenames to overlap adjacent cells.
+            let max_label_w = match active_tab.view_mode {
+                ViewMode::IconGrid => cell.bounds.width.saturating_sub(8).max(24),
+                ViewMode::DetailList | ViewMode::Columns => cell
+                    .label_rect
+                    .width
+                    .saturating_sub(ctx.scale_px_rounded(88.0))
+                    .max(40),
+            };
+            let display_name = ellipsize_text(&cell.name, max_label_w, ctx.scale_factor);
+            let label_color = if is_selected && is_metro {
+                [255, 255, 255, 255]
+            } else {
+                text_rgba
+            };
+            let name_raster = self.text_engine.rasterize_text(
+                &display_name,
+                ctx.scale_factor,
+                hinting,
+                label_color,
+            );
             match active_tab.view_mode {
                 ViewMode::IconGrid => {
                     composite_centered_text(&mut dst, &name_raster, cell.label_rect);
                 }
-                ViewMode::DetailList => {
+                ViewMode::DetailList | ViewMode::Columns => {
                     composite_left_text(&mut dst, &name_raster, cell.label_rect, 0);
                     let size_raster = self.text_engine.rasterize_text(
                         &cell.size_label,
                         ctx.scale_factor,
                         hinting,
-                        text_rgba,
+                        label_color,
                     );
                     composite_right_text(
                         &mut dst,
@@ -1542,6 +1920,222 @@ impl FileManagerRenderer {
                         metrics.padding.round() as i32,
                     );
                 }
+            }
+        }
+
+        // 7b. Folio-style bottom status bar across right pane.
+        let status_rect = RenderRect {
+            x: layout.right_pane_bounds.x,
+            y: layout.right_pane_bounds.y
+                + layout.right_pane_bounds.height.saturating_sub(status_h) as i32,
+            width: layout.right_pane_bounds.width,
+            height: status_h,
+        };
+        theme_engine::aero_kit::fill_vertical_gradient_rect(
+            &mut dst,
+            status_rect.x as f32,
+            status_rect.y as f32,
+            status_rect.width as f32,
+            status_rect.height as f32,
+            0.0,
+            if is_metro {
+                tiny_skia::Color::from_rgba8(24, 24, 24, 255)
+            } else {
+                tiny_skia::Color::from_rgba8(232, 243, 252, 252)
+            },
+            if is_metro {
+                tiny_skia::Color::from_rgba8(20, 20, 20, 255)
+            } else {
+                tiny_skia::Color::from_rgba8(214, 232, 248, 252)
+            },
+            Some((border_color, 1.0)),
+        );
+        let sel_count = active_tab.selected_paths.len();
+        let mode_label = match active_tab.view_mode {
+            ViewMode::IconGrid => "Grid",
+            ViewMode::DetailList => "List",
+            ViewMode::Columns => "Columns",
+        };
+        let status_text = format!(
+            "{} items  •  {} selected  •  View: {}  •  Sort: Name ↑ (Folders first)",
+            active_tab.entries.len(),
+            sel_count,
+            mode_label
+        );
+        let status_raster = self.text_engine.rasterize_text(
+            &ellipsize_text(
+                &status_text,
+                status_rect.width.saturating_sub(24).max(40),
+                ctx.scale_factor,
+            ),
+            ctx.scale_factor * 0.9,
+            hinting,
+            if is_metro {
+                [210, 220, 232, 255]
+            } else {
+                [36, 62, 88, 255]
+            },
+        );
+        composite_left_text(
+            &mut dst,
+            &status_raster,
+            status_rect,
+            ctx.scale_px_rounded(12.0) as i32,
+        );
+
+        // 7c. Folio Right-side Quick-Preview Inspector Pane (toggled via Space / Preview button)
+        if let Some(pp) = layout.preview_pane_bounds {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                pp.x as f32,
+                pp.y as f32,
+                pp.width as f32,
+                pp.height as f32,
+                0.0,
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(28, 28, 28, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(236, 246, 254, 252)
+                },
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(22, 22, 22, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(216, 234, 248, 252)
+                },
+                Some((border_color, 1.0)),
+            );
+            let pad_p = ctx.scale_px_rounded(14.0) as i32;
+            let mut py = pp.y + pad_p;
+            let inner_w = pp.width.saturating_sub((pad_p * 2) as u32).max(24);
+            let hdr = self.text_engine.rasterize_text(
+                "QUICK PREVIEW  (SPACE)",
+                ctx.scale_factor * 0.78,
+                hinting,
+                section_label_rgba,
+            );
+            composite_left_text(
+                &mut dst,
+                &hdr,
+                RenderRect {
+                    x: pp.x + pad_p,
+                    y: py,
+                    width: inner_w,
+                    height: ctx.scale_px_rounded(18.0),
+                },
+                0,
+            );
+            py += ctx.scale_px_rounded(28.0) as i32;
+
+            let selected_item = active_tab
+                .selected_paths
+                .first()
+                .and_then(|sp| active_tab.entries.iter().find(|e| &e.path == sp));
+
+            let icon_box_h = ctx.scale_px_rounded(96.0);
+            let icon_box = RenderRect {
+                x: pp.x + pad_p,
+                y: py,
+                width: inner_w,
+                height: icon_box_h,
+            };
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                &mut dst,
+                icon_box.x as f32,
+                icon_box.y as f32,
+                icon_box.width as f32,
+                icon_box.height as f32,
+                if is_metro {
+                    0.0
+                } else {
+                    8.0 * ctx.scale_factor
+                },
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(38, 38, 38, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(248, 252, 255, 240)
+                },
+                if is_metro {
+                    tiny_skia::Color::from_rgba8(30, 30, 30, 255)
+                } else {
+                    tiny_skia::Color::from_rgba8(224, 240, 252, 240)
+                },
+                Some((border_color, 1.0)),
+            );
+
+            let (title_text, kind_text, size_text, glyph) = if let Some(item) = selected_item {
+                let kind = if item.is_dir {
+                    "Directory"
+                } else {
+                    match item
+                        .path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("")
+                        .to_ascii_lowercase()
+                        .as_str()
+                    {
+                        "png" | "jpg" | "jpeg" | "webp" | "svg" => "Image File",
+                        "mp3" | "flac" | "ogg" | "wav" | "opus" => "Audio Track",
+                        "rs" | "toml" | "json" | "md" | "txt" => "Text / Source",
+                        _ => "File",
+                    }
+                };
+                (
+                    item.name.clone(),
+                    kind.to_string(),
+                    item.size_label(),
+                    glyph_for_entry_name(&item.name, item.is_dir),
+                )
+            } else {
+                let dirs = active_tab.entries.iter().filter(|e| e.is_dir).count();
+                let files = active_tab.entries.len().saturating_sub(dirs);
+                (
+                    active_tab.title.clone(),
+                    "Current Folder".to_string(),
+                    format!("{dirs} folders • {files} files"),
+                    glyph_for_entry_name(&active_tab.title, true),
+                )
+            };
+
+            let big_px = ctx
+                .scale_px_rounded(56.0)
+                .min(icon_box_h.saturating_sub(16));
+            theme_engine::aero_kit::draw_icon_glyph(
+                &mut dst,
+                glyph,
+                icon_box.x as f32 + (icon_box.width as f32 - big_px as f32) * 0.5,
+                icon_box.y as f32 + (icon_box.height as f32 - big_px as f32) * 0.5,
+                big_px,
+            );
+            py += icon_box_h as i32 + ctx.scale_px_rounded(14.0) as i32;
+
+            for (idx, line) in [&title_text, &kind_text, &size_text]
+                .into_iter()
+                .enumerate()
+            {
+                let clr = if idx == 0 {
+                    sidebar_text_rgba
+                } else {
+                    section_label_rgba
+                };
+                let r = self.text_engine.rasterize_text(
+                    &ellipsize_text(line, inner_w, ctx.scale_factor),
+                    ctx.scale_factor * if idx == 0 { 1.02 } else { 0.9 },
+                    hinting,
+                    clr,
+                );
+                composite_left_text(
+                    &mut dst,
+                    &r,
+                    RenderRect {
+                        x: pp.x + pad_p,
+                        y: py,
+                        width: inner_w,
+                        height: ctx.scale_px_rounded(22.0),
+                    },
+                    0,
+                );
+                py += ctx.scale_px_rounded(24.0) as i32;
             }
         }
 
@@ -1584,6 +2178,53 @@ impl FileManagerRenderer {
         }
 
         Ok(dst)
+    }
+}
+
+fn ellipsize_text(text: &str, max_width_px: u32, scale: f32) -> String {
+    let char_px = (7.4 * scale.max(0.5)).max(4.5);
+    let max_chars = ((max_width_px as f32) / char_px).floor().max(2.0) as usize;
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= max_chars {
+        text.to_string()
+    } else if max_chars <= 2 {
+        "…".to_string()
+    } else {
+        let mut out: String = chars[..max_chars - 1].iter().collect();
+        out.push('…');
+        out
+    }
+}
+
+fn glyph_for_entry_name(name: &str, is_dir: bool) -> theme_engine::aero_kit::IconGlyph {
+    use theme_engine::aero_kit::IconGlyph;
+    let lower = name.to_ascii_lowercase();
+    if is_dir {
+        return match lower.as_str() {
+            "home" | "pedryvo" => IconGlyph::Home,
+            "documents" | "docs" => IconGlyph::Documents,
+            "pictures" | "photos" | "images" => IconGlyph::Pictures,
+            "music" | "audio" => IconGlyph::Music,
+            _ => IconGlyph::Krate,
+        };
+    }
+    if lower.ends_with(".png")
+        || lower.ends_with(".jpg")
+        || lower.ends_with(".jpeg")
+        || lower.ends_with(".webp")
+        || lower.ends_with(".svg")
+    {
+        IconGlyph::Pictures
+    } else if lower.ends_with(".mp3")
+        || lower.ends_with(".flac")
+        || lower.ends_with(".wav")
+        || lower.ends_with(".ogg")
+    {
+        IconGlyph::Kadenza
+    } else if lower.ends_with(".sh") || lower.ends_with(".rs") || lower.ends_with(".toml") {
+        IconGlyph::Terminal
+    } else {
+        IconGlyph::Documents
     }
 }
 
@@ -1666,6 +2307,26 @@ pub fn render_empty_folder_state(
     composite_centered_text(dst, &hint_raster, hint_rect);
 
     Ok(())
+}
+
+fn folio_favorite_places() -> Vec<(String, PathBuf)> {
+    let mut places = Vec::new();
+    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+        if home.is_dir() {
+            places.push(("Home".to_string(), home.clone()));
+        }
+        for sub in ["Documents", "Downloads", "Pictures", "Music", "Videos"] {
+            let candidate = home.join(sub);
+            if candidate.is_dir() {
+                places.push((sub.to_string(), candidate));
+            }
+        }
+    }
+    let root = PathBuf::from("/");
+    if root.is_dir() {
+        places.push(("Root (/)".to_string(), root));
+    }
+    places
 }
 
 fn parse_text_rgba(manifest: &ThemeManifest) -> Result<[u8; 4]> {

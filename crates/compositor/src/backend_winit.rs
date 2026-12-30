@@ -30,6 +30,7 @@ use smithay::{
     output::{Mode as OutputMode, Scale},
     reexports::{wayland_server::Display, winit::platform::pump_events::PumpStatus},
     utils::{Physical, Point, Rectangle, SERIAL_COUNTER, Scale as UtilsScale, Size, Transform},
+    wayland::seat::WaylandFocus,
 };
 use theme_engine::ThemeManifest;
 use tracing::{debug, info, warn};
@@ -214,8 +215,8 @@ pub struct LiveCompositorRuntime {
     pub wobbly_manager: WobblyManager,
     output_size: Size<i32, Physical>,
     scale_factor: f64,
-    current_cursor_shape: CursorShape,
-    pointer_pos_physical: (i32, i32),
+    pub(crate) current_cursor_shape: CursorShape,
+    pub(crate) pointer_pos_physical: (i32, i32),
     active_modifiers: KeyModifiers,
     pending_global_shortcuts: Vec<GlobalShortcut>,
     minimized_windows: Vec<u64>,
@@ -999,6 +1000,7 @@ impl LiveCompositorRuntime {
 
         match &outcome {
             PointerOutcome::CloseRequested { window_id } => {
+                info!(window_id = *window_id, "SSD close button clicked");
                 if let Some(w) = state.windows.iter().find(|w| w.id == *window_id) {
                     let rect = LogicalRect::new(
                         w.geometry.loc.x as f32,
@@ -1172,6 +1174,80 @@ impl LiveCompositorRuntime {
             })
     }
 
+    /// Builds only the topmost Cursor and Switcher/Lock overlays (never SSDs),
+    /// so `Layer::Overlay` / `Layer::Top` and client windows stay in strict front-to-back order.
+    pub fn build_top_overlay_elements(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        username: &str,
+    ) -> Result<Vec<LiveRenderElements<GlesRenderer>>> {
+        let mut elements = Vec::new();
+        let scale_f = self.fractional_scale().as_f32() as f64;
+
+        // 1. Cursor is ALWAYS topmost.
+        let (px, py) = self.pointer_pos_physical;
+        let cursor = self.current_cursor_buffer().clone();
+        let cursor_x = (px - cursor.hotspot_x) as f64;
+        let cursor_y = (py - cursor.hotspot_y) as f64;
+        if let Ok(cursor_elem) = MemoryRenderBufferRenderElement::from_buffer(
+            renderer,
+            Point::from((cursor_x, cursor_y)),
+            &cursor.buffer,
+            None,
+            None,
+            Some(Size::from((
+                ((cursor.width as f64) / scale_f).round().max(1.0) as i32,
+                ((cursor.height as f64) / scale_f).round().max(1.0) as i32,
+            ))),
+            Kind::Cursor,
+        ) {
+            elements.push(LiveRenderElements::Memory(cursor_elem));
+        }
+
+        // 2. Session lock or Alt+Tab switcher overlays sit above layer surfaces.
+        let full_logical_size = Some(Size::from((
+            ((self.output_size.w.max(1) as f64) / scale_f)
+                .round()
+                .max(1.0) as i32,
+            ((self.output_size.h.max(1) as f64) / scale_f)
+                .round()
+                .max(1.0) as i32,
+        )));
+        if self.lock_manager.should_suppress_normal_rendering() {
+            let _ = self.render_lock_overlay(username)?;
+            if let Some(lock_buf) = &self.lock_buffer
+                && let Ok(elem) = MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    Point::from((0.0, 0.0)),
+                    lock_buf,
+                    None,
+                    None,
+                    full_logical_size,
+                    Kind::Unspecified,
+                )
+            {
+                elements.push(LiveRenderElements::Memory(elem));
+            }
+        } else if self.switcher.is_active() {
+            let _ = self.render_switcher_overlay()?;
+            if let Some(sw_buf) = &self.switcher_buffer
+                && let Ok(elem) = MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    Point::from((0.0, 0.0)),
+                    sw_buf,
+                    None,
+                    None,
+                    full_logical_size,
+                    Kind::Unspecified,
+                )
+            {
+                elements.push(LiveRenderElements::Memory(elem));
+            }
+        }
+
+        Ok(elements)
+    }
+
     /// Builds Smithay [`LiveRenderElements`] for the current frame (SSD buffers, switcher/lock
     /// overlays, and cursor buffer).
     pub fn build_custom_elements(
@@ -1201,13 +1277,29 @@ impl LiveCompositorRuntime {
         } else {
             let ssd_infos = self.prepare_ssd_for_windows(state)?;
             for info in ssd_infos {
+                let frame_logical_size = Some(Size::from((
+                    ((info.geometry.frame_rect.width as f64) / scale_f)
+                        .round()
+                        .max(1.0) as i32,
+                    ((info.geometry.frame_rect.height as f64) / scale_f)
+                        .round()
+                        .max(1.0) as i32,
+                )));
+                let tb_logical_size = Some(Size::from((
+                    ((info.geometry.titlebar_rect.width as f64) / scale_f)
+                        .round()
+                        .max(1.0) as i32,
+                    ((info.geometry.titlebar_rect.height as f64) / scale_f)
+                        .round()
+                        .max(1.0) as i32,
+                )));
                 if let Ok(frame_elem) = MemoryRenderBufferRenderElement::from_buffer(
                     renderer,
                     Point::from((info.frame_origin.0 as f64, info.frame_origin.1 as f64)),
                     &info.frame_buffer,
                     None,
                     None,
-                    None,
+                    frame_logical_size,
                     Kind::Unspecified,
                 ) {
                     elements.push(LiveRenderElements::Memory(frame_elem));
@@ -1218,7 +1310,7 @@ impl LiveCompositorRuntime {
                     &info.titlebar_buffer,
                     None,
                     None,
-                    None,
+                    tb_logical_size,
                     Kind::Unspecified,
                 ) {
                     elements.push(LiveRenderElements::Memory(tb_elem));
@@ -1347,6 +1439,7 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     let dh = display.handle();
 
     let mut state = CompositorState::new(&dh);
+    state.set_theme(ThemeManifest::load_active_or_aero());
 
     let (mut backend, mut winit_evt_loop) = winit::init::<GlesRenderer>()
         .map_err(|err| anyhow!("initialize winit GLES backend: {err:?}"))?;
@@ -1453,6 +1546,10 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
         runtime.sync_theme_from_state(&state);
         runtime.sync_lock_from_state(&state);
         display.dispatch_clients(&mut state)?;
+        {
+            let mut layer_map = smithay::desktop::layer_map_for_output(&output);
+            layer_map.cleanup();
+        }
 
         let _ = runtime.tick_wobbly(dt_secs);
         if state.window_animator.active_count() > 0 {
@@ -1468,93 +1565,29 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
             .bind()
             .map_err(|err| anyhow!("bind winit EGL context: {err:?}"))?;
 
-        let custom_elements =
-            match runtime.build_custom_elements(backend.renderer(), &state, &username) {
-                Ok(elems) => elems,
-                Err(err) => {
-                    warn!(?err, "failed to build live compositor custom elements");
-                    Vec::new()
-                }
-            };
-        let wallpaper_element = runtime.build_wallpaper_element(backend.renderer(), &state);
-
         let render_scale = runtime.fractional_scale().as_f32();
         let render_result = if runtime.lock_manager.should_suppress_normal_rendering() {
+            let top_overlays = runtime
+                .build_top_overlay_elements(backend.renderer(), &username)
+                .unwrap_or_default();
             render_output::<GlesRenderer, LiveRenderElements<GlesRenderer>, _, _>(
                 &output,
                 backend.renderer(),
                 render_scale,
                 0,
                 std::iter::empty::<&Space<Window>>(),
-                &custom_elements,
+                &top_overlays,
                 &mut damage_tracker,
                 clear_color,
             )
         } else {
-            // Exact front-to-back order:
-            // [cursor + overlays + SSD] -> [Overlay/Top layer surfaces (shell-kicker!)]
-            // -> [Wayland windows] -> [Bottom/Background layer surfaces] -> [wallpaper].
-            let mut ordered: Vec<LiveRenderElements<GlesRenderer>> = custom_elements;
-            let scale = smithay::utils::Scale::from(render_scale as f64);
-            let layer_map = smithay::desktop::layer_map_for_output(&output);
-            for layer in [
-                smithay::wayland::shell::wlr_layer::Layer::Overlay,
-                smithay::wayland::shell::wlr_layer::Layer::Top,
-            ] {
-                for surface in layer_map.layers_on(layer) {
-                    if let Some(geo) = layer_map.layer_geometry(surface) {
-                        let loc = geo.loc.to_physical_precise_round(scale);
-                        ordered.extend(
-                            smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
-                                backend.renderer(),
-                                surface.wl_surface(),
-                                loc,
-                                scale,
-                                1.0,
-                                Kind::Unspecified,
-                            ),
-                        );
-                    }
-                }
-            }
-            for win in state.space.elements().rev() {
-                if let Some(loc) = state.space.element_location(win) {
-                    let phys_loc = loc.to_physical_precise_round(scale);
-                    ordered.extend(
-                        smithay::backend::renderer::element::AsRenderElements::render_elements(
-                            win,
-                            backend.renderer(),
-                            phys_loc,
-                            scale,
-                            1.0,
-                        ),
-                    );
-                }
-            }
-            for layer in [
-                smithay::wayland::shell::wlr_layer::Layer::Bottom,
-                smithay::wayland::shell::wlr_layer::Layer::Background,
-            ] {
-                for surface in layer_map.layers_on(layer) {
-                    if let Some(geo) = layer_map.layer_geometry(surface) {
-                        let loc = geo.loc.to_physical_precise_round(scale);
-                        ordered.extend(
-                            smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
-                                backend.renderer(),
-                                surface.wl_surface(),
-                                loc,
-                                scale,
-                                1.0,
-                                Kind::Unspecified,
-                            ),
-                        );
-                    }
-                }
-            }
-            drop(layer_map);
-            if let Some(wp) = wallpaper_element {
-                ordered.push(wp);
-            }
+            let ordered = build_output_render_elements(
+                backend.renderer(),
+                &state,
+                &mut runtime,
+                &output,
+                &username,
+            );
             damage_tracker.render_output(backend.renderer(), 0, &ordered, clear_color)
         };
 
@@ -1579,6 +1612,186 @@ pub fn run_winit(ipc_socket_path: Option<PathBuf>) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Builds the strict front-to-back render elements list for a single [`smithay::output::Output`],
+/// shared identically between the nested `winit` backend and the bare-metal `DRM/KMS` backend.
+///
+/// Order (front -> back):
+/// 1. Cursor + Lock/Alt+Tab Switcher overlays
+/// 2. `Layer::Overlay` & `Layer::Top` (`shell-kicker` menus, Quick Settings, toasts, bottom panel)
+/// 3. Per window (front-to-back): `xdg_popup`s -> Client surface -> SSD titlebar & frame
+/// 4. `Layer::Bottom` & `Layer::Background`
+/// 5. Wallpaper
+pub(crate) fn build_output_render_elements(
+    renderer: &mut GlesRenderer,
+    state: &CompositorState,
+    runtime: &mut LiveCompositorRuntime,
+    output: &smithay::output::Output,
+    username: &str,
+) -> Vec<LiveRenderElements<GlesRenderer>> {
+    let top_overlays = match runtime.build_top_overlay_elements(renderer, username) {
+        Ok(elems) => elems,
+        Err(err) => {
+            warn!(?err, "failed to build top compositor overlays");
+            Vec::new()
+        }
+    };
+    if runtime.lock_manager.should_suppress_normal_rendering() {
+        return top_overlays;
+    }
+
+    let ssd_infos = runtime.prepare_ssd_for_windows(state).unwrap_or_default();
+    let wallpaper_element = runtime.build_wallpaper_element(renderer, state);
+
+    let output_scale_f64 = output.current_scale().fractional_scale().max(0.5);
+    let scale = smithay::utils::Scale::from(output_scale_f64);
+    let output_loc = output.current_location();
+    let output_origin_phys: Point<i32, Physical> = output_loc.to_physical_precise_round(scale);
+
+    let mut ordered: Vec<LiveRenderElements<GlesRenderer>> = top_overlays;
+
+    // 2. Layer::Overlay & Layer::Top
+    let layer_map = smithay::desktop::layer_map_for_output(output);
+    for layer in [
+        smithay::wayland::shell::wlr_layer::Layer::Overlay,
+        smithay::wayland::shell::wlr_layer::Layer::Top,
+    ] {
+        for surface in layer_map.layers_on(layer) {
+            if let Some(geo) = layer_map.layer_geometry(surface) {
+                let loc = geo.loc.to_physical_precise_round(scale);
+                ordered.extend(
+                    smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                        renderer,
+                        surface.wl_surface(),
+                        loc,
+                        scale,
+                        1.0,
+                        Kind::Unspecified,
+                    ),
+                );
+            }
+        }
+    }
+
+    // 3. Per window (front-to-back): Popups -> Client surface -> SSD titlebar & frame
+    for win in state.space.elements().rev() {
+        if let Some(loc) = state.space.element_location(win) {
+            let rel_loc = loc - output_loc;
+            let phys_loc = rel_loc.to_physical_precise_round(scale);
+
+            // Render active xdg_popups (menus, dropdowns, Electron/Antigravity context menus)
+            // strictly IN FRONT OF their parent window.
+            if let Some(wl_surf) = win.wl_surface() {
+                for (popup, popup_offset) in
+                    smithay::desktop::PopupManager::popups_for_surface(&wl_surf)
+                {
+                    let popup_phys = (rel_loc + popup_offset - popup.geometry().loc)
+                        .to_physical_precise_round(scale);
+                    ordered.extend(
+                        smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                            renderer,
+                            popup.wl_surface(),
+                            popup_phys,
+                            scale,
+                            1.0,
+                            Kind::Unspecified,
+                        ),
+                    );
+                }
+            }
+
+            // Client surface IN FRONT OF its own SSD frame.
+            ordered.extend(
+                smithay::backend::renderer::element::AsRenderElements::render_elements(
+                    win, renderer, phys_loc, scale, 1.0,
+                ),
+            );
+        }
+
+        // SSD titlebar & frame strictly BEHIND client pixels, with explicit logical size to
+        // prevent HiDPI double-scaling on 1.5x/2x outputs.
+        if let Some(managed_id) = state
+            .windows
+            .iter()
+            .find(|m| m.window.as_ref() == Some(win))
+            .map(|m| m.id)
+            && let Some(info) = ssd_infos.iter().find(|s| s.window_id == managed_id)
+        {
+            let tb_logical_size = Some(Size::from((
+                ((info.geometry.titlebar_rect.width as f64) / output_scale_f64)
+                    .round()
+                    .max(1.0) as i32,
+                ((info.geometry.titlebar_rect.height as f64) / output_scale_f64)
+                    .round()
+                    .max(1.0) as i32,
+            )));
+            let frame_logical_size = Some(Size::from((
+                ((info.geometry.frame_rect.width as f64) / output_scale_f64)
+                    .round()
+                    .max(1.0) as i32,
+                ((info.geometry.frame_rect.height as f64) / output_scale_f64)
+                    .round()
+                    .max(1.0) as i32,
+            )));
+            let tb_x = (info.titlebar_origin.0 - output_origin_phys.x) as f64;
+            let tb_y = (info.titlebar_origin.1 - output_origin_phys.y) as f64;
+            let fr_x = (info.frame_origin.0 - output_origin_phys.x) as f64;
+            let fr_y = (info.frame_origin.1 - output_origin_phys.y) as f64;
+            if let Ok(tb_elem) = MemoryRenderBufferRenderElement::from_buffer(
+                renderer,
+                Point::from((tb_x, tb_y)),
+                &info.titlebar_buffer,
+                None,
+                None,
+                tb_logical_size,
+                Kind::Unspecified,
+            ) {
+                ordered.push(LiveRenderElements::Memory(tb_elem));
+            }
+            if let Ok(frame_elem) = MemoryRenderBufferRenderElement::from_buffer(
+                renderer,
+                Point::from((fr_x, fr_y)),
+                &info.frame_buffer,
+                None,
+                None,
+                frame_logical_size,
+                Kind::Unspecified,
+            ) {
+                ordered.push(LiveRenderElements::Memory(frame_elem));
+            }
+        }
+    }
+
+    // 4. Layer::Bottom & Layer::Background
+    for layer in [
+        smithay::wayland::shell::wlr_layer::Layer::Bottom,
+        smithay::wayland::shell::wlr_layer::Layer::Background,
+    ] {
+        for surface in layer_map.layers_on(layer) {
+            if let Some(geo) = layer_map.layer_geometry(surface) {
+                let loc = geo.loc.to_physical_precise_round(scale);
+                ordered.extend(
+                    smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                        renderer,
+                        surface.wl_surface(),
+                        loc,
+                        scale,
+                        1.0,
+                        Kind::Unspecified,
+                    ),
+                );
+            }
+        }
+    }
+    drop(layer_map);
+
+    // 5. Wallpaper at the very back.
+    if let Some(wp) = wallpaper_element {
+        ordered.push(wp);
+    }
+
+    ordered
 }
 
 fn handle_input_event(
@@ -1658,11 +1871,6 @@ fn handle_input_event(
             let phys_x = (pos.x * scale_factor).round() as i32;
             let phys_y = (pos.y * scale_factor).round() as i32;
 
-            let _ = runtime.handle_pointer_motion(state, phys_x, phys_y, now);
-            if runtime.lock_manager.should_suppress_normal_input() {
-                return;
-            }
-
             // Hit-test wlr-layer-shell surfaces (`shell-kicker` panel & popup menus on Overlay/Top)
             // BEFORE regular windows in `state.space` so clicking the K orb or menus always works.
             let layer_surface_under = state.space.outputs().next().and_then(|out| {
@@ -1684,6 +1892,17 @@ fn handle_input_event(
                 }
                 None
             });
+
+            if layer_surface_under.is_some() {
+                runtime.idle_notifier.record_activity(now);
+                runtime.pointer_pos_physical = (phys_x, phys_y);
+                runtime.current_cursor_shape = CursorShape::Default;
+            } else {
+                let _ = runtime.handle_pointer_motion(state, phys_x, phys_y, now);
+            }
+            if runtime.lock_manager.should_suppress_normal_input() {
+                return;
+            }
 
             let surface_under = layer_surface_under.or_else(|| {
                 state.space.element_under(pos).and_then(|(window, loc)| {
@@ -1714,28 +1933,57 @@ fn handle_input_event(
             let button_code = event.button_code();
             let smithay_state = event.state();
 
-            let (px, py) = if let Some(pointer) = state.pointer.as_ref() {
+            let (logical_pos, px, py) = if let Some(pointer) = state.pointer.as_ref() {
                 let loc = pointer.current_location();
                 (
+                    loc,
                     (loc.x * scale_factor).round() as i32,
                     (loc.y * scale_factor).round() as i32,
                 )
             } else {
-                runtime.pointer_pos_physical()
+                let (rx, ry) = runtime.pointer_pos_physical();
+                (
+                    Point::from((rx as f64 / scale_factor, ry as f64 / scale_factor)),
+                    rx,
+                    ry,
+                )
             };
 
-            let button = match button_code {
-                0x110 => PointerButton::Left,
-                0x111 => PointerButton::Right,
-                0x112 => PointerButton::Middle,
-                other => PointerButton::Other(other),
-            };
-            let btn_state = match smithay_state {
-                SmithayButtonState::Pressed => ButtonState::Pressed,
-                SmithayButtonState::Released => ButtonState::Released,
-            };
+            let over_top_layer = state.space.outputs().next().is_some_and(|out| {
+                let layer_map = smithay::desktop::layer_map_for_output(out);
+                [
+                    smithay::wayland::shell::wlr_layer::Layer::Overlay,
+                    smithay::wayland::shell::wlr_layer::Layer::Top,
+                ]
+                .into_iter()
+                .any(|layer| layer_map.layer_under(layer, logical_pos).is_some())
+            });
 
-            let _ = runtime.handle_pointer_button(state, px, py, button, btn_state, now);
+            if !over_top_layer {
+                let button = match button_code {
+                    0x110 => PointerButton::Left,
+                    0x111 => PointerButton::Right,
+                    0x112 => PointerButton::Middle,
+                    other => PointerButton::Other(other),
+                };
+                let btn_state = match smithay_state {
+                    SmithayButtonState::Pressed => ButtonState::Pressed,
+                    SmithayButtonState::Released => ButtonState::Released,
+                };
+                let outcome = runtime.handle_pointer_button(state, px, py, button, btn_state, now);
+                if matches!(
+                    outcome,
+                    PointerOutcome::CloseRequested { .. }
+                        | PointerOutcome::MaximizeToggled { .. }
+                        | PointerOutcome::MinimizeRequested { .. }
+                        | PointerOutcome::MoveStarted { .. }
+                        | PointerOutcome::ResizeStarted { .. }
+                ) {
+                    return;
+                }
+            } else {
+                runtime.idle_notifier.record_activity(now);
+            }
             if runtime.lock_manager.should_suppress_normal_input() {
                 return;
             }

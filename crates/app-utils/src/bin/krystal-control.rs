@@ -92,10 +92,9 @@ fn load_manifest(theme_path: Option<&PathBuf>) -> Result<ThemeManifest> {
             .map_err(|e| anyhow::anyhow!("failed to read theme {}: {e}", path.display()))?;
         let manifest = ThemeManifest::from_toml_str(&raw)
             .map_err(|e| anyhow::anyhow!("failed to parse theme {}: {e}", path.display()))?;
-        Ok(manifest)
-    } else {
-        Ok(ThemeManifest::plastik_2026())
+        return Ok(manifest);
     }
+    Ok(ThemeManifest::load_active_or_aero())
 }
 
 fn run() -> Result<()> {

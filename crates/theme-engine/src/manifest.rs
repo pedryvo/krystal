@@ -639,6 +639,58 @@ impl ThemeManifest {
             motion: MotionConfig::default(),
         }
     }
+
+    /// Loads a built-in theme preset by identifier (`frutiger-aero`, `dark-aero`, `metro`,
+    /// `liquid-glass`, `aqua-fruit-2000`, `plastik`), falling back to `frutiger-aero`.
+    pub fn builtin_preset(preset: &str) -> Self {
+        let embedded = match preset.trim().to_ascii_lowercase().as_str() {
+            "dark-aero" | "dark_aero" => include_str!("../../../themes/dark-aero.toml"),
+            "metro" => include_str!("../../../themes/metro.toml"),
+            "liquid-glass" | "liquid_glass" => include_str!("../../../themes/liquid-glass.toml"),
+            "aqua-fruit-2000" | "aqua_fruit_2000" | "aqua" => {
+                include_str!("../../../themes/aqua-fruit-2000.toml")
+            }
+            "plastik" | "plastik-2026" => include_str!("../../../themes/plastik.toml"),
+            _ => include_str!("../../../themes/frutiger-aero.toml"),
+        };
+        Self::from_toml_str(embedded).unwrap_or_else(|_| Self::plastik_2026())
+    }
+
+    /// Loads the active Krystal theme from `~/.config/krystal/control_center.toml`
+    /// (`theme_preset`), defaulting to `frutiger-aero` (KDS v1.1 Rule #5).
+    pub fn load_active_or_aero() -> Self {
+        let preset = read_active_theme_preset().unwrap_or_else(|| "frutiger-aero".to_string());
+        for dir in ["themes", "/usr/share/krystal/themes"] {
+            let candidate = std::path::PathBuf::from(dir).join(format!("{preset}.toml"));
+            if let Ok(raw) = std::fs::read_to_string(&candidate)
+                && let Ok(manifest) = Self::from_toml_str(&raw)
+            {
+                return manifest;
+            }
+        }
+        Self::builtin_preset(&preset)
+    }
+}
+
+fn read_active_theme_preset() -> Option<String> {
+    let cfg_path = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?
+        .join("krystal")
+        .join("control_center.toml");
+    let raw = std::fs::read_to_string(cfg_path).ok()?;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("theme_preset")
+            && let Some((_, val)) = rest.split_once('=')
+        {
+            let cleaned = val.trim().trim_matches('"').trim_matches('\'');
+            if !cleaned.is_empty() {
+                return Some(cleaned.to_string());
+            }
+        }
+    }
+    None
 }
 
 /// Computes the WCAG 2.1 relative luminance (`0.0..=1.0`) of a `#RRGGBB` or `#RRGGBBAA` hex color.

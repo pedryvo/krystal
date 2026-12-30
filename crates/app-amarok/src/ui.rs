@@ -744,8 +744,127 @@ impl AmarokUiState {
         self.render_top_bar(&mut canvas, &ctx, &layout, &metrics, text_rgba, muted_rgba)?;
         self.render_left_pane(&mut canvas, &ctx, &layout, &metrics, text_rgba, muted_rgba)?;
         self.render_playlist_pane(&mut canvas, &ctx, &layout, &metrics, text_rgba, muted_rgba)?;
+        self.render_eq_visualizer_strip(&mut canvas, &ctx, &layout)?;
 
         Ok(canvas)
+    }
+
+    /// Draws a sleek 10-band PipeWire LED equalizer deck along the bottom of the playlist pane.
+    fn render_eq_visualizer_strip(
+        &mut self,
+        dst: &mut Pixmap,
+        ctx: &RenderContext,
+        layout: &AmarokLayout,
+    ) -> Result<()> {
+        let pane = layout.playlist_pane;
+        let eq_h = ctx.scale_px_rounded(124.0);
+        if pane.width < ctx.scale_px_rounded(220.0)
+            || pane.height < eq_h + ctx.scale_px_rounded(80.0)
+        {
+            return Ok(());
+        }
+        let pad = ctx.scale_px_rounded(12.0) as f32;
+        let x = pane.x as f32 + pad;
+        let y = (pane.y + pane.height as i32) as f32 - eq_h as f32 - pad;
+        let w = (pane.width as f32 - pad * 2.0).max(40.0);
+        let h = eq_h as f32;
+        let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+        let r = if is_metro {
+            0.0
+        } else {
+            10.0 * ctx.scale_factor
+        };
+
+        if is_metro {
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                dst,
+                x,
+                y,
+                w,
+                h,
+                0.0,
+                tiny_skia::Color::from_rgba8(20, 24, 32, 248),
+                tiny_skia::Color::from_rgba8(14, 18, 24, 248),
+                Some((tiny_skia::Color::from_rgba8(56, 68, 86, 255), 1.0)),
+            );
+        } else {
+            theme_engine::aero_kit::draw_aero_frame(
+                dst,
+                x,
+                y,
+                w,
+                h,
+                r,
+                tiny_skia::Color::from_rgba8(20, 52, 86, 236),
+                tiny_skia::Color::from_rgba8(10, 26, 46, 246),
+                ctx.scale_factor,
+                52,
+            );
+        }
+
+        let title = self.text_engine.rasterize_text(
+            "PipeWire 10-Band Equalizer",
+            ctx.scale_factor * 0.9,
+            self.manifest.text.hinting_mode,
+            [214, 238, 255, 240],
+        );
+        composite_left_aligned_text(
+            dst,
+            &title,
+            RenderRect {
+                x: (x + 12.0 * ctx.scale_factor) as i32,
+                y: (y + 6.0 * ctx.scale_factor) as i32,
+                width: (w - 24.0 * ctx.scale_factor).max(1.0) as u32,
+                height: ctx.scale_px_rounded(22.0),
+            },
+            0,
+        );
+
+        let levels = [
+            0.46_f32, 0.74, 0.88, 0.62, 0.78, 0.92, 0.56, 0.84, 0.68, 0.50,
+        ];
+        let bar_area_y = y + 32.0 * ctx.scale_factor;
+        let bar_area_h = (h - 44.0 * ctx.scale_factor).max(16.0);
+        let gap = 10.0 * ctx.scale_factor;
+        let bar_w = ((w - 28.0 * ctx.scale_factor - gap * 9.0) / 10.0).max(8.0);
+        let segs = 10usize;
+        let seg_gap = 2.0 * ctx.scale_factor;
+        let seg_h = ((bar_area_h - seg_gap * (segs as f32 - 1.0)) / segs as f32).max(2.0);
+
+        for (i, lvl) in levels.iter().enumerate() {
+            let bx = x + 14.0 * ctx.scale_factor + (i as f32) * (bar_w + gap);
+            let lit = ((*lvl) * (segs as f32)).round() as usize;
+            for s in 0..segs {
+                let sy = bar_area_y + bar_area_h - ((s + 1) as f32) * seg_h - (s as f32) * seg_gap;
+                let color = if s < lit {
+                    if s >= 7 {
+                        tiny_skia::Color::from_rgba8(163, 230, 53, 250)
+                    } else if s >= 4 {
+                        tiny_skia::Color::from_rgba8(52, 211, 153, 245)
+                    } else {
+                        tiny_skia::Color::from_rgba8(56, 189, 248, 245)
+                    }
+                } else {
+                    tiny_skia::Color::from_rgba8(255, 255, 255, 24)
+                };
+                theme_engine::aero_kit::fill_vertical_gradient_rect(
+                    dst,
+                    bx,
+                    sy,
+                    bar_w,
+                    seg_h,
+                    if is_metro {
+                        0.0
+                    } else {
+                        1.5 * ctx.scale_factor
+                    },
+                    color,
+                    color,
+                    None,
+                );
+            }
+        }
+        Ok(())
     }
 
     fn render_top_bar(
@@ -811,17 +930,55 @@ impl AmarokUiState {
         }
 
         if tc.seek_bar.width > 0 && tc.seek_bar.height > 0 {
-            let seek_pix = self
-                .renderer
-                .render_widget_to_pixmap(
-                    ctx,
-                    SemanticWidget::ProgressBar {
-                        progress: self.transport.seek_progress(),
-                    },
-                    tc.seek_bar,
-                )
-                .context("failed to render seek bar")?;
-            composite_pixmap(dst, &seek_pix, tc.seek_bar.x, tc.seek_bar.y);
+            let is_metro = self.manifest.preset.eq_ignore_ascii_case("metro");
+            let progress = self.transport.seek_progress();
+            let sb = tc.seek_bar;
+            // KDS Waveform Seek Bar
+            theme_engine::aero_kit::fill_vertical_gradient_rect(
+                dst,
+                sb.x as f32,
+                sb.y as f32,
+                sb.width as f32,
+                sb.height as f32,
+                if is_metro {
+                    0.0
+                } else {
+                    (sb.height as f32) * 0.45
+                },
+                Color::from_rgba8(14, 34, 58, 220),
+                Color::from_rgba8(8, 20, 38, 235),
+                Some((Color::from_rgba8(90, 178, 240, 150), 1.0)),
+            );
+            let bar_count = (sb.width / ctx.scale_px_rounded(5.0).max(3)).clamp(12, 48);
+            let step = (sb.width as f32 - 8.0) / bar_count as f32;
+            let bar_w = (step * 0.58).max(2.0);
+            for i in 0..bar_count {
+                let t = (i as f32 + 0.5) / bar_count as f32;
+                let amp = (0.35
+                    + 0.58
+                        * ((i as f32 * 0.73).sin().abs() * 0.7
+                            + (i as f32 * 1.41).cos().abs() * 0.3))
+                    .clamp(0.25, 0.92);
+                let bh = ((sb.height as f32 - 4.0) * amp).max(3.0);
+                let bx = sb.x as f32 + 4.0 + i as f32 * step;
+                let by = sb.y as f32 + (sb.height as f32 - bh) * 0.5;
+                let col = if t <= progress {
+                    Color::from_rgba8(56, 189, 248, 250)
+                } else {
+                    Color::from_rgba8(160, 210, 245, 95)
+                };
+                theme_engine::aero_kit::fill_vertical_gradient_rect(
+                    dst,
+                    bx,
+                    by,
+                    bar_w,
+                    bh,
+                    if is_metro { 0.0 } else { 1.0 },
+                    col,
+                    col,
+                    None,
+                );
+            }
         }
 
         if tc.time_label.width > 0 && tc.time_label.height > 0 {
@@ -1119,34 +1276,9 @@ impl AmarokUiState {
                         BridgedWidgetKind::Semantic(widget) => {
                             let w_pix = self
                                 .renderer
-                                .render_widget_to_pixmap(ctx, widget.clone(), node.bounds)
+                                .render_widget_to_pixmap(ctx, widget, node.bounds)
                                 .context("failed to render bridged plugin widget")?;
                             composite_pixmap(dst, &w_pix, node.bounds.x, node.bounds.y);
-
-                            match widget {
-                                SemanticWidget::Label { text, muted } => {
-                                    let color = if muted { muted_rgba } else { text_rgba };
-                                    let style = TextStyle::from_manifest(&self.manifest)
-                                        .with_monospace(node.monospace);
-                                    let r = self.text_engine.rasterize_text_with_style(
-                                        &text,
-                                        &style,
-                                        ctx.scale_factor,
-                                        color,
-                                    );
-                                    composite_left_aligned_text(dst, &r, node.bounds, 0);
-                                }
-                                SemanticWidget::Button { label, .. } => {
-                                    let r = self.text_engine.rasterize_text(
-                                        &label,
-                                        ctx.scale_factor,
-                                        self.manifest.text.hinting_mode,
-                                        text_rgba,
-                                    );
-                                    composite_centered_text(dst, &r, node.bounds);
-                                }
-                                SemanticWidget::ProgressBar { .. } | SemanticWidget::Separator => {}
-                            }
                         }
                         BridgedWidgetKind::Icon { name, size_px } => {
                             let logical_sz =
@@ -1219,8 +1351,10 @@ impl AmarokUiState {
         if self.playlist.is_empty() {
             let header_bottom = layout.playlist_header.y + layout.playlist_header.height as i32;
             let body_y = header_bottom.max(layout.playlist_pane.y);
-            let body_h = (layout.playlist_pane.y + layout.playlist_pane.height as i32 - body_y)
-                .max(0) as u32;
+            let eq_reserve = ctx.scale_px_rounded(140.0) as i32;
+            let body_h =
+                (layout.playlist_pane.y + layout.playlist_pane.height as i32 - eq_reserve - body_y)
+                    .max(40) as u32;
             let empty_bounds = RenderRect {
                 x: layout.playlist_pane.x,
                 y: body_y,
@@ -1306,8 +1440,18 @@ impl AmarokUiState {
                 width: *cw,
                 height: row_rect.height,
             };
+            let max_chars = ((*cw as f32 - pad_x as f32 * 2.0) / (7.2 * ctx.scale_factor.max(0.5)))
+                .floor()
+                .max(3.0) as usize;
+            let display_val: String = if val.chars().count() <= max_chars {
+                (*val).to_string()
+            } else {
+                let mut s: String = val.chars().take(max_chars.saturating_sub(1)).collect();
+                s.push('…');
+                s
+            };
             let raster = self.text_engine.rasterize_text(
-                val,
+                &display_val,
                 ctx.scale_factor,
                 self.manifest.text.hinting_mode,
                 color,

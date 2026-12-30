@@ -17,10 +17,17 @@ use smithay_client_toolkit::{
     delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
     delegate_registry, delegate_seat, delegate_shm,
     output::{OutputHandler, OutputState},
-    reexports::client::{
-        Connection, QueueHandle,
-        globals::registry_queue_init,
-        protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+    reexports::{
+        calloop::{
+            EventLoop, channel,
+            timer::{TimeoutAction, Timer},
+        },
+        calloop_wayland_source::WaylandSource,
+        client::{
+            Connection, QueueHandle,
+            globals::registry_queue_init,
+            protocol::{wl_keyboard, wl_output, wl_pointer, wl_seat, wl_shm, wl_surface},
+        },
     },
     registry::{ProvidesRegistryState, RegistryState},
     registry_handlers,
@@ -293,7 +300,7 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
         start_background_daemons(Arc::clone(&notification_center), Arc::clone(&tray_registry))?;
 
     let conn = Connection::connect_to_env().context("failed to connect to Wayland display")?;
-    let (globals, mut event_queue) =
+    let (globals, event_queue) =
         registry_queue_init(&conn).context("failed to initialize Wayland registry")?;
     let qh = event_queue.handle();
 
@@ -322,6 +329,8 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
         controller.panel().scale_factor(),
     );
 
+    let (qs_tx, qs_rx) = channel::channel::<shell_kicker::quick_settings::QuickSettingsState>();
+
     let mut app = WaylandKickerApp {
         registry_state: RegistryState::new(&globals),
         compositor,
@@ -342,75 +351,91 @@ fn run_wayland_panel(controller: KickerShellController) -> Result<()> {
         toast_overlay: None,
         quick_settings_open: false,
         quick_settings_state: shell_kicker::quick_settings::QuickSettingsState::default(),
+        qs_probe_tx: qs_tx,
         _daemons: daemons,
         first_configure: true,
         exit: false,
         last_clock_refresh: Instant::now(),
         last_hover_tick: Instant::now(),
-        last_tray_sync: Instant::now(),
         hover_animating: false,
+        frame_callback_pending: false,
     };
+
+    // Initial non-blocking background probe so Quick Settings already has real values on first click.
+    app.spawn_async_quick_settings_probe();
 
     info!(
         theme = %app.controller.panel().manifest().id,
         exclusive_zone = cfg.exclusive_zone,
-        "starting shell-kicker Wayland layer-shell loop"
+        "starting shell-kicker calloop Wayland layer-shell loop"
     );
 
-    loop {
-        let mut needs_redraw = false;
+    let mut event_loop: EventLoop<WaylandKickerApp> =
+        EventLoop::try_new().context("failed to create calloop EventLoop")?;
+    let loop_handle = event_loop.handle();
 
-        if let Some(event) = app.controller.poll_theme_reload() {
-            if let theme_engine::ThemeReloadEvent::Reloaded { ref manifest, .. } = event {
-                app.toast_renderer.set_theme((**manifest).clone());
+    WaylandSource::new(conn.clone(), event_queue)
+        .insert(loop_handle.clone())
+        .map_err(|err| anyhow::anyhow!("failed to insert WaylandSource into calloop: {err:?}"))?;
+
+    let qh_timer = qh.clone();
+    loop_handle
+        .insert_source(
+            Timer::from_duration(Duration::from_millis(500)),
+            move |_, _, app| {
+                let mut needs_redraw = false;
+
+                if let Some(event) = app.controller.poll_theme_reload() {
+                    if let theme_engine::ThemeReloadEvent::Reloaded { ref manifest, .. } = event {
+                        app.toast_renderer.set_theme((**manifest).clone());
+                    }
+                    if !app.first_configure {
+                        needs_redraw = true;
+                        app.sync_popup_overlay(&qh_timer);
+                    }
+                }
+                if !app.controller.poll_applet_outcomes().is_empty() && !app.first_configure {
+                    needs_redraw = true;
+                }
+                if app.last_clock_refresh.elapsed() >= Duration::from_secs(15) {
+                    app.last_clock_refresh = Instant::now();
+                    app.controller.refresh_clock_now();
+                    if !app.first_configure {
+                        needs_redraw = true;
+                    }
+                }
+                if app.sync_tray_items() && !app.first_configure {
+                    needs_redraw = true;
+                }
+                if !app.first_configure {
+                    app.sync_toast_overlay(&qh_timer);
+                    if needs_redraw {
+                        app.draw(&qh_timer);
+                    }
+                }
+
+                TimeoutAction::ToDuration(Duration::from_millis(500))
+            },
+        )
+        .map_err(|err| anyhow::anyhow!("failed to insert housekeeping timer: {err:?}"))?;
+
+    let qh_qs = qh.clone();
+    loop_handle
+        .insert_source(qs_rx, move |event, _, app| {
+            if let channel::Event::Msg(fresh_state) = event {
+                app.quick_settings_state = fresh_state;
+                if app.quick_settings_open {
+                    app.sync_popup_overlay(&qh_qs);
+                }
             }
-            if !app.first_configure {
-                needs_redraw = true;
-                app.sync_popup_overlay(&qh);
-            }
-        }
-        if !app.controller.poll_applet_outcomes().is_empty() && !app.first_configure {
-            needs_redraw = true;
-        }
-        if app.last_clock_refresh.elapsed() >= Duration::from_secs(15) {
-            app.last_clock_refresh = Instant::now();
-            app.controller.refresh_clock_now();
-            if !app.first_configure {
-                needs_redraw = true;
-            }
-        }
-        if app.last_tray_sync.elapsed() >= Duration::from_millis(500) {
-            app.last_tray_sync = Instant::now();
-            if app.sync_tray_items() && !app.first_configure {
-                needs_redraw = true;
-            }
-        }
-        if app.hover_animating && app.last_hover_tick.elapsed() >= Duration::from_millis(16) {
-            let dt = app.last_hover_tick.elapsed().as_secs_f32();
-            app.last_hover_tick = Instant::now();
-            app.hover_animating = app.controller.panel_mut().tick_hover(dt);
-            if !app.first_configure {
-                needs_redraw = true;
-            }
-        }
-        if !app.first_configure {
-            app.sync_toast_overlay(&qh);
-            if needs_redraw {
-                app.draw(&qh);
-            }
-        }
+        })
+        .map_err(|err| anyhow::anyhow!("failed to insert quick settings probe channel: {err:?}"))?;
+
+    while !app.exit {
+        event_loop
+            .dispatch(None, &mut app)
+            .context("calloop dispatch failed")?;
         let _ = conn.flush();
-        if let Err(err) = event_queue.dispatch_pending(&mut app) {
-            warn!(error = %err, "Wayland dispatch_pending failed");
-        }
-        if let Some(guard) = conn.prepare_read() {
-            let _ = guard.read();
-        }
-        let _ = event_queue.dispatch_pending(&mut app);
-        if app.exit {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(16));
     }
 
     Ok(())
@@ -450,13 +475,14 @@ struct WaylandKickerApp {
     toast_overlay: Option<OverlaySurface>,
     quick_settings_open: bool,
     quick_settings_state: shell_kicker::quick_settings::QuickSettingsState,
+    qs_probe_tx: channel::Sender<shell_kicker::quick_settings::QuickSettingsState>,
     _daemons: BackgroundDaemonsHandle,
     first_configure: bool,
     exit: bool,
     last_clock_refresh: Instant,
     last_hover_tick: Instant,
-    last_tray_sync: Instant,
     hover_animating: bool,
+    frame_callback_pending: bool,
 }
 
 fn spawn_krystal_app(cmd: &str) {
@@ -601,6 +627,14 @@ fn attach_pixmap_to_surface(
 }
 
 impl WaylandKickerApp {
+    fn spawn_async_quick_settings_probe(&self) {
+        let tx = self.qs_probe_tx.clone();
+        std::thread::spawn(move || {
+            let fresh = shell_kicker::quick_settings::QuickSettingsState::probe_system();
+            let _ = tx.send(fresh);
+        });
+    }
+
     fn draw(&mut self, qh: &QueueHandle<Self>) {
         let pixmap = match self.controller.panel_mut().render_offscreen() {
             Ok(p) => p,
@@ -610,12 +644,16 @@ impl WaylandKickerApp {
             }
         };
 
+        let request_frame = self.hover_animating && !self.frame_callback_pending;
+        if request_frame {
+            self.frame_callback_pending = true;
+        }
         attach_pixmap_to_surface(
             &mut self.pool,
             self.layer.wl_surface(),
             &pixmap,
             qh,
-            self.hover_animating,
+            request_frame,
         );
     }
 
@@ -703,6 +741,10 @@ impl WaylandKickerApp {
             let logical_h = ((pixmap.height() as f32) / scale).round().max(1.0) as u32;
 
             let surface = self.compositor.create_surface(qh);
+            let buf_scale = scale.round().max(1.0) as i32;
+            if buf_scale > 1 {
+                surface.set_buffer_scale(buf_scale);
+            }
             let menu_cfg = shell_kicker::menu_styles::load_shell_menu_config();
             let (namespace, anchor, interactivity, margin_bottom, margin_left, excl_zone) =
                 match kind {
@@ -809,6 +851,10 @@ impl WaylandKickerApp {
 
         if self.toast_overlay.is_none() {
             let surface = self.compositor.create_surface(qh);
+            let buf_scale = scale.round().max(1.0) as i32;
+            if buf_scale > 1 {
+                surface.set_buffer_scale(buf_scale);
+            }
             let layer = self.layer_shell.create_layer_surface(
                 qh,
                 surface,
@@ -894,11 +940,16 @@ impl CompositorHandler for WaylandKickerApp {
         surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
-        if surface == self.layer.wl_surface() && self.hover_animating {
-            let dt = self.last_hover_tick.elapsed().as_secs_f32();
-            self.last_hover_tick = Instant::now();
-            self.hover_animating = self.controller.panel_mut().tick_hover(dt);
-            self.draw(qh);
+        if surface == self.layer.wl_surface() {
+            self.frame_callback_pending = false;
+            if self.hover_animating {
+                // `tick_hover` expects milliseconds (`HOVER_TAU_MS = 55.0`), NOT seconds!
+                let dt_ms =
+                    (self.last_hover_tick.elapsed().as_secs_f32() * 1000.0).clamp(1.0, 100.0);
+                self.last_hover_tick = Instant::now();
+                self.hover_animating = self.controller.panel_mut().tick_hover(dt_ms);
+                self.draw(qh);
+            }
         }
     }
 
@@ -1228,9 +1279,7 @@ impl PointerHandler for WaylandKickerApp {
                         if matches!(action, ShellActionEvent::TrayItemClicked { .. }) {
                             self.quick_settings_open = !self.quick_settings_open;
                             if self.quick_settings_open {
-                                self.quick_settings_state =
-                                    shell_kicker::quick_settings::QuickSettingsState::probe_system(
-                                    );
+                                self.spawn_async_quick_settings_probe();
                             }
                         } else {
                             self.quick_settings_open = false;
@@ -1245,8 +1294,7 @@ impl PointerHandler for WaylandKickerApp {
                         info!("tray area click toggling Quick Settings");
                         self.quick_settings_open = !self.quick_settings_open;
                         if self.quick_settings_open {
-                            self.quick_settings_state =
-                                shell_kicker::quick_settings::QuickSettingsState::probe_system();
+                            self.spawn_async_quick_settings_probe();
                         }
                         sync_popup = true;
                     }
@@ -1296,6 +1344,11 @@ impl KeyboardHandler for WaylandKickerApp {
         _serial: u32,
         event: KeyEvent,
     ) {
+        if event.keysym.raw() == 0xff1b && self.quick_settings_open {
+            self.quick_settings_open = false;
+            self.sync_popup_overlay(qh);
+            return;
+        }
         let shell_event = ShellKeyEvent {
             keysym: event.keysym.raw(),
             utf8: event.utf8,

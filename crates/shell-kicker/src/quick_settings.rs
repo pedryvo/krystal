@@ -137,35 +137,40 @@ impl QuickSettingsState {
     pub fn toggle_wifi(&mut self) {
         self.wifi_enabled = !self.wifi_enabled;
         let arg = if self.wifi_enabled { "on" } else { "off" };
-        let _ = run_stdout("nmcli", &["radio", "wifi", arg]);
+        spawn_cli_detached("nmcli", &["radio", "wifi", arg]);
     }
 
     pub fn toggle_bluetooth(&mut self) {
         self.bluetooth_enabled = !self.bluetooth_enabled;
         let arg = if self.bluetooth_enabled { "on" } else { "off" };
-        let _ = run_stdout("bluetoothctl", &["power", arg]);
+        spawn_cli_detached("bluetoothctl", &["power", arg]);
     }
 
     pub fn cycle_power_profile(&mut self) {
         self.power_profile = self.power_profile.next();
-        let _ = run_stdout("powerprofilesctl", &["set", self.power_profile.cli_arg()]);
+        let arg = self.power_profile.cli_arg();
+        spawn_cli_detached("powerprofilesctl", &["set", arg]);
     }
 
     pub fn set_volume(&mut self, percent: u8) {
         self.volume_percent = percent.min(100);
         let arg = format!("{}%", self.volume_percent);
-        let _ = run_stdout("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &arg]);
+        std::thread::spawn(move || {
+            let _ = run_stdout("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &arg]);
+        });
     }
 
     pub fn toggle_mute(&mut self) {
         self.muted = !self.muted;
-        let _ = run_stdout("wpctl", &["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
+        spawn_cli_detached("wpctl", &["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
     }
 
     pub fn set_brightness(&mut self, percent: u8) {
         self.brightness_percent = percent.min(100);
         let arg = format!("{}%", self.brightness_percent);
-        let _ = run_stdout("brightnessctl", &["set", &arg]);
+        std::thread::spawn(move || {
+            let _ = run_stdout("brightnessctl", &["set", &arg]);
+        });
     }
 
     pub fn launch_screenshot(&self) {
@@ -175,6 +180,13 @@ impl QuickSettingsState {
             .stderr(std::process::Stdio::null())
             .spawn();
     }
+}
+
+fn spawn_cli_detached(bin: &'static str, args: &[&'static str]) {
+    let owned: Vec<&'static str> = args.to_vec();
+    std::thread::spawn(move || {
+        let _ = run_stdout(bin, &owned);
+    });
 }
 
 fn run_stdout(bin: &str, args: &[&str]) -> Option<String> {
