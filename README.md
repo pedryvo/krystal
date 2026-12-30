@@ -27,6 +27,7 @@
   <a href="#-development--contributing">Contributing</a> •
   <a href="docs/design/README.md">Design DB</a> •
   <a href="docs/ideas/README.md">Ideas Backlog</a> •
+  <a href="docs/roadmap/README.md">Roadmap</a> •
   <a href="#-multi-distro-packages">Packages</a> •
   <a href="#-architecture">Architecture</a>
 </p>
