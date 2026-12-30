@@ -15,7 +15,7 @@
   <a href="https://github.com/pedryvo/krystal/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pedryvo/krystal/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/HiDPI-Vector_%2B_cosmic--text-00a8e8?style=for-the-badge" alt="HiDPI Native">
   <img src="https://img.shields.io/badge/AI-MCP_%2B_Superwhisper-7c3aed?style=for-the-badge" alt="AI Native">
-  <img src="https://img.shields.io/badge/Phases_0--22-Complete-2ea44f?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Phases_0--23-Complete-2ea44f?style=for-the-badge" alt="Status">
 </p>
 
 <p>
@@ -24,7 +24,7 @@
   <a href="#-themes--aero-materiality">Themes</a> •
   <a href="#-everything-built-in">Built-In Apps</a> •
   <a href="#-keybindings--customization">Keybindings</a> •
-  <a href="#-ai-hub-voice--omarchy-cli">AI & Voice</a> •
+  <a href="#-development--contributing">Contributing</a> •
   <a href="docs/design/README.md">Design DB</a> •
   <a href="#-multi-distro-packages">Packages</a> •
   <a href="#-architecture">Architecture</a>
@@ -107,7 +107,9 @@ Every window titlebar (SSD), panel, popup, notification toast, and mini-app is r
 | **`aqua-fruit-2000`** | iMac G3 / OS X Jaguar–Panther | `aqua_dots` *(left)* | Translucent *Bondi Blue*, *Tangerine*, *Strawberry* & *Graphite* accents, specular traffic-light orbs, pinstripes | ![Bondi Blue](https://img.shields.io/badge/-%2300728F-00728F?style=flat-square) ![Tangerine](https://img.shields.io/badge/-%23F28500-F28500?style=flat-square) ![Strawberry](https://img.shields.io/badge/-%23E63946-E63946?style=flat-square) ![Graphite](https://img.shields.io/badge/-%236C757D-6C757D?style=flat-square) |
 | **`frutiger-aero`** | Aero Era (2006–2009) | `aero_glass` *(right)* | High-translucency glass panels & titlebars powered by **Dual Kawase Blur** (GLSL), diagonal reflections, glowing red Close pill | ![Aero Sky](https://img.shields.io/badge/-%231673B2-1673B2?style=flat-square) ![Aurora Mint](https://img.shields.io/badge/-%2338BDF8-38BDF8?style=flat-square) ![Glass Mist](https://img.shields.io/badge/-%231B3B5A-1B3B5A?style=flat-square) |
 
-All **6 `window_button_style` presets** (`plastik_bevel`, `aqua_dots`, `aero_glass`, `liquid_orb`, `longhorn_tabs`, `minimal_pill`) are orthogonal to `window_button_layout` (`left` / `right`) and selectable live in **`krystal-control`** (*Appearance & Themes*).
+All **7 `window_button_style` presets** (`plastik_bevel`, `aqua_dots`, `aero_glass`, `liquid_orb`, `longhorn_tabs`, `minimal_pill`, `metro_flat`) are orthogonal to `window_button_layout` (`left` / `right`) and selectable live in **`krystal-control`** (*Appearance & Themes*). Active buttons feature high-contrast Close pills (`×`) across all light and dark themes (including `plastik_bevel`).
+
+Plus **`dark-aero.toml`** (midnight sapphire glass) and **`metro.toml`** (sharp `0px` Windows 8 cobalt flat mode, WCAG 2.1 AA) alongside the 4 classic presets above.
 
 > [!TIP]
 > Explore the full visual research database (CARI, `frutiger-aero.org`, `7.css`, `Frutiger.js`, Windows Longhorn/Vista, macOS Aqua, Crystal SVG iconography & GLSL glass shader math) in **[`docs/design/`](docs/design/README.md)**.
@@ -124,8 +126,9 @@ Switching themes (`krystal theme set frutiger-aero`) hot-reloads the compositor,
 - **HyprMon-Style Display Manager (`krystal-displays`):** Drag-and-drop 2D monitor arrangement with magnetic edge snapping, resolution/Hz, fractional HiDPI scale (`1.0x`–`2.0x`), rotation, VRR, and persistent `~/.config/krystal/monitors.toml`.
 - **Animated Multi-Monitor Virtual Desktops:** Each virtual desktop owns its own window group across all connected monitors, with **5 selectable switch animations** (`SlideHorizontal`, `CubeRotate`, `CrossFade`, `ZoomOutIn`, `Instant`) configurable in `krystal-displays` or `krystal workspace anim <style>`.
 - **Krystal Control Center (`krystal-control`):** Unified Control Center with tree navigation across Appearance (**Theme Preset**, **Window Button Style**, **XDG Icon Theme**, **UI/Mono Font discovery & User Font Manager**), Desktop, Displays, Audio & EQ, AI & Voice, Plugins, and System (`krystal control [section]`).
-- **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`), configurable stiffness presets (`Subtle`, `Classic Compiz`, `Super Jelly`), and open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`) — configurable live in `krystal-control` (`Desktops & Displays`) and applied via `compositor.effects.set` IPC.
-- **GPU-First Rendering Pipeline:** GLES `#version 100` shaders for virtual desktop transitions (`gpu_transitions.rs`), 4×4 wobbly mesh (`GlesWobblyRenderer`), SDF SSD chrome with bounded LRU cache, shelf-packing `TextureAtlas` (`gpu_renderer.rs`), and Dual Kawase blur scheduling for **Krystal Spotlight Vitral**.
+- **Compiz-Style Wobbly Windows & Window Effects:** Spring-physics wobbly window dragging (`Wobbly`, `JellyBounce`, `None`) **wired directly into live window + SSD rendering**, with an **interactive intensity slider (`0%`–`100%`) and 5 preset level pills** (`Off`, `Light`, `Classic`, `Jelly`, `Extreme`) in `krystal-control` (**Desktops**) synced immediately via `compositor.effects.set` IPC (`effect`, `preset`, `stiffness`, `friction`, `max_offset_px`). Also supports open/close/minimize animations (`MagicLamp`, `ZoomFade`, `BurnDissolve`, `None`).
+- **Pure-Flexbox UI Layout via [`wayflex`](https://github.com/pedryvo/wayflex) (`v0.2.0`):** Layout geometry and automatic hit-testing are decoupled from visual rendering. `wayflex` (built on `taffy` 0.17 with Flexbox-only features — zero CSS Grid) powers **Quick Settings** (single-tree `HitTree`), **Control Center** (2-column shell, wrapping theme cards & Wobbly intensity pills), **Krate** (3-pane Folio layout), and **Kadenza** (3-pane audio deck), while `theme-engine::wayflex_ui` renders Krystal's tactile Aero/Dark Aero/Metro surfaces and `cosmic-text` truncation.
+- **Bare-Metal DRM/KMS & GPU-First Pipeline:** Full `OutputDamageTracker` + `GbmBufferedSurface` + `linux-dmabuf` + `PopupManager` + VBlank pacing + `LibinputEventBridge` + `Ctrl+Alt+F1..F12` VT switching + `Ctrl+Alt+Backspace` emergency exit, plus GLES `#version 100` transition/wobbly/SDF shaders, `TextureAtlas`, and Dual Kawase blur scheduling.
 
 ### 🎵 Audio Mixer, 10-Band EQ & Kadenza
 - **Kadenza (`kadenza` in `app-amarok`):** Classic 3-pane music player with SQLite FTS5 indexing (<20ms search), `lofty` metadata/cover art, `rodio` playback, MPRIS2, and AI context panels.
@@ -242,7 +245,7 @@ krystal/
 ├── docs/
 │   ├── design/         # Frutiger Aero / Aqua / Longhorn research DB, palettes, shaders & chrome specs
 │   └── pages/          # GitHub Pages landing page (https://pedryvo.github.io/krystal/)
-├── themes/             # plastik.toml, liquid-glass.toml, aqua-fruit-2000.toml, frutiger-aero.toml
+├── themes/             # plastik.toml, liquid-glass.toml, aqua-fruit-2000.toml, frutiger-aero.toml, dark-aero.toml, metro.toml
 ├── plugins/            # 13 built-in declarative plugins
 ├── packaging/          # Arch PKGBUILD, Debian control, RPM spec, .desktop entries & portals.conf
 ├── scripts/            # Arch/Debian/Fedora repo builders & session installers
@@ -278,6 +281,57 @@ krystal/
 | **Phase 20 — Full Rebrand & XDG Icon Theme** | Complete Krystal / Krate / Kadenza naming, 318+ vendored SVG icons in `assets/icons/krystal/` with XDG `index.theme`, Frutiger Aero GitHub Pages & `social-preview.png` | ✅ Completed |
 | **Phase 21 — Krystal Spotlight (Vitral) & Font Manager** | Incremental SQLite Spotlight index, frosted vitral glass, HiDPI `cosmic-text`, Quick Look preview & user font install/uninstall in `krystal-control` | ✅ Completed |
 | **Phase 22 — GPU-First Shaders & Design DB** | GLES transition/wobbly/SDF shaders, `TextureAtlas`, `docs/design/` research database & 6 orthogonal `window_button_style` presets | ✅ Completed |
+| **Phase 23 — Bare-Metal DRM/KMS, `wayflex` & Wobbly Live** | Full DRM/KMS (`drm-kms`) pipeline, `wayflex v0.2.0` pure-Flexbox layout (`theme-engine::wayflex_ui`, Quick Settings `HitTree`, Control Center `flex-wrap` theme cards, Krate & Kadenza panes), live Wobbly rendering + intensity slider (`0–100%`) + fixed `compositor.effects.set` IPC, high-contrast SSD close buttons, `dark-aero.toml` & `metro.toml` | ✅ Completed |
+
+---
+
+## 🛠 Development & Contributing
+
+Contributions are very welcome — whether you want to polish a Frutiger Aero shader, migrate another screen to `wayflex`, fix a Wayland protocol edge case, or build a plugin!
+
+### 1. Prerequisites
+- **Rust stable** (Edition `2024`) with `clippy` and `rustfmt`.
+- **System dev libraries** (Arch/Omarchy: run `./scripts/check-arch-deps.sh --install`):
+  `pkg-config`, `wayland`, `libxkbcommon`, `pixman`, `mesa`/`libegl`/`libgles`, `libgbm`, `libdrm`, `libseat`, `libinput`, `udev`, `alsa-lib`, `sqlite`, `dbus`, `fontconfig`.
+
+### 2. Run a Live Nested Dev Session (`winit`)
+```bash
+git clone https://github.com/pedryvo/krystal.git
+cd krystal
+
+# Builds compositor (+drm-kms), shell-kicker, ai-hub, krystal-cli & apps, then launches nested Wayland
+./scripts/dev-live.sh start
+
+# Live logs (compositor, shell, apps)
+tail -f ~/.local/state/krystal/logs/compositor.log
+```
+
+To build and test the **bare-metal DRM/KMS** session (launchable from a TTY or SDDM):
+```bash
+./scripts/dev-live.sh build-drm
+./scripts/dev-live.sh install-greeter-dev   # optional: adds "Krystal (Dev Live — DRM)" to SDDM
+```
+
+### 3. UI Layout Guidelines (`wayflex` — 100% Pure Flexbox)
+- Krystal uses **[`wayflex`](https://github.com/pedryvo/wayflex)** (`v0.2.0`) for **geometry and hit-testing only** (zero CSS Grid — `grid`, `grid-cols-*`, etc. are rejected by design).
+- All visual styling (Frutiger Aero glass, Dark Aero, Metro `0px`, shadows, `cosmic-text` measurement & ellipsis truncation, `aero_kit` icons) lives inside **`crates/theme-engine/src/wayflex_ui.rs`**.
+- Prefer deriving both rendering and click hitboxes from the same `wayflex` tree (`HitTree`) so HiDPI (`1.0x`–`2.0x`) never drifts.
+
+### 4. Quality Checklist Before Opening a PR
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace -- -D warnings
+cargo clippy -p compositor --features drm-kms -- -D warnings
+cargo test -p theme-engine --lib
+cargo test -p compositor --features drm-kms --lib
+cargo test -p shell-kicker --lib -- --skip live_tray_service
+cargo test -p app-utils --lib
+cargo test -p app-files --lib
+cargo test -p app-amarok --lib
+```
+- Use **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+- Keep changes focused on a single crate or feature area, and include unit tests for any new layout, IPC, or input behavior.
+- See also [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CHANGELOG.md`](CHANGELOG.md), and [`SECURITY.md`](SECURITY.md).
 
 ---
 
