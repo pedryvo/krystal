@@ -13,7 +13,10 @@ pub mod renderer;
 pub mod sync;
 pub mod text;
 pub mod vector;
+pub mod wayflex_ui;
 pub mod window_kit;
+
+pub use wayflex;
 
 pub use aero_material::{
     ElevationSurface, WallpaperGenerator, draw_aero_double_rim, draw_classic_scrollbar,

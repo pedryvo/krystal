@@ -2628,31 +2628,30 @@ impl WindowApp for ControlCenterApp {
         }
 
         let metrics = ScaledMetrics::from_manifest(&self.manifest, ctx);
-        let pad = metrics.padding.round().max(8.0) as i32;
-        let content = RenderRect {
-            x: pad,
-            y: pad,
-            width: ctx.physical_width.saturating_sub((pad * 2) as u32).max(1),
-            height: ctx.physical_height.saturating_sub((pad * 2) as u32).max(1),
-        };
-        let gap = metrics.padding.round().max(8.0) as i32;
-        let left_w = ((content.width as f32 * 0.27).round() as u32)
-            .clamp(ctx.scale_px_rounded(200.0), ctx.scale_px_rounded(270.0))
-            .min(content.width.saturating_sub(gap as u32 + 1).max(1));
-        let right_w = (content.width as i32 - left_w as i32 - gap).max(1) as u32;
+        let pad_logical = (metrics.padding / ctx.scale_factor.max(0.5)).max(8.0);
+        let scale = ctx.scale_factor.max(0.5);
+        let logical_w = (ctx.physical_width as f32 / scale).max(1.0);
+        let logical_h = (ctx.physical_height as f32 / scale).max(1.0);
 
-        let left_rect = RenderRect {
-            x: content.x,
-            y: content.y,
-            width: left_w,
-            height: content.height,
-        };
-        let right_rect = RenderRect {
-            x: content.x + left_w as i32 + gap,
-            y: content.y,
-            width: right_w,
-            height: content.height,
-        };
+        // Pure-Flexbox 2-column layout powered by `wayflex` (zero manual pixel math).
+        use theme_engine::wayflex::prelude as wf;
+        let cc_tree: wf::Node = wf::row()
+            .tw("w-full h-full")
+            .p(pad_logical)
+            .gap(pad_logical)
+            .children([
+                wf::col()
+                    .id("cc.left")
+                    .tw("w-[27%] min-w-[200px] max-w-[270px] shrink-0 h-full"),
+                wf::col().id("cc.right").tw("flex-1 min-w-0 h-full"),
+            ]);
+        let cc_layout = wf::compute_layout(&cc_tree, logical_w, logical_h, scale);
+        let left_rect = theme_engine::wayflex_ui::physical_to_render_rect(
+            cc_layout.physical_rect(cc_layout.find_by_id("cc.left").expect("cc.left").rect),
+        );
+        let right_rect = theme_engine::wayflex_ui::physical_to_render_rect(
+            cc_layout.physical_rect(cc_layout.find_by_id("cc.right").expect("cc.right").rect),
+        );
 
         self.render_left_pane(&mut pixmap, ctx, &metrics, left_rect)?;
         self.render_right_pane(&mut pixmap, ctx, &metrics, right_rect)?;

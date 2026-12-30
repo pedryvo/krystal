@@ -30,7 +30,8 @@ thiserror = "2"
 notify = "8"
 zbus = "5"
 
-# Renderização Vetorial, Fontes e HiDPI
+# Renderização Vetorial, Fontes, Layout Flexbox e HiDPI
+wayflex = { git = "https://github.com/pedryvo/wayflex", tag = "v0.2.0" }
 tiny-skia = "0.11"
 resvg = "0.45"
 cosmic-text = "0.12"

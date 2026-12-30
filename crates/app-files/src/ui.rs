@@ -1012,7 +1012,7 @@ pub fn compute_layout(
         tx += tab_w as i32 + (pad / 2).max(1);
     }
 
-    // 4. Classic 2-pane Konqueror body
+    // 4. Folio 3-pane Flexbox body powered by `wayflex` (Sidebar + Splitter + Canvas + Preview)
     let body_y = tab_bar_bounds.y + tab_bar_bounds.height as i32;
     let body_h = total_h.saturating_sub(body_y as u32).max(1);
     let body_bounds = RenderRect {
@@ -1022,56 +1022,53 @@ pub fn compute_layout(
         height: body_h,
     };
 
-    let splitter_w = metrics.border_width.max(2.0 * ctx.scale_factor).round() as u32;
-    let left_w = ((total_w as f32 * 0.25).round() as u32)
-        .max((metrics.icon_large * 4.5).round() as u32)
-        .min(total_w / 2)
-        .max(1);
-    let left_pane_bounds = RenderRect {
-        x: 0,
-        y: body_y,
-        width: left_w,
-        height: body_h,
+    let scale = ctx.scale_factor.max(0.5);
+    let body_logical_w = (total_w as f32 / scale).max(1.0);
+    let body_logical_h = (body_h as f32 / scale).max(1.0);
+    let splitter_logical_w = (metrics.border_width.max(2.0 * scale) / scale).max(2.0);
+    let left_min_logical = ((metrics.icon_large * 4.5) / scale).max(180.0);
+    let show_preview_pane = state.show_preview && (body_logical_w - left_min_logical) >= 600.0;
+
+    use theme_engine::wayflex::prelude as wf;
+    let mut body_row: wf::Node = wf::row().tw("w-full h-full overflow-hidden").children([
+        wf::col().id("krate.left").style(wf::FlexStyle {
+            width: wf::Dim::Percent(0.25),
+            min_width: wf::Dim::Px(left_min_logical),
+            max_width: wf::Dim::Percent(0.50),
+            height: wf::Dim::Percent(1.0),
+            flex_shrink: 0.0,
+            ..Default::default()
+        }),
+        wf::div()
+            .id("krate.splitter")
+            .tw("shrink-0 h-full")
+            .w(wf::Dim::Px(splitter_logical_w)),
+        wf::col().id("krate.center").tw("flex-1 min-w-0 h-full"),
+    ]);
+    if show_preview_pane {
+        body_row = body_row.child(
+            wf::col()
+                .id("krate.preview")
+                .tw("w-[22%] min-w-[200px] max-w-[270px] shrink-0 h-full"),
+        );
+    }
+
+    let body_wf = wf::compute_layout(&body_row, body_logical_w, body_logical_h, scale);
+    let offset_rect = |id: &str| -> RenderRect {
+        let mut r = theme_engine::wayflex_ui::physical_to_render_rect(
+            body_wf.physical_rect(body_wf.find_by_id(id).expect("krate wayflex pane").rect),
+        );
+        r.y += body_y;
+        r
     };
-    let splitter_bounds = RenderRect {
-        x: left_w as i32,
-        y: body_y,
-        width: splitter_w.min(total_w.saturating_sub(left_w)).max(1),
-        height: body_h,
+    let left_pane_bounds = offset_rect("krate.left");
+    let splitter_bounds = offset_rect("krate.splitter");
+    let right_pane_bounds = offset_rect("krate.center");
+    let preview_pane_bounds = if show_preview_pane {
+        Some(offset_rect("krate.preview"))
+    } else {
+        None
     };
-    let right_x = splitter_bounds.x + splitter_bounds.width as i32;
-    let remaining_w = total_w.saturating_sub(right_x as u32).max(1);
-    let min_preview_total = ctx.scale_px_rounded(600.0);
-    let (right_pane_bounds, preview_pane_bounds) =
-        if state.show_preview && remaining_w >= min_preview_total {
-            let preview_w = ((remaining_w as f32 * 0.28).round() as u32)
-                .clamp(ctx.scale_px_rounded(200.0), ctx.scale_px_rounded(270.0));
-            let center_w = remaining_w.saturating_sub(preview_w).max(1);
-            (
-                RenderRect {
-                    x: right_x,
-                    y: body_y,
-                    width: center_w,
-                    height: body_h,
-                },
-                Some(RenderRect {
-                    x: right_x + center_w as i32,
-                    y: body_y,
-                    width: preview_w,
-                    height: body_h,
-                }),
-            )
-        } else {
-            (
-                RenderRect {
-                    x: right_x,
-                    y: body_y,
-                    width: remaining_w,
-                    height: body_h,
-                },
-                None,
-            )
-        };
 
     // 5. Left pane Folio Favorites + directory tree rows
     let row_h = (metrics.icon_small.max(metrics.base_font_px) + metrics.padding)

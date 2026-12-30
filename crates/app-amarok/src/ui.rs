@@ -425,17 +425,55 @@ impl AmarokUiState {
             height: total_h,
         };
 
-        let top_bar_h = ctx
+        let scale = ctx.scale_factor.max(0.5);
+        let logical_w = (total_w as f32 / scale).max(1.0);
+        let logical_h = (total_h as f32 / scale).max(1.0);
+        let pad_logical = pad as f32 / scale;
+        let top_bar_h_logical = ctx
             .scale_px_rounded(54.0)
             .max(metrics.panel_height.round() as u32)
-            .min(total_h / 3);
-        let top_bar = RenderRect {
-            x: pad as i32,
-            y: pad as i32,
-            width: total_w.saturating_sub(pad * 2),
-            height: top_bar_h,
+            .min(total_h / 3) as f32
+            / scale;
+
+        // Pure-Flexbox 3-pane shell layout powered by `wayflex` (zero manual pane math).
+        use theme_engine::wayflex::prelude as wf;
+        let amarok_tree: wf::Node = wf::col()
+            .tw("w-full h-full overflow-hidden")
+            .p(pad_logical)
+            .gap(pad_logical)
+            .children([
+                wf::row()
+                    .id("amarok.top_bar")
+                    .tw("w-full shrink-0")
+                    .h(wf::Dim::Px(top_bar_h_logical)),
+                wf::row()
+                    .tw("flex-1 min-h-0 w-full")
+                    .gap(pad_logical)
+                    .children([
+                        wf::col()
+                            .id("amarok.left_pane")
+                            .tw("w-[360px] max-w-[42%] shrink-0 h-full")
+                            .p(pad_logical)
+                            .gap(pad_logical)
+                            .children([
+                                wf::col()
+                                    .id("amarok.collection")
+                                    .tw("w-full h-[40%] shrink-0"),
+                                wf::col().id("amarok.context").tw("w-full flex-1 min-h-0"),
+                            ]),
+                        wf::col().id("amarok.playlist").tw("flex-1 min-w-0 h-full"),
+                    ]),
+            ]);
+
+        let wf_layout = wf::compute_layout(&amarok_tree, logical_w, logical_h, scale);
+        let rect_of = |id: &str| -> RenderRect {
+            theme_engine::wayflex_ui::physical_to_render_rect(
+                wf_layout
+                    .physical_rect(wf_layout.find_by_id(id).expect("amarok wayflex pane").rect),
+            )
         };
 
+        let top_bar = rect_of("amarok.top_bar");
         let transport_controls = self.compute_transport_layout(ctx, &metrics, top_bar, pad);
 
         // Quick search occupies the right side of the top bar, leaving space for transport.
@@ -450,48 +488,10 @@ impl AmarokUiState {
             height: top_bar.height.saturating_sub(pad * 2),
         };
 
-        // Main body below top_bar: left_pane (Collection + Context) and playlist_pane (Center).
-        let body_y = top_bar.y + top_bar.height as i32 + pad as i32;
-        let body_h = (total_h as i32 - body_y - pad as i32).max(0) as u32;
-        let body_w = total_w.saturating_sub(pad * 2);
-
-        let left_w = ctx
-            .scale_px_rounded(360.0)
-            .min(body_w.saturating_mul(42) / 100);
-        let left_pane = RenderRect {
-            x: pad as i32,
-            y: body_y,
-            width: left_w,
-            height: body_h,
-        };
-
-        let playlist_x = left_pane.x + left_pane.width as i32 + pad as i32;
-        let playlist_w = (pad as i32 + body_w as i32 - playlist_x).max(0) as u32;
-        let playlist_pane = RenderRect {
-            x: playlist_x,
-            y: body_y,
-            width: playlist_w,
-            height: body_h,
-        };
-
-        // Split left_pane vertically: Collection tree (top 40%) + Context panel (bottom 60%).
-        let inner_left_h = left_pane.height.saturating_sub(pad * 3);
-        let collection_h = (inner_left_h * 40) / 100;
-        let context_h = inner_left_h.saturating_sub(collection_h);
-
-        let collection_pane = RenderRect {
-            x: left_pane.x + pad as i32,
-            y: left_pane.y + pad as i32,
-            width: left_pane.width.saturating_sub(pad * 2),
-            height: collection_h,
-        };
-
-        let context_pane = RenderRect {
-            x: left_pane.x + pad as i32,
-            y: collection_pane.y + collection_pane.height as i32 + pad as i32,
-            width: left_pane.width.saturating_sub(pad * 2),
-            height: context_h,
-        };
+        let left_pane = rect_of("amarok.left_pane");
+        let playlist_pane = rect_of("amarok.playlist");
+        let collection_pane = rect_of("amarok.collection");
+        let context_pane = rect_of("amarok.context");
 
         let (album_art_rect, track_info_rect, plugin_slots) =
             self.compute_context_layout(ctx, &metrics, context_pane, pad);
